@@ -1,6 +1,6 @@
 import { setImmediate } from 'node:timers/promises';
 import { describe, it, expect, mock, afterEach } from 'bun:test';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, symlinkSync, unlinkSync } from 'node:fs';
 import { X509Certificate } from 'node:crypto';
 import { rootCertificates } from 'node:tls';
 import { resolve } from 'node:path';
@@ -1060,13 +1060,13 @@ describe('ca_file', () => {
   const PEM = readFileSync(resolve(CERTS_ROOT, 'lk-caasl.pem'), 'utf8');
   type TlsInit = { tls?: { ca?: string[] } };
 
-  it('passes the shipped intermediate as the extra CA', async () => {
+  it('adds the shipped intermediate to the default roots', async () => {
     mockFetch(Buffer.from('%PDF'));
     const fn = globalThis.fetch as unknown as ReturnType<typeof mock>;
     await download(CA_CONFIG, FAST_RETRY);
 
     const ca = (fn.mock.calls[0]?.[1] as TlsInit).tls?.ca;
-    expect(ca).toEqual([PEM]);
+    expect(ca).toEqual([...rootCertificates, PEM]);
   });
 
   it('applies to the discovery request as well as the download', async () => {
@@ -1169,5 +1169,20 @@ describe('ca_file', () => {
       download({ ...CA_CONFIG, ca_file: '../lk-caasl.yaml' }, FAST_RETRY)
     ).rejects.toThrow(/ca_file escapes/);
     expect(fn).not.toHaveBeenCalled();
+  });
+
+  it('refuses a ca_file symlinked to a file outside the certs root', async () => {
+    const link = resolve(CERTS_ROOT, 'escape.pem');
+    symlinkSync(resolve(CERTS_ROOT, '..', 'lk-caasl.yaml'), link);
+    try {
+      const fn = mock();
+      setFetch(fn);
+      await expect(download({ ...CA_CONFIG, ca_file: 'escape.pem' }, FAST_RETRY)).rejects.toThrow(
+        /ca_file escapes/
+      );
+      expect(fn).not.toHaveBeenCalled();
+    } finally {
+      unlinkSync(link);
+    }
   });
 });

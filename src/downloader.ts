@@ -1,6 +1,7 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
 import { Readable } from 'node:stream';
+import { rootCertificates } from 'node:tls';
 import { pipeline } from 'node:stream/promises';
 import { crc32 } from 'node:zlib';
 import { Open, Parse, type Entry } from 'unzipper';
@@ -72,13 +73,14 @@ const readWithRetry = async <T>(
 
 export const CERTS_ROOT = resolve('sources', 'certs');
 
-// Bun's `tls.ca` adds to its bundled roots rather than replacing them, so the file only completes a
-// host's chain. Should a Bun upgrade switch to replacing, every request from that source fails loudly.
+// Bun's `tls.ca` replaces its default roots, so the intermediate is appended to them explicitly.
+// Containment is checked on the realpath: a checked-in symlink must not load a PEM from outside.
 const tlsInit = (config: Pick<DownloadConfig, 'ca_file'>): Pick<BunFetchRequestInit, 'tls'> => {
   if (config.ca_file === undefined) return {};
-  const path = resolve(CERTS_ROOT, config.ca_file);
-  if (!path.startsWith(CERTS_ROOT + sep)) throw new Error(`ca_file escapes ${CERTS_ROOT}: ${path}`);
-  return { tls: { ca: [readFileSync(path, 'utf8')] } };
+  const root = realpathSync(CERTS_ROOT);
+  const path = realpathSync(resolve(root, config.ca_file));
+  if (!path.startsWith(root + sep)) throw new Error(`ca_file escapes ${CERTS_ROOT}: ${path}`);
+  return { tls: { ca: [...rootCertificates, readFileSync(path, 'utf8')] } };
 };
 
 // Fetches a register's self-published record total (`record_count.url`). Kept out of `download`

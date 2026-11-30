@@ -206,11 +206,12 @@ const createStalenessIssue = async (
           `often than declared, raise \`cadence_days\` or \`stale_after_days\` in ${yaml} rather than`,
           'leaving it polling daily.',
         ];
+  const cadence = entry.cadence_days === null ? 'daily' : `${entry.cadence_days} days`;
   const body = [
     '## Source cadence alert',
     '',
     `- **Source:** ${entry.source}`,
-    `- **Cadence:** ${entry.cadence_days === null ? 'daily' : `${entry.cadence_days} days`}`,
+    `- **Cadence:** ${cadence}`,
     `- **Last content change:** ${entry.last_content_change ?? 'never'}`,
     `- **Days since change:** ${entry.days_since_change ?? 'unknown'}`,
     '',
