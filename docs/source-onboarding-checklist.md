@@ -1,6 +1,6 @@
 # Source Onboarding Checklist
 
-Working list for triaging the rest of the world's national aircraft registers, derived from the [avcodes.co.uk Official Civil Aircraft Registers list](https://www.avcodes.co.uk/reglinks.asp?type=Official) (86 entries).
+Working list for triaging the rest of the world's national aircraft registers, derived from the [avcodes.co.uk Official Civil Aircraft Registers list](https://www.avcodes.co.uk/reglinks.asp?type=Official).
 
 **Workflow per agency:**
 
@@ -10,7 +10,7 @@ Working list for triaging the rest of the world's national aircraft registers, d
    - **Unknown** (no statement, no terms link, or unclear storage/cache terms) → research first, email only if still unclear.
    - **Restrictive** (paid single-PC, no-copy, no-storage, no-scraping, view-only, no-redistribute with storage implications) → exclude. Don't email unless a new fact materially changes the ask.
 2. **Email** (if needed) — fill in the template at [`docs/agency-permission-request.md`](agency-permission-request.md) and send. Record send date in `DATA_LICENSES.md`.
-3. **Update** — add a new section to `DATA_LICENSES.md` (the email record of source) and add the row to the README Sources table.
+3. **Update** — a source is complete only with all six surfaces listed in [AGENTS.md](../AGENTS.md) §Source onboarding; record a pending agency in `DATA_LICENSES.md` and here.
 
 ---
 
@@ -18,34 +18,34 @@ Working list for triaging the rest of the world's national aircraft registers, d
 
 ### ✅ Done — no further action
 
-| Source                     | License                                                                                            | How handled                                                                                                                                                  |
-| -------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| CASA (Australia)           | CC BY 4.0                                                                                          | Live                                                                                                                                                         |
-| ANAC Brasil                | Open w/ attribution (CC BY-equiv)                                                                  | Live                                                                                                                                                         |
-| Transport Canada           | GC Open Data Licence Agreement (verbatim notices)                                                  | Live                                                                                                                                                         |
-| DGAC (Chile)               | Private-use + attribution, non-commercial (Ley N° 17.336, reply 2026-07-22)                        | Live — `xlsx` + monthly CKAN-API `discover_url` (datos.gob.cl); one row per co-registered party merged via `merge_duplicates`                                |
-| CCAA (Croatia)             | Not specified — treated as Private-use, CC.2 fallback elapsed 2026-06-09                           | Live — `pdf` Gemini extraction; monthly `discover_url`; no ICAO hex                                                                                          |
-| Transpordiamet (Estonia)   | Private-use + attribution (reply 2026-05-13)                                                       | Live — `html` parser path                                                                                                                                    |
-| CAAF (Fiji)                | Not specified ("All Rights Reserved") — treated as Private-use, CC.2 fallback elapsed 2026-06-05   | Live — `html` parser path; no ICAO hex                                                                                                                       |
-| JCAA (Jamaica)             | Not specified ("All rights reserved") — treated as Private-use, CC.2 fallback elapsed 2026-06-04   | Live — `html` parser path; ICAO hex published                                                                                                                |
-| CAA Latvia                 | CC0-1.0                                                                                            | Live                                                                                                                                                         |
-| TKA Lithuania              | CC BY 4.0 (data.gov.lt)                                                                            | Paused 2026-09-10 — upstream geoblocks CI, VPN-only; last slice still served; `csv` data API; `latest_snapshot_by` keeps the newest publication; no ICAO hex |
-| Közlekedési Hatóság (HU)   | Not specified ("Minden jog fenntartva") — treated as Private-use, CC.2 fallback elapsed 2026-06-09 | Live — `pdf` Gemini extraction; `discover_url` over the document page, ~weekly; no ICAO hex                                                                  |
-| CAA Maldives               | Open + attribution + error-disclaimer (written)                                                    | Live                                                                                                                                                         |
-| ILT (Netherlands)          | CC-0                                                                                               | Live                                                                                                                                                         |
-| CAA NZ (New Zealand)       | Private-use ("personal use" + attribution), CC.2 fallback elapsed 2026-06-04                       | Live — `csv`; 100% ICAO 24-bit coverage                                                                                                                      |
-| Luftfartstilsynet (Norway) | Not specified (Ikke oppgitt) — treated as Private-use                                              | Live — `json` feed; cleared via research + elapsed 30-day fallback, no reply needed                                                                          |
-| CAAS (Singapore)           | Open + attribution (CAAS reply 2026-05-12)                                                         | Live — `xlsx` + monthly `discover_url` (Isomer CDN)                                                                                                          |
-| AESA (Spain)               | Open + attribution (Ley 37/2007 / RD 1495/2011)                                                    | Live — `pdf` Gemini extraction; cleared via public reuse licence, no reply needed                                                                            |
-| CAASL (Sri Lanka)          | Not specified ("All Rights Reserved") — treated as Private-use, CC.2 fallback elapsed 2026-06-05   | Live — `pdf` Gemini extraction; `discover_url` over the register page; no ICAO hex                                                                           |
-| FOCA / BAZL (CH)           | Open w/ attribution (FOCA legal grant 2026-05-22)                                                  | Live                                                                                                                                                         |
-| CAA Taiwan                 | Open (OGDL v1.0)                                                                                   | Live                                                                                                                                                         |
-| CAAT (Thailand)            | Private-use + attribution, non-commercial (reply 2026-05-21)                                       | Live — `pdf` Gemini extraction; manual browser drop via `make ingest` (Cloudflare challenge on the whole host); no ICAO hex                                  |
-| FAA                        | US public domain                                                                                   | Live                                                                                                                                                         |
+| Source                     | License                                                                                            | How handled                                                                  |
+| -------------------------- | -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| CASA (Australia)           | CC BY 4.0                                                                                          | Live                                                                         |
+| ANAC Brasil                | Open w/ attribution (CC BY-equiv)                                                                  | Live                                                                         |
+| Transport Canada           | GC Open Data Licence Agreement (verbatim notices)                                                  | Live                                                                         |
+| DGAC (Chile)               | Private-use + attribution, non-commercial (Ley N° 17.336, reply 2026-07-22)                        | Live                                                                         |
+| CCAA (Croatia)             | Not specified — treated as Private-use, CC.2 fallback elapsed 2026-06-09                           | Live                                                                         |
+| Transpordiamet (Estonia)   | Private-use + attribution (reply 2026-05-13)                                                       | Live                                                                         |
+| CAAF (Fiji)                | Not specified ("All Rights Reserved") — treated as Private-use, CC.2 fallback elapsed 2026-06-05   | Live                                                                         |
+| JCAA (Jamaica)             | Not specified ("All rights reserved") — treated as Private-use, CC.2 fallback elapsed 2026-06-04   | Live                                                                         |
+| CAA Latvia                 | CC0-1.0                                                                                            | Live                                                                         |
+| TKA Lithuania              | CC BY 4.0 (data.gov.lt)                                                                            | Paused 2026-09-10 — upstream geoblocks CI, VPN-only; last slice still served |
+| Közlekedési Hatóság (HU)   | Not specified ("Minden jog fenntartva") — treated as Private-use, CC.2 fallback elapsed 2026-06-09 | Live                                                                         |
+| CAA Maldives               | Open + attribution + error-disclaimer (written)                                                    | Live                                                                         |
+| ILT (Netherlands)          | CC-0                                                                                               | Live                                                                         |
+| CAA NZ (New Zealand)       | Private-use ("personal use" + attribution), CC.2 fallback elapsed 2026-06-04                       | Live                                                                         |
+| Luftfartstilsynet (Norway) | Not specified (Ikke oppgitt) — treated as Private-use                                              | Live — cleared via research + elapsed 30-day fallback, no reply needed       |
+| CAAS (Singapore)           | Open + attribution (CAAS reply 2026-05-12)                                                         | Live                                                                         |
+| AESA (Spain)               | Open + attribution (Ley 37/2007 / RD 1495/2011)                                                    | Live — cleared via public reuse licence, no reply needed                     |
+| CAASL (Sri Lanka)          | Not specified ("All Rights Reserved") — treated as Private-use, CC.2 fallback elapsed 2026-06-05   | Live                                                                         |
+| FOCA / BAZL (CH)           | Open w/ attribution (FOCA legal grant 2026-05-22)                                                  | Live                                                                         |
+| CAA Taiwan                 | Open (OGDL v1.0)                                                                                   | Live                                                                         |
+| CAAT (Thailand)            | Private-use + attribution, non-commercial (reply 2026-05-21)                                       | Live — manual browser drop via `make ingest`                                 |
+| FAA                        | US public domain                                                                                   | Live                                                                         |
 
 ### 🛠️ Cleared — implementation pending
 
-Private use or open use is cleared (via public declaration, absence of storage/cache prohibition after research, or substantive agency reply). Ingest is blocked on engineering work — usually a new parser path, a non-standard fetch pattern, a data-shape issue, or upstream dataset publication. Full reply text and contacts live in `DATA_LICENSES.md`.
+Private use or open use is cleared (via public declaration, absence of storage/cache prohibition after research, or substantive agency reply). Ingest is blocked on engineering work — usually a new parser path, a non-standard fetch pattern, a data-shape issue, or upstream dataset publication. Status and posture live in `DATA_LICENSES.md`.
 
 | Source           | License (cleared via)                                                                 | Ingest blocker                                                                                                                                                                                                                                                                                                                                            | Reply                |
 | ---------------- | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
@@ -278,9 +278,8 @@ The lists below are grouped by language family for organizational clarity (so a 
 
 > Note: Russia (Rosaviatsia) was moved to the **Excluded** section above (sanctions exposure).
 
-| Country | Agency         | Register URL                                                                                                                              | Language |
-| ------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| Estonia | Transpordiamet | [transpordiamet.ee](https://transpordiamet.ee/ohusoidukite-register) **(✅ Cleared 2026-05-13, Private-use — see Cleared section above)** | Estonian |
+| Country | Agency | Register URL | Language |
+| ------- | ------ | ------------ | -------- |
 
 ### CJK / East Asian
 
@@ -291,7 +290,7 @@ The lists below are grouped by language family for organizational clarity (so a 
 
 ### Caucasus / Central Asia
 
-> Note: Georgia (GCAA) was emailed in English on 2026-05-05 per the English-first strategy (R3.1 research already done — register is an HTML scrape at gcaa.ge/civil-aircraft-register/, ~63 aircraft). Now sits in **In flight** above. Armenia and Kyrgyzstan remain deferred.
+> Note: Georgia (GCAA) was emailed in English on 2026-05-05 per the English-first strategy (R3.1 research already done — register is an HTML scrape at gcaa.ge/civil-aircraft-register/). Now sits in **In flight** above. Armenia and Kyrgyzstan remain deferred.
 
 | Country | Agency | Register URL | Language |
 | ------- | ------ | ------------ | -------- |
@@ -304,7 +303,7 @@ The lists below are grouped by language family for organizational clarity (so a 
 
 ## Phase 3 — beyond avcodes (initial recon)
 
-The avcodes.co.uk list (~86 entries) is not exhaustive of world civil aviation authorities. This section captures agencies with national aircraft registers that are NOT on avcodes but exist and operate registers. Initial Pass 1 recon completed 2026-05-10 — agency confirmed, register URL surfaced where possible, source-use posture indicator noted. Most land in **Unknown** and need a permission email (Pass 2 + send).
+The avcodes.co.uk list is not exhaustive of world civil aviation authorities. This section captures agencies with national aircraft registers that are NOT on avcodes but exist and operate registers. Initial Pass 1 recon completed 2026-05-10 — agency confirmed, register URL surfaced where possible, source-use posture indicator noted. Most land in **Unknown** and need a permission email (Pass 2 + send).
 
 **Auto-deferred — sanctions / active conflict exposure (no research):**
 
@@ -352,7 +351,7 @@ Ranked by license-posture promise:
 
 1. **Saudi GACA** — Conditional Open framework cleared verbatim 2026-05-11 (GACA Data Usage Policy: attribution + use-conduct restrictions; no NC/no-redistribute bar). Register dataset not yet on Open Data Library (airports-traffic-only); v3 sent 2026-05-11 as dataset-publication request.
 2. **Oman CAA** — Open Data Use License (CC BY 4.0-compatible per Clause 6.2) cleared verbatim 2026-05-11. Register dataset not yet on portal (airport-traffic-only); v2 sent 2026-05-11 as dataset-publication request; license-extension scope or portal publication awaiting reply.
-3. **UAE GCAA** — open-data portal presence (FCSC). Register-specific dataset not yet visible; only "Accepted Aircraft Models" type approvals published. v2 sent 2026-05-11 direct to customercare@gcaa.gov.ae after VPN-based verification.
+3. **UAE GCAA** — open-data portal presence (FCSC). Register-specific dataset not yet visible; only "Accepted Aircraft Models" type approvals published. v2 sent 2026-05-11 direct to the agency's customer-care mailbox after VPN-based verification.
 4. **Ecuador DGAC** — has an organization page on datosabiertos.gob.ec. Pass 2 should confirm whether the register is one of their datasets.
 5. **Bolivia DGAC** — "Registro Público de Aeronaves" framing leans Open.
 6. ~~**Mauritius DCA** — statutorily-public mortgage register is a strong civil-law carve-out signal.~~ Excluded by agency reply 2026-06-08 ("for viewing only"); the mortgage register angle did not survive the substantive reply.
@@ -366,18 +365,10 @@ Ranked by license-posture promise:
 
 ---
 
-## Recommended order of attack
-
-> **Phase 4 long-tail status (2026-05-11):** 17 new in-flight entries added in the long-tail batch (Benin, Burkina Faso, Cook Islands, ECCAA regional, Eswatini, Guyana, Hong Kong, Kazakhstan, Kosovo, Liberia, Mauritania, PASO regional, São Tomé, Sierra Leone, South Sudan, Türkiye, Turkmenistan). ~26 Excluded entries added (no-agency / commercial-offshore / sanctions audit including new Afghanistan + Niger). 8 entries Deferred for VPN-round (Brunei, Kiribati, Mali, Marshall Islands, Solomon Islands, Somalia, Tajikistan, Uzbekistan) — see Deferred section above.
-
-1. **Phase 1 quick wins:** Iceland, Trinidad & Tobago, Cyprus — most likely Open or simple-email cases. Knock these out one afternoon. (Israel and Singapore were previously listed here; both moved out — Israel to **Excluded** after CAAI register confirmed fee-gated + FOI-only, Singapore to "known-difficult" after CAAS Terms of Use confirmed Private-use.)
-2. **Phase 1 known-difficult:** India, Pakistan, Sri Lanka, Maldives, Ethiopia, Malaysia — verify, send emails, expect mixed responses.
-3. **Phase 2 (non-English registries):** send English to all of them per the agreed strategy. Tier by fleet size or bandwidth — eight largest were sent 2026-05-05 (Brazil, France, Italy, Spain, Argentina, Switzerland, Sweden, Norway). Next likely batch: Germany (LBA), Japan (JCAB), Mexico (AFAC), Indonesia (DKPPU), Korea (KOCA), Taiwan (CAA Taiwan), Belgium (DGTA), Austria (Austro Control), Denmark (TS), Finland (Traficom).
-4. **Translator follow-up only** when an agency replies in their local language with substantive license terms, or when no English reply arrives and a follow-up in the local language is warranted.
-
 ## Notes for whoever runs this
 
 - The "Likely Open / Likely needs email" hints in Phase 1 are heuristics, not facts. Always verify before assuming.
-- Save evidence: when verifying a license, screenshot or copy the relevant page text into the agency's `DATA_LICENSES.md` entry. Site terms move; receipts are durable.
+- Save evidence: when verifying a license, screenshot the relevant page and quote the decisive terms in the source's `DATA_LICENSES.md` Source Posture bullet. Site terms move; receipts are durable.
 - Re-verify each existing source annually. Government policies change quietly.
 - The agency's email thread is the verbatim reply record. Into `DATA_LICENSES.md` capture the status, source-use posture, and any attribution/license conditions that must be quoted exactly (never paraphrased) — don't transcribe the full reply into the tracker.
+- Translator follow-up only when an agency replies in its local language with substantive license terms, or when no English reply arrives and a local-language follow-up is warranted.

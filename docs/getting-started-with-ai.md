@@ -96,7 +96,7 @@ git clone https://github.com/anchildress1/metal-birds-feed.git
 cd metal-birds-feed
 ```
 
-The assistant checks for everything else — Bun, make, python3 — and installs what's missing.
+The assistant checks for everything else — Bun, make, python3, openssl — and installs what's missing.
 
 ---
 
@@ -107,7 +107,7 @@ so neither assistant is privileged over the other. There is exactly one copy of 
 
 ### Claude Code — nothing to do
 
-The repo ships a symlink at `.claude/skills/setup-metal-birds-feed` pointing at that file, and
+The repo ships a symlink at `.claude/skills/setup-metal-birds-feed` pointing at that skill folder, and
 Claude Code follows symlinks when it scans `.claude/skills/`. So it finds the skill on its own:
 
 ```bash
@@ -204,7 +204,7 @@ Start the assistant in the project folder and say:
 
 That's enough to trigger the skill. It then works through, in order:
 
-1. **Checks your machine** — Bun, git, make, python3, and what's missing
+1. **Checks your machine** — Bun, git, make, python3, openssl, and what's missing
 2. **Installs the project** — `make install`
 3. **Verifies before you spend anything** — `make check`, the full test suite, no credentials needed
 4. **Stops and waits** while you create your Cloudflare R2 bucket and API token

@@ -1,6 +1,6 @@
 # Data Licenses
 
-Single record of source for agency correspondence and source-use posture: every country contacted, with email, sent/reply dates, and status. Update this when an agency is contacted, replies, changes license/storage posture, or ships/becomes excluded. The README sources table shows sources active in the private operator pipeline; this is the full tracker.
+Single record of source for agency correspondence and source-use posture: every country contacted, with sent/reply dates and status; an address appears only where the agency replied. Update this when an agency is contacted, replies, changes license/storage posture, or ships/becomes excluded. The README sources table shows sources active in the private operator pipeline; this is the full tracker.
 
 ## Project License
 
@@ -126,7 +126,7 @@ Single record of source for agency correspondence and source-use posture: every 
 | n/a | Nauru | none | n/a | none | excluded: no register |
 | CAAN | Nepal | n/a | 2026-05-11 | pending | sent |
 | ILT | Netherlands | none | n/a | open | live |
-| CAA NZ | New Zealand | info@caa.govt.nz | 2026-05-05 | none (30-day fallback elapsed 2026-06-04) | live: private-use via CC.2 fallback; see personal-use caveat below |
+| CAA NZ | New Zealand | n/a | 2026-05-05 | none (30-day fallback elapsed 2026-06-04) | live: private-use via CC.2 fallback; see personal-use caveat below |
 | INAC | Nicaragua | n/a | 2026-05-10 | pending | sent |
 | ANAC Niger | Niger | none | n/a | none | excluded: sanctions |
 | NCAA | Nigeria | n/a | 2026-05-11 | pending | sent |
@@ -241,13 +241,13 @@ Where a source's observed publishing rhythm differs from a stated or assumed one
 
 - FAA (United States): **daily.** The Releasable Aircraft Database refreshes daily at 11:30 pm Central per the FAA download page; the earlier "monthly" assumption conflated this bulk ZIP with FAA's separate Aircraft Registry Reports.
 - Transport Canada: **daily.** No cadence documented on the CCARCS download page; `ccarcsdb.zip` `Last-Modified` was observed same-day and mid-month, indicating a sub-daily refresh.
-- CAA New Zealand: **daily.** No published cadence and only one observation point (a 2026-07-31 publish against a 2026-08-06 fetch), so the "more frequent of the two" rule applies: polling daily costs one small bulk download and `content_hash` gates the PUT, while a weekly cadence would hide a mid-week publish for up to seven days and delay the staleness alarm to 10.5.
+- CAA New Zealand: **daily.** No published cadence and only one observation point (a 2026-07-31 publish against a 2026-08-06 fetch), so the "more frequent of the two" rule applies: polling daily costs one small bulk download and `content_hash` gates the PUT, while a weekly poll would hide a mid-week publish for up to seven days and push the staleness alarm out with it.
 - Közlekedési Hatóság Hungary: **weekly.** No declared cadence; the document library reported version 321 on 2026-09-11 against a 2020-08-14 creation date, which is near-weekly.
 - CAAT Thailand: **twice a year.** CAAT's reply states January and June publications; the July 2026 file was uploaded on 2026-08-04, so a publication can land weeks after its stated month. Each one needs a browser download and `make ingest`, prompted by the staleness issue.
-- Transpordiamet Estonia: **monthly.** No declared cadence. The register page stamps its own update date; one update (2026-09-09) was observed between onboarding on 2026-07-02 and 2026-09-30, and a 7-day cadence opened a staleness issue on that ordinary gap. Raise again if the 45-day alarm still trips without a broken download.
+- Transpordiamet Estonia: **monthly.** No declared cadence. The register page stamps its own update date; one update (2026-09-09) was observed between onboarding on 2026-07-02 and 2026-09-30, and a weekly poll opened a staleness issue on that ordinary gap. Raise again if the alarm still trips without a broken download.
 - CASA Australia: **near-daily, polled daily.** No declared cadence. Seven weeks of refresh-run writes across October and November 2026 show the CSV changing on most days, with gaps of at most 3 days. The alarm sits at 1.5× that, so a long holiday break may open an issue that closes on the next publication.
 - ILT Netherlands: **about weekly, polled daily.** No declared cadence and no fixed weekday. The dated filenames between 2026-10-01 and 2026-11-10 landed 4 to 7 days apart. The alarm sits at 1.5× the longest gap.
 - CAAF Fiji: **unknown, polled daily.** No declared cadence and no update stamp on the table; the only date is the page's own modified date (2024-12-15), which covers the page wrapper, not the embedded TablePress table. With no observable rhythm, the source runs every day and alarms after a year of silence.
 - JCAA Jamaica: **irregular, polled daily.** No declared cadence and no update stamp on the register page. The per-aircraft `lastmod` dates in the site's registry sitemap show edits on 2025-10-15, 2026-01-08, five between 2026-02-11 and 2026-03-23, 2026-09-18 and 2026-10-16: clustered, with quiet gaps of up to 179 days. No poll window fits that, so the source runs every day and alarms at 1.5× the longest gap.
 - CAASL Sri Lanka: **irregular, polled daily.** No declared cadence. Editions found (filenames, Wayback Machine, served `Last-Modified`) are dated 2019-07-18, 2022-02-18, 2023-09-18, 2024-08-20, 2025-05-27, 2025-11-13, 2026-03-11, and 2026-08-26: gaps of 118 to 337 days since the 2023-09-18 edition. The source runs every day and alarms after a year, the maximum; the earlier 946- and 577-day gaps would open an issue if repeated.
-- TKA Lithuania: **every 41 days.** data.gov.lt declares three publications a year. Observed gaps between the 2025-04-29 and 2026-03-09 publications ran 41, 41, 92, and 139 days, so the source polls at the shortest and alarms at 1.5× the longest. A 7-day cadence reopened the staleness issue on every ordinary gap.
+- TKA Lithuania: **three publications a year, gaps of 41 to 139 days.** data.gov.lt declares three publications a year. Observed gaps between the 2025-04-29 and 2026-03-09 publications ran 41, 41, 92, and 139 days, so the source polls at the shortest and alarms at 1.5× the longest. A weekly poll reopened the staleness issue on every ordinary gap.

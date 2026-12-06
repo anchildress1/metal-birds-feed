@@ -75,7 +75,7 @@ curl -fsSL https://bun.sh/install | bash
 #   macOS: installs with Xcode Command Line Tools
 xcode-select --install
 #   Ubuntu / Debian / WSL:
-sudo apt-get update && sudo apt-get install -y git make python3
+sudo apt-get update && sudo apt-get install -y git make python3 openssl
 ```
 
 Close and reopen your terminal, then confirm both work:
@@ -255,7 +255,7 @@ warnings apply:
 
   You may see "30 minutes" quoted for this elsewhere. That is the `timeout-minutes` this project
   sets on its own CI refresh job — not a GitHub limit (hosted runners allow 6 hours) and not a
-  local measurement
+  local measurement.
 
 - **It may cost you.** This project's operator incurred approximately $6.50 USD in R2 charges on
   the first data load. That is an observed bill, not a guaranteed quote or a claim about which

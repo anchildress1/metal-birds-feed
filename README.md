@@ -98,7 +98,7 @@ flowchart LR
     CACHE[(Extraction + translation caches)]
   end
 
-  subgraph Deploy["Deploy · release or make deploy"]
+  subgraph Deploy["Deploy · release, refresh, or make deploy"]
     ASM[Assemble feed.sqlite]
     RUN[Cloud Run image<br/>DB baked in]
   end
