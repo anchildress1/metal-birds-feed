@@ -59,4 +59,4 @@ Project lead, metal-birds-feed
 - For agencies whose primary working language is not English (GCAA in Georgian, EU member states in their respective languages), translate the body into the local language. A bilingual side-by-side format is also acceptable.
 - The agency's email thread is the verbatim reply record — don't transcribe the full reply into `DATA_LICENSES.md`. Translate literally (not paraphrased) when extracting the status, source-use posture, storage/cache terms, and any attribution/use conditions the tracker needs, so quoted terms stay accurate.
 - The 30-day clock for falling back to the public-record/private-output argument (per spec) starts the day the email is sent. Record the send date in `DATA_LICENSES.md`.
-- For GCAA specifically: send to `office@gcaa.ge`. Send the Georgian translation, signing as project lead.
+- For GCAA specifically: send the Georgian translation, signing as project lead.

@@ -85,7 +85,7 @@ Stretch goal across all phases: the mapping engine itself stays generic. Adding 
 
 **CC.3 Non-commercial operator deployment.** The operator deployment of `metal-birds-feed` (read by Ashley-operated applications such as `metal-birds-watch`) must remain non-commercial for the lifetime of any Private-use source it ingests. Ads, sponsorship, monetization, or sale on the consumer site invalidates CC BY-NC and "personal-use" source terms, requiring those sources to be removed before any commercial change.
 
-**CC.4 Private output only.** The maintained deployment writes normalized artifacts only to Ashley's private R2 bucket. Ashley-operated applications read R2 directly inside the same Cloudflare account. There is no hosted **public** read endpoint, public download, public query surface, or public dataset publication. A **private, authenticated** endpoint is not a public read API and remains permitted under this rule: the feed service (Cloud Run, serving one consolidated `feed.sqlite`) serves a descriptive point-lookup slice to a single authorized consumer application over a UUID bearer secret, rate-limited, server-side — no unauthenticated access, no bulk/enumeration/query surface, no full-artifact access. Two keys are exposed, `icao_hex` and a normalized registration, because a register does not have to publish a Mode S address; both are batched exact lookups on a unique key, which is what keeps this inside the rule. Adding an attribute query, filter, or list surface would not be. The prohibition is on _public_ (unauthenticated) surfaces; an authenticated private API for a named consumer is not one. Source-available code (Polyform Shield) lets third parties fork and self-host against their own R2 buckets and their own per-source source-use assessments.
+**CC.4 Private output only.** The maintained deployment writes normalized artifacts only to Ashley's private R2 bucket. R2 is a build and intermediate store: only the operator's own pipeline credentials read it, and no application or third party does. Ashley-operated applications are served through the feed service below. There is no hosted **public** read endpoint, public download, public query surface, or public dataset publication. A **private, authenticated** endpoint is not a public read API and remains permitted under this rule: the feed service (Cloud Run, serving one consolidated `feed.sqlite`) serves a descriptive point-lookup slice to a single authorized consumer application over a UUID bearer secret, rate-limited, server-side — no unauthenticated access, no bulk/enumeration/query surface, no full-artifact access. Two keys are exposed, `icao_hex` and a normalized registration, because a register does not have to publish a Mode S address; both are batched exact lookups on a unique key, which is what keeps this inside the rule. Adding an attribute query, filter, or list surface would not be. The prohibition is on _public_ (unauthenticated) surfaces; an authenticated private API for a named consumer is not one. Source-available code (Polyform Shield) lets third parties fork and self-host against their own R2 buckets and their own per-source source-use assessments.
 
 **CC.5 Storage/caching gate.** The decisive blocker for non-open sources is private storage. If a source's terms prohibit copying, caching, automated extraction, database storage, or use beyond on-site viewing, exclude it unless written permission exists. If terms are silent and the source is publicly fetchable and parseable, it may proceed as Private-use after CC.2 research.
 
@@ -125,7 +125,7 @@ GHA disables scheduled workflows after 60 days of repo inactivity. Mitigated by 
 
 **R0.9 Acceptance fixture.** A hand-curated set of ~10 FAA records covering edge cases (single-engine piston, twin turboprop, jet, helicopter, glider, balloon, experimental kit-built, fractional ownership, non-citizen corp, expired registration). Expected canonical output is committed. CI runs the engine against fixtures on every PR.
 
-**R0.10 R2 access model.** R2 bucket is **private** (no public URL). Operator's own consumers (`metal-birds-watch` on Cloudflare Pages) read via R2 binding inside the same Cloudflare account — direct, no proxy, no rate limit. Third-party consumers fork the repo, point a GHA workflow at their own R2 bucket, and read from there under their own per-source source-use assessment. The Cloud Run feed service additionally serves a point-lookup slice under the terms of CC.4.
+**R0.10 R2 access model.** R2 bucket is **private** (no public URL). Only the operator's own pipeline credentials read it; no consumer reads R2. The operator's consumers (`metal-birds-watch`) are served by the Cloud Run feed service under the terms of CC.4. Third parties fork the repo and run their own pipeline against their own R2 bucket, under their own per-source source-use assessment.
 
 This is the deliberate trade: operator costs stay $0 and output stays private regardless of external interest, and anyone who needs access has a self-serve fork path that does not involve operator infrastructure.
 
@@ -155,7 +155,7 @@ v3 ships two parallel sources: **Netherlands ILT** (no-email, ships first, drive
 
 **R2.2 NZ field-coverage parity.** Document fields CAA NZ does not provide. Null-rather-than-invent rule unchanged.
 
-**R2.3 NZ permission protocol.** Per CC.2, research public terms for CAA NZ first. If they clear private caching, no email is needed. Otherwise send the agency permission email (template at `docs/agency-permission-request.md`) to info@caa.govt.nz. CAA NZ classifies as **Private-use** under CC.1, so CC.3 (non-commercial operator deployment) applies.
+**R2.3 NZ permission protocol.** Per CC.2, research public terms for CAA NZ first. If they clear private caching, no email is needed. Otherwise send the agency permission email (template at `docs/agency-permission-request.md`) to the agency's general contact. CAA NZ classifies as **Private-use** under CC.1, so CC.3 (non-commercial operator deployment) applies.
 
 **Acceptance (NZ CAA track):** A consumer point-querying `aircraft/nz-caa.sqlite` by `source_id` gets a record with the same TypeScript shape as FAA and Canada. CAA NZ's private-caching posture is resolved — either cleared by public-terms research, or a permission email was sent and is either honored or 30-day-timed-out — status recorded in `DATA_LICENSES.md`.
 
@@ -179,7 +179,7 @@ v3 ships two parallel sources: **Netherlands ILT** (no-email, ships first, drive
 
 **R3.3 Cyrillic / Georgian script handling.** GCAA records may include owner names in Mkhedruli (Georgian script) or Cyrillic. Schema is already Unicode-clean (TypeScript `string`), but verify R2 stores and serves UTF-8 cleanly end-to-end with non-Latin owner names. Add a fixture record covering this.
 
-**Acceptance for v4:** A consumer point-querying `aircraft/ge-gcaa.sqlite` by `source_id` gets a valid record. Owner names in Georgian script round-trip through R2 storage and the operator R2-binding read path without mojibake.
+**Acceptance for v4:** A consumer point-querying `aircraft/ge-gcaa.sqlite` by `source_id` gets a valid record. Owner names in Georgian script round-trip through R2 storage and the feed service without mojibake.
 
 ### Future Considerations (post-v4)
 
@@ -243,7 +243,7 @@ No hard external deadlines. This is a personal project gating a personal site. S
 
 Suggested phasing:
 
-- **v1 — FAA only:** target completion when FAA is end-to-end working and `metal-birds-watch` can read from R2 via R2 binding. No deadline.
+- **v1 — FAA only:** target completion when FAA is end-to-end working and `metal-birds-watch` can look aircraft up through the feed service. No deadline.
 - **v2 — Transport Canada:** delta from v1 is small (one config file, one downloader, fixtures). Start when v1 has run cleanly through at least one monthly refresh.
 - **v3 — Third-registry milestone (NL ILT + CAA NZ):** start when v2 is stable. Two parallel tracks: NL ILT (no email, ships first; the spreadsheet parser path is the new engine work) and CAA NZ (CC.2 email gates slot, 30-day clock starts on send). NL ships independently of any agency reply; NZ ships when its email resolves or times out. v3 closes when both are in R2.
 - **v4 — Georgia (GCAA):** start when v3 is stable. Begins with R3.1 research milestone before any code. Schedule slips if data isn't accessible — that's the deal you accept by sentimental-prioritizing this over EU member states with known data sources.

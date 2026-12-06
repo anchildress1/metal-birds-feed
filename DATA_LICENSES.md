@@ -77,7 +77,7 @@ Single record of source for agency correspondence and source-use posture: every 
 | GCAA | Guyana | n/a | 2026-05-11 | pending | sent |
 | OFNAC | Haiti | n/a | 2026-05-10 | pending | sent: no bulk |
 | AHAC | Honduras | n/a | 2026-05-10 | pending (verification challenge only) | sent |
-| CAD HK | Hong Kong | enquiry@cad.gov.hk | 2026-05-11 | not published | excluded: not published |
+| CAD HK | Hong Kong | aircraft_registration@cad.gov.hk | 2026-05-11 | not published | excluded: not published |
 | Közlekedési Hatóság | Hungary | n/a | 2026-05-10 | none (30-day fallback elapsed 2026-06-09) | live: private-use via CC.2 fallback, no license stated; ~weekly pdf, no ICAO hex |
 | ICETRA | Iceland | n/a | 2026-05-05 | pending | sent: no bulk |
 | DGCA | India | n/a | 2026-05-05 | pending | sent |
@@ -99,7 +99,7 @@ Single record of source for agency correspondence and source-use posture: every 
 | DGCA Kuwait | Kuwait | n/a | 2026-05-11 | pending | sent |
 | CAA Kyrgyzstan | Kyrgyzstan | n/a | 2026-05-10 | pending | sent |
 | DCAL | Laos | n/a | 2026-05-11 | pending | sent |
-| CAA Latvia | Latvia | ivo.tukris@caa.gov.lv | n/a | open | live |
+| CAA Latvia | Latvia | n/a | n/a | open | live |
 | CAA Lebanon (formerly DGCA) | Lebanon | n/a | 2026-05-10 | pending | sent: dgca.gov.lb undeliverable |
 | LCAA | Liberia | n/a | 2026-05-11 | pending | sent |
 | LCAA | Libya | none | n/a | none | excluded: sanctions |
@@ -110,7 +110,7 @@ Single record of source for agency correspondence and source-use posture: every 
 | CAA Macedonia | Macedonia (North) | n/a | 2026-05-10 | pending | sent |
 | ACM | Madagascar | n/a | 2026-05-11 | pending (bounced) | sent |
 | CAAM | Malaysia | none | n/a | none | not contacted |
-| CAA Maldives | Maldives | airworthiness@caa.gov.mv | 2026-05-05 | open | live |
+| CAA Maldives | Maldives | airworthiness@caa.gov.mv | 2026-05-05 | replied 2026-05-11 | live: use encouraged, attribution welcome, error statement requested |
 | CAD Malta | Malta | n/a | 2026-05-05 | pending | sent |
 | ANAC Mauritanie | Mauritania | n/a | 2026-05-11 | pending | sent |
 | DCA Mauritius | Mauritius | civil-aviation@govmu.org | 2026-05-11 | denied | excluded: denied |
