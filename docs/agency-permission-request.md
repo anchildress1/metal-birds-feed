@@ -1,17 +1,6 @@
 # Aircraft Register Data — Permission Request Template
 
-Generic template for contacting any national civil aviation agency to request permission to privately cache and use their published aircraft register through metal-birds-feed. Fill in the bracketed variables before sending.
-
-## Variables to fill
-
-- `{AGENCY_NAME}` — full agency name in English (e.g. "Georgian Civil Aviation Agency")
-- `{AGENCY_SHORT}` — common acronym (e.g. "GCAA")
-- `{AGENCY_EMAIL}` — recipient address
-- `{COUNTRY}` — country name in English
-- `{REGISTER_URL}` — direct URL to the public register page
-- `{SENDER_NAME}` — project lead's name
-- `{SENDER_EMAIL}` — reply-to address
-- `{REPO_URL}` — repository link (omit the line entirely if the repo is not public yet)
+Variables: `{AGENCY_NAME}`, `{AGENCY_SHORT}` (acronym), `{AGENCY_EMAIL}`, `{COUNTRY}`, `{REGISTER_URL}`, `{SENDER_NAME}`, `{SENDER_EMAIL}`, `{REPO_URL}` (drop the line if the repo is not public).
 
 ## Email body
 
@@ -53,10 +42,7 @@ Project lead, metal-birds-feed
 
 ## Notes for whoever is sending it
 
-- The tone is intentionally formal and slightly deferential — appropriate for unsolicited correspondence with a government agency.
-- "Source-available, non-commercial" is the accurate legal posture. Avoid "open source" — that has a specific meaning under the OSI definition that allows commercial use, which metal-birds-feed does not.
-- The email deliberately does not commit to a specific refresh cadence in writing. Internal target follows the source cadence; the email keeps "regularly" so the project is not contractually pinned to a number.
-- For agencies whose primary working language is not English (GCAA in Georgian, EU member states in their respective languages), translate the body into the local language. A bilingual side-by-side format is also acceptable.
-- The agency's email thread is the verbatim reply record — don't transcribe the full reply into `DATA_LICENSES.md`. Translate literally (not paraphrased) when extracting the status, source-use posture, storage/cache terms, and any attribution/use conditions the tracker needs, so quoted terms stay accurate.
-- The 30-day clock for falling back to the public-record/private-output argument (per spec) starts the day the email is sent. Record the send date in `DATA_LICENSES.md`.
-- For GCAA specifically: send the Georgian translation, signing as project lead.
+- Keep the tone formal and slightly deferential.
+- Say "source-available, non-commercial", never "open source": the OSI definition allows commercial use, which this project does not.
+- Do not commit to a refresh cadence in writing; "regularly" avoids pinning the project to a number.
+- For agencies working in another language, translate the body into it (a bilingual side-by-side is fine).
