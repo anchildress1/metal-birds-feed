@@ -37,6 +37,7 @@ Match the surrounding code. Lint enforces only `no-var` and `prefer-const`; appl
 - `fixtures/<source>/` is CI ground truth: real upstream rows, changed only with a schema or config change. `extraction/` also changes with the PDF model or prompt.
   - Sanitize natural-person names and addresses. Keep organization names and every technical value verbatim.
   - Verify a row shape against the live file before adding it. Never fabricate one.
+- Remove local-validation test files before commit.
 
 ## Source onboarding
 
@@ -225,7 +226,7 @@ Key collapse on `icao_hex` where published and on `registration_key` where not; 
   - The default queue keeps one pending run and replaces it on a third, silently discarding a forced release deploy.
   - A deploy killed halfway leaves the service updated with the marker naming the old hash.
 - A caller grants `contents: read` + `id-token: write`. A called workflow's permissions can only be downgraded, so an omitted grant breaks Workload Identity at deploy time, not lint time. Pass only the declared R2 credentials; never `secrets: inherit`.
-- The release deploy assembles existing R2 slices without refreshing. A release adding a source or bumping `FEED_SLICE_VERSION` deploys only after a refresh writes slices: land, refresh, then release.
+- The release deploy assembles existing R2 slices without refreshing. A release adding a source or bumping `FEED_SLICE_VERSION` deploys only after a refresh writes slices: land, refresh, then release. Never relax the fail-closed check.
 - Release deploy recovery: Re-run failed jobs on the same run. Re-run all jobs makes Release Please report `release_created=false` and skip the deploy.
 - A refresh waiting on the deploy group keeps holding the Gemini quota group, so a manual refresh during a release deploy blocks with no visible cause. One-directional, cannot deadlock — do not give the deploy its own group.
 - Ad-hoc deploys (rollback, retry, shipping without a release) are a local `make deploy`. No `workflow_dispatch` deploy button.

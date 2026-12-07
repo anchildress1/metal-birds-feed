@@ -346,7 +346,15 @@ only when none exists; the Step 8 token is not reused.
 
   ```bash
   export GCP_PROJECT_ID=your-project-id
-  export FEED_TOKEN=$(gcloud secrets versions access latest --secret=feed-token --project="$GCP_PROJECT_ID")
+  if FEED_TOKEN=$(gcloud secrets versions access latest \
+    --secret=feed-token --project="$GCP_PROJECT_ID") && \
+    test "${#FEED_TOKEN}" -ge 16; then
+    export FEED_TOKEN
+  else
+    unset FEED_TOKEN
+    printf '%s\n' 'Could not retrieve a valid feed token.' >&2
+    false
+  fi
   ```
 
 - Daily automation: secrets and variables are listed under

@@ -95,3 +95,4 @@ Target `cadence_days` = the more frequent of declared vs observed (AGENTS.md § 
 ## Never
 
 - `FORCE_REFRESH` hoping for a change: the content hash is the answer.
+- Close a staleness issue by hand: it closes on level at the next CI evaluation. A local run has no GitHub token to close it.

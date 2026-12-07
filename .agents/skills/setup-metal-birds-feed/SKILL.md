@@ -269,7 +269,15 @@ Retrieve the token later without printing it:
 
 ```bash
 export GCP_PROJECT_ID=the-confirmed-project-id
-export FEED_TOKEN=$(gcloud secrets versions access latest --secret=feed-token --project="$GCP_PROJECT_ID")
+if FEED_TOKEN=$(gcloud secrets versions access latest \
+  --secret=feed-token --project="$GCP_PROJECT_ID") && \
+  test "${#FEED_TOKEN}" -ge 16; then
+  export FEED_TOKEN
+else
+  unset FEED_TOKEN
+  printf '%s\n' 'Could not retrieve a valid feed token.' >&2
+  false
+fi
 ```
 
 `make deploy` assembles from R2 first, so a stale local `feed.sqlite` is never shipped. It does not
