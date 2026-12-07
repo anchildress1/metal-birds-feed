@@ -1016,8 +1016,8 @@ const tcAirframe = (values: string[]): string | null => {
 // - Sailplane / Balloon / Rotorcraft / Drones map directly (Drones → uav).
 // - Small / Large aeroplane and MLA, MLH disambiguate single- vs multi-engine via the
 //   Engines column. Engines holds an integer for powered records and "-" (or empty) for
-//   sailplanes / balloons / drones, so the transform returns null when the count is not
-//   a positive integer.
+//   sailplanes / balloons, so the transform returns null when the count is not a
+//   positive integer. Drones carry a real engine count and ignore it.
 // - Anything else returns null. The mapping engine surfaces null airframe_type in
 //   the canonical record without failing the row.
 const nlIltAirframe = (values: string[]): string | null => {
