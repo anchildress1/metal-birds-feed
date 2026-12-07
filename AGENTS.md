@@ -198,7 +198,7 @@ Key collapse on `icao_hex` where published and on `registration_key` where not; 
 - The translation cache persists independently of the content-hash gate; a contract-version mismatch invalidates the whole prior generation.
 - A translating run writes the cache back before calling Gemini and skips the batch when that write fails. An unwritable cache re-bills the identical delta every run; that PUT guards spend — never remove it as redundant.
 - A party NAME is never a translation candidate.
-- A rejected Gemini key throws: staleness keys off `upstream_hash`, which keeps advancing while the translator stays broken. Every other Gemini or cache failure degrades to source text.
+- A rejected Gemini key throws: staleness keys off `upstream_hash`, which keeps advancing while the translator stays broken. Every other Gemini failure, and any translation-cache read failure, degrades to source text; the PDF extraction cache never degrades (see PDF).
 
 ## Refresh and staleness
 
