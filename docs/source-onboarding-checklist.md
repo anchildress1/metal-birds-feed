@@ -43,7 +43,7 @@ Triage worklist for national aircraft registers, derived from the [avcodes.co.uk
 ## 🟡 In flight
 
 - All sent agencies, send dates, and reply state: [`DATA_LICENSES.md`](../DATA_LICENSES.md) `## Agency Correspondence`.
-- Georgia (GCAA): no denial; stays in flight.
+- Georgia (GCAA): no denial, no terms found restricting extraction; CC.2 fallback elapsed. Ready to onboard as Private-use.
 - Affirmative reply required (the 30-day fallback does not apply): Algeria, France, Luxembourg.
 
 ## ❌ Excluded

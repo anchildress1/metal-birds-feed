@@ -78,7 +78,7 @@ The mapping engine stays generic: a new country is a config file (plus a parser 
 
 ### Planned — Georgia (GCAA), v4
 
-**R3 Data source research (blocks any `sources/ge-gcaa.yaml`).** Establish how gcaa.ge publishes its aircraft register and whether its terms or robots prohibit automated extraction (CC.5); an HTML register page is acceptable if they do not. Open: terms not yet checked. An English email went to the agency on 2026-05-05 and only an auto-reply came back, so the CC.2 30-day fallback has elapsed (2026-06-04). Non-Latin owner names must round-trip end to end.
+**R3 Data source research (blocks any `sources/ge-gcaa.yaml`).** Establish how gcaa.ge publishes its aircraft register and whether its terms or robots prohibit automated extraction (CC.5); an HTML register page is acceptable if they do not. Checked: robots.txt allows the register page, the site states no terms of use or reuse conditions, and the register is plain server-rendered HTML tables with no challenge. An English email went to the agency on 2026-05-05 and only an auto-reply came back, so the CC.2 30-day fallback has elapsed (2026-06-04). Non-Latin owner names must round-trip end to end.
 
 **Acceptance:** a consumer point-querying the feed for a Georgian registration or hex gets a valid record, and Georgian-script owner names come through without mojibake.
 

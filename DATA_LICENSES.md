@@ -111,7 +111,7 @@ Hand-maintained tracker: agency correspondence and per-source posture. Deploymen
 | CAA Maldives | Maldives | n/a | 2026-05-05 | replied 2026-05-11 | live |
 | CAD Malta | Malta | n/a | 2026-05-05 | pending | sent |
 | ANAC Mauritanie | Mauritania | n/a | 2026-05-11 | pending | sent |
-| DCA Mauritius | Mauritius | n/a | 2026-05-11 | denied | excluded: denied |
+| DCA Mauritius | Mauritius | n/a | n/a | none | excluded: view-only register |
 | AFAC | Mexico | n/a | 2026-05-05 | pending | sent |
 | n/a | Micronesia (FSM) | none | n/a | none | excluded: no register |
 | CAA Moldova | Moldova | n/a | 2026-05-10 | pending | sent |
