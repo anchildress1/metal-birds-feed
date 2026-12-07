@@ -17,14 +17,14 @@ Hand-maintained tracker: agency correspondence and per-source posture. Deploymen
 | AAC (ACAA) | Albania | n/a | 2026-05-10 | pending | sent |
 | ANAC Algeria | Algeria | n/a | 2026-05-11 | pending | sent |
 | n/a | Andorra | none | n/a | none | excluded: no register |
-| ANAC Angola | Angola | n/a | 2026-05-11 | replied 2026-06-12 | replied |
+| ANAC Angola | Angola | n/a | 2026-05-11 | replied 2026-06-12 | replied: no terms yet |
 | ANAC | Argentina | n/a | 2026-05-05 | pending | sent |
 | CAC / GDCA | Armenia | n/a | 2026-05-10 | pending | sent |
 | DCA Aruba | Aruba | none | n/a | none | excluded: commercial |
 | CASA | Australia | none | n/a | open | live |
 | Austro Control | Austria | n/a | 2026-05-05 | denied | excluded: denied |
 | BCAA | Bahamas | n/a | 2026-05-05 | pending | sent |
-| CAA Bahrain | Bahrain | n/a | 2026-05-11 | pending | sent |
+| CAA Bahrain | Bahrain | n/a | 2026-05-11 | pending | sent: leans excluded |
 | CAAB Bangladesh | Bangladesh | n/a | 2026-05-11 | pending | sent |
 | Aviation Dept of Min. Transport | Belarus | none | n/a | none | excluded: sanctions |
 | BCAA / DGTA | Belgium | n/a | 2026-05-05 | pending | sent |
@@ -37,8 +37,8 @@ Hand-maintained tracker: agency correspondence and per-source posture. Deploymen
 | ANAC Brasil | Brazil | rab@anac.gov.br | 2026-05-05 | confirmed | live |
 | CAA Bulgaria | Bulgaria | n/a | 2026-05-10 | pending | sent |
 | ANAC Burkina | Burkina Faso | n/a | 2026-05-11 | pending | sent |
-| AAC | Cabo Verde | n/a | 2026-05-10 | pending | sent |
-| SSCA | Cambodia | n/a | 2026-05-11 | pending | sent |
+| AAC | Cabo Verde | n/a | 2026-05-10 | pending | sent: no bulk |
+| SSCA | Cambodia | n/a | 2026-05-11 | pending | sent: leans excluded |
 | CCAA | Cameroon | n/a | 2026-05-11 | pending | sent |
 | Transport Canada | Canada | none | n/a | open | live |
 | CAA Cayman | Cayman Islands | none | n/a | none | excluded: commercial |
@@ -51,14 +51,14 @@ Hand-maintained tracker: agency correspondence and per-source posture. Deploymen
 | CCAA | Croatia | n/a | 2026-05-10 | none (30-day fallback elapsed 2026-06-09) | live |
 | IACC | Cuba | none | n/a | none | excluded: sanctions |
 | DCA | Cyprus | n/a | 2026-05-05 | pending | sent |
-| CAA CR | Czech Republic | n/a | 2026-05-10 | replied 2026-05-14 | replied |
+| CAA CR | Czech Republic | n/a | 2026-05-10 | replied 2026-05-14 | replied: no license, no feed |
 | AAC RDC | Democratic Republic of the Congo | n/a | 2026-05-11 | pending (auto-ack only) | sent |
-| Trafikstyrelsen | Denmark | n/a | 2026-05-05 | pending | sent |
-| IDAC | Dominican Republic | n/a | 2026-05-10 | pending | sent |
+| Trafikstyrelsen | Denmark | n/a | 2026-05-05 | pending | sent: no bulk |
+| IDAC | Dominican Republic | n/a | 2026-05-10 | pending | sent: no bulk |
 | ECCAA (regional) | Eastern Caribbean (OECS) | n/a | 2026-05-11 | pending | sent |
 | DGAC Ecuador | Ecuador | n/a | 2026-05-10 | pending | sent |
 | ECAA | Egypt | none | n/a | none | excluded |
-| AAC El Salvador | El Salvador | rarevalo@aac.gob.sv | 2026-05-11 | replied 2026-05-12 | replied |
+| AAC El Salvador | El Salvador | rarevalo@aac.gob.sv | 2026-05-11 | replied 2026-05-12 | replied: meeting requested |
 | n/a | Eritrea | none | n/a | none | excluded |
 | Transpordiamet | Estonia | n/a | 2026-05-10 | confirmed 2026-05-13 | live |
 | ESWACAA | Eswatini | n/a | 2026-05-11 | pending | sent |
@@ -70,14 +70,14 @@ Hand-maintained tracker: agency correspondence and per-source posture. Deploymen
 | LBA | Germany | none | n/a | none | excluded |
 | GCAA Ghana | Ghana | none | n/a | none | excluded |
 | HCAA | Greece | n/a | 2026-05-10 | pending (auto-ack only) | sent |
-| DGAC | Guatemala | n/a | 2026-05-10 | pending | sent |
+| DGAC | Guatemala | n/a | 2026-05-10 | pending | sent: no bulk |
 | 2-REG | Guernsey | none | n/a | none | excluded: commercial |
 | GCAA | Guyana | n/a | 2026-05-11 | pending | sent |
-| OFNAC | Haiti | n/a | 2026-05-10 | pending | sent |
+| OFNAC | Haiti | n/a | 2026-05-10 | pending | sent: no bulk |
 | AHAC | Honduras | n/a | 2026-05-10 | pending (verification challenge only) | sent |
 | CAD HK | Hong Kong | aircraft_registration@cad.gov.hk | 2026-05-11 | not published | excluded: not published |
 | Közlekedési Hatóság | Hungary | n/a | 2026-05-10 | none (30-day fallback elapsed 2026-06-09) | live |
-| ICETRA | Iceland | n/a | 2026-05-05 | pending | sent |
+| ICETRA | Iceland | n/a | 2026-05-05 | pending | sent: no bulk |
 | DGCA | India | n/a | 2026-05-05 | pending | sent |
 | DKPPU | Indonesia | n/a | 2026-05-05 | pending | sent |
 | CAO.IR | Iran | none | n/a | none | excluded: sanctions |
@@ -85,7 +85,7 @@ Hand-maintained tracker: agency correspondence and per-source posture. Deploymen
 | IAA | Ireland | n/a | 2026-05-05 | pending | sent |
 | IOM Registry | Isle of Man | none | n/a | none | excluded: commercial |
 | CAAI | Israel | none | n/a | none | excluded |
-| ENAC | Italy | n/a | 2026-05-05 | pending | sent |
+| ENAC | Italy | n/a | 2026-05-05 | pending | sent: no bulk |
 | JCAA | Jamaica | n/a | 2026-05-05 | none (30-day fallback elapsed 2026-06-04) | live |
 | JCAB (MLIT 航空局) | Japan | none | n/a | none | excluded |
 | Jersey Registry | Jersey | none | n/a | none | excluded: commercial |
@@ -98,7 +98,7 @@ Hand-maintained tracker: agency correspondence and per-source posture. Deploymen
 | CAA Kyrgyzstan | Kyrgyzstan | n/a | 2026-05-10 | pending | sent |
 | DCAL | Laos | n/a | 2026-05-11 | pending | sent |
 | CAA Latvia | Latvia | n/a | n/a | open | live |
-| CAA Lebanon (formerly DGCA) | Lebanon | n/a | 2026-05-10 | pending | sent |
+| CAA Lebanon (formerly DGCA) | Lebanon | n/a | 2026-05-10 | pending | sent: undeliverable |
 | LCAA | Liberia | n/a | 2026-05-11 | pending | sent |
 | LCAA | Libya | none | n/a | none | excluded: sanctions |
 | n/a | Liechtenstein | none | n/a | confirmed | excluded |
@@ -119,7 +119,7 @@ Hand-maintained tracker: agency correspondence and per-source posture. Deploymen
 | MCAA | Mongolia | n/a | 2026-05-10 | pending | sent |
 | ACG | Montenegro | n/a | 2026-05-10 | pending | sent |
 | DGAC Morocco | Morocco | n/a | 2026-05-11 | pending | sent |
-| IACM | Mozambique | n/a | 2026-05-10 | pending | sent |
+| IACM | Mozambique | n/a | 2026-05-10 | pending | sent: no bulk |
 | DCA Myanmar | Myanmar | none | n/a | none | excluded: sanctions |
 | n/a | Nauru | none | n/a | none | excluded: no register |
 | CAAN | Nepal | n/a | 2026-05-11 | pending | sent |
@@ -156,7 +156,7 @@ Hand-maintained tracker: agency correspondence and per-source posture. Deploymen
 | CAAS | Singapore | fms-correspondence@gather.gov.sg | 2026-05-06 | confirmed 2026-05-12 | live |
 | Dopravný úrad | Slovakia | n/a | 2026-05-10 | pending | sent |
 | CAA Slovenia | Slovenia | n/a | 2026-05-10 | pending | sent |
-| SACAA | South Africa | n/a | 2026-05-11 | pending (auto-ack only) | sent |
+| SACAA | South Africa | n/a | 2026-05-11 | pending (auto-ack only) | sent: leans excluded |
 | SSCAA | South Sudan | n/a | 2026-05-11 | pending | sent |
 | AESA | Spain | n/a | 2026-05-05 | pending | live |
 | CAASL | Sri Lanka | n/a | 2026-05-06 | none (30-day fallback elapsed 2026-06-05) | live |
@@ -170,7 +170,7 @@ Hand-maintained tracker: agency correspondence and per-source posture. Deploymen
 | TCAA | Tanzania | n/a | 2026-05-05 | pending | sent |
 | CAAT | Thailand | registration@caat.or.th | 2026-05-10 | confirmed 2026-05-21 | live |
 | ANATL | Timor-Leste | none | n/a | none | excluded: no register |
-| ANAC Togo | Togo | n/a | 2026-05-10 | pending | sent |
+| ANAC Togo | Togo | n/a | 2026-05-10 | pending | sent: no bulk |
 | n/a | Tonga | none | n/a | none | excluded: no register |
 | TTCAA | Trinidad & Tobago | n/a | 2026-05-05 | pending | sent |
 | DGAC Tunisia | Tunisia | n/a | 2026-05-11 | pending | sent |
@@ -237,13 +237,13 @@ The refresh runs at the more frequent of declared and observed rhythm (AGENTS.md
 
 - FAA (United States): declared daily; observed daily.
 - Transport Canada: declared none; observed daily.
-- CAA New Zealand: declared none; observed unknown; polled daily.
+- CAA New Zealand: declared none; observed unknown (one observation point); polled daily.
 - Közlekedési Hatóság Hungary: declared none; observed weekly.
 - CAAT Thailand: declared twice a year (January, June); observed twice a year, up to weeks late.
-- Transpordiamet Estonia: declared none; observed monthly.
-- CASA Australia: declared none; observed near-daily; polled daily.
-- ILT Netherlands: declared none; observed about weekly; polled daily.
+- Transpordiamet Estonia: declared none; observed monthly; a 7-day cadence opened a staleness issue on an ordinary gap.
+- CASA Australia: declared none; observed near-daily, gaps of at most 3 days; polled daily.
+- ILT Netherlands: declared none; observed about weekly, gaps of 4 to 7 days; polled daily.
 - CAAF Fiji: declared none; observed unknown; polled daily.
-- JCAA Jamaica: declared none; observed irregular; polled daily.
-- CAASL Sri Lanka: declared none; observed irregular; polled daily.
-- TKA Lithuania: declared three a year; observed irregular; polled at the shortest gap.
+- JCAA Jamaica: declared none; observed irregular, clustered edits with quiet gaps up to 179 days; polled daily.
+- CAASL Sri Lanka: declared none; observed irregular, 118 to 337 days between editions; polled daily.
+- TKA Lithuania: declared three a year; observed gaps of 41, 41, 92 and 139 days; polled at the shortest gap.

@@ -45,4 +45,4 @@ Project lead, metal-birds-feed
 - Keep the tone formal and slightly deferential.
 - Say "source-available, non-commercial", never "open source": the OSI definition allows commercial use, which this project does not.
 - Do not commit to a refresh cadence in writing; "regularly" avoids pinning the project to a number.
-- For agencies working in another language, translate the body into it (a bilingual side-by-side is fine).
+- Send in English first; translate only replies that arrive in a local language.

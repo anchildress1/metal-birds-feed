@@ -38,9 +38,11 @@ record_count:
 
 # Not registracijos_nr alone: TKA loads duplicate rows for a mark, with conflicting airframe data
 # and identical registration dates that recency cannot resolve (LY AXX). Not vda_id or Spinta's _id:
-# both are reissued every publication. A reissued mark arrives with a new first-registration date,
-# so it keys as a new row. Not tipas, party kind, or the base: TKA corrects or reformats those
-# between publications. A reserved mark carries no dates and keeps blank segments.
+# both are reissued every publication. These three held across publications for every mark that
+# stayed on the register and tell LY AXX's two rows apart. A reissued mark arrives with a new
+# first-registration date, so it keys as a new row. Not tipas, party kind, or the base: TKA
+# corrects or reformats those between publications. A reserved mark carries no dates and keeps
+# blank segments.
 source_id: [registracijos_nr, pirma_registracija, pagaminimas]
 registration: registracijos_nr
 

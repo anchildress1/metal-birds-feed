@@ -55,7 +55,6 @@ Denial honored; forks must honor it. Revisit only on an affirmative reply from t
 - Austria (Austro Control): redistribution of the published register not authorized.
 - Colombia (UAEAC): redistribution and bulk download denied; consultation in person only.
 - Hong Kong (CAD): register not published on the CAD website; revisit if published there or on data.gov.hk under reuse terms.
-- Mauritius (DCA): register is view-only; other fields protected by data-protection law.
 - Sweden (Transportstyrelsen): asked to be excluded.
 - Türkiye (SHGM): asked to be excluded.
 
@@ -66,6 +65,7 @@ Denial honored; forks must honor it. Revisit only on an affirmative reply from t
 - Ghana (GCAA): password-only register; revisit on an explicit open license.
 - Israel (CAAI): per-aircraft fee; bulk only via one-off FOI copies; revisit on an open license at data.gov.il.
 - Japan (JCAB / MLIT): per-record fee, bulk requests declinable, no copies; revisit on a per-tail open dataset or a statutory bulk channel.
+- Mauritius (DCA): register is view-only, no bulk channel; no agency correspondence on record; revisit on a bulk channel or open license.
 - Kenya (KCAA): fee-gated per-record extract; revisit on a bulk channel or open license.
 - Romania (AACR): per-aircraft fee, CAPTCHA-walled; revisit if published on data.gov.ro under an open license.
 - Rwanda (RCAA): register kept on premises; revisit on an open license or bulk channel.
