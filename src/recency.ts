@@ -9,8 +9,6 @@ export const RECENCY_DATE_FIELDS = [
   'last_action_date',
 ] as const;
 
-// Most recent of a record's known dates, or null when it carries none. Drives recency tie-breaks
-// wherever two records for the same airframe must be ranked.
 export const latestKnownDate = (record: Aircraft): string | null =>
   RECENCY_DATE_FIELDS.map((f) => record[f])
     .filter((d): d is string => d !== null)

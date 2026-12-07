@@ -18,16 +18,14 @@ export const AircraftStatusSchema = z.enum([
   'expired',
   'cancelled',
   'restricted',
-  // A mark held against a future registration, with no airframe behind it yet. Distinct from every
-  // other value here, which describe an aircraft's standing: this one says there is no aircraft.
-  // It needs its own value because `other` reaches the served feed, and TKA Lithuania fills a
-  // reserved row's type column with the intended model — so `other` answered a tail-number lookup
-  // with a plausible aircraft that does not exist. `toFeedRows` excludes it for that reason.
+  // A mark held against a future registration, with no airframe behind it. Needs its own value
+  // because `other` reaches the served feed and TKA Lithuania fills a reserved row's type column with
+  // the intended model, so `other` answered a tail-number lookup with an aircraft that does not exist.
+  // `toFeedRows` excludes it.
   'reserved',
-  // The register publishes no status at all, so whether a listed mark is in good standing is not
-  // stated. Distinct from null, which is a blank or unresolved cell on a register that does publish
-  // one: null is excluded from the feed, while a whole register without a status column would vanish
-  // from it if mapped to null — and mapping it to `valid` would be an inference the register never makes.
+  // The register publishes no status, so standing is not stated. Distinct from null (a blank cell on
+  // a register that does publish one, excluded from the feed): mapping a whole register to null would
+  // vanish it, and to `valid` would infer what it never says.
   'unknown',
   'other',
 ]);
@@ -44,10 +42,9 @@ export const AirframeTypeSchema = z.enum([
   'powered-parachute',
   'gyroplane',
   'hybrid-lift',
-  // Unmanned is strictly a different axis from the structural values above — a drone is itself a
-  // rotorcraft or a fixed-wing — but the registers that publish it say only "RPA" and give no
-  // structure to place it on that axis. Recording what the register states beats nulling the field
-  // and losing the one fact it does give.
+  // A different axis from the structural values (a drone is itself a rotorcraft or fixed-wing), but
+  // registers publishing it say only "RPA" with no structure to place it on; recording the stated
+  // fact beats nulling it.
   'uav',
   'other',
 ]);
@@ -68,10 +65,9 @@ export const EngineTypeSchema = z.enum([
   'other',
 ]);
 
-// Mirrors the airworthiness certificate classes registers actually issue. Restricted, primary,
-// multiple, special-flight-permit, and light-sport are distinct classes with distinct operating
-// consequences, not shades of `other` — collapsing them leaves a consumer unable to tell a
-// crop-duster from a ferry permit. `other` stays for classes outside this set.
+// Restricted, primary, multiple, special-flight-permit, and light-sport are distinct classes with
+// distinct operating consequences (a crop-duster vs a ferry permit), not shades of `other`, which
+// stays for classes outside this set.
 export const AircraftCategorySchema = z.enum([
   'standard',
   'limited',
@@ -85,8 +81,8 @@ export const AircraftCategorySchema = z.enum([
   'other',
 ]);
 
-// Light Sport is a third builder-certification state, not a flavour of the other two: the FAA
-// publishes it as its own code (ardata.pdf, Builder Certification Code 2) for ~10k aircraft.
+// Light Sport is a third builder-certification state: the FAA publishes it as its own code
+// (ardata.pdf, Builder Certification Code 2).
 export const BuildCertificationSchema = z.enum([
   'type-certificated',
   'not-type-certificated',
@@ -105,12 +101,10 @@ export type Owner = z.infer<typeof OwnerSchema>;
 
 export const OperatorSchema = OwnerSchema;
 
-// Legal owner = the title-holder / financier party, distinct from the registered owner and the
-// operator. Some registers (e.g. CAA Maldives) publish all three; modelling it avoids collapsing a
-// lessor into the operator slot.
+// Title-holder / financier, distinct from the registered owner and the operator; modelling it
+// avoids collapsing a lessor into the operator slot (CAA Maldives publishes all three).
 export const LegalOwnerSchema = OwnerSchema;
 
-// Date transforms emit YYYY-MM-DD or null; constrain the schema to match.
 const isoDate = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'must be an ISO YYYY-MM-DD date')
@@ -137,17 +131,16 @@ export const AircraftSchema = z.object({
   // instead of publishing a fleet of blank marks (row-count and hash guards can't see that).
   // \S also rejects whitespace-only values from padded columns in sources without trim_all.
   registration: z.string().regex(/\S/, 'registration must not be blank'),
-  // Consumers index and join on this; a mixed-case or malformed value breaks every lookup
-  // silently, so the canonical form (6 lowercase hex chars) is enforced at validation.
+  // Consumers index and join on this; the canonical form (6 lowercase hex) is enforced so a malformed
+  // value can't silently break lookups.
   icao_hex: z
     .string()
     .regex(/^[0-9a-f]{6}$/, 'icao_hex must be 6 lowercase hex characters')
     .nullable(),
   icao_type_code: z.string().nullable(),
-  // Nullable, unlike every other value here: a blank cell genuinely means the register did not
-  // state a status, and that could be cancelled or reserved as easily as anything else — coercing
-  // it to a concrete value would be inventing data. toFeedRows excludes null the same way it
-  // excludes cancelled and reserved, so an unstated status is never served as a plausible aircraft.
+  // Nullable, unlike every other value here: a blank cell means the register stated no status (it
+  // could be cancelled or reserved), and coercing it would invent data. toFeedRows excludes null like
+  // cancelled and reserved.
   status: AircraftStatusSchema.nullable(),
   // The status cell verbatim, before transform or lookup: the canonical value collapses register
   // states ("Crashed, Invalid", "Not in operation") that this keeps. Null where status is a constant
@@ -174,18 +167,14 @@ export const AircraftSchema = z.object({
   operational_classes: z.array(z.string()),
   operational_classes_source_text: z.array(z.string()),
   engine: EngineSchema,
-  // One undifferentiated string, not a maker/model pair like `engine`: registers publish the
-  // propeller as free text with no consistent boundary — TKA Lithuania alone emits "Woodcomp SR 200"
-  // (no separator), "Neuform, CR3-V-R2H" (maker, model), "HARTZELL PROPELLER INC.,
-  // HC-C2YR-IBFP/F7497-2, CH42724B" (maker, model, serial), and makers whose own names contain the comma
-  // (AB "Sportinė aviacija", LAK P4-90). Any split rule would invent a structure the register does
-  // not state. Never a translation candidate, for the same reason as idera_authorised_party: it is
-  // part numbers and proper nouns, which a translator mangles rather than renders.
+  // One undifferentiated string, not maker/model like `engine`: registers publish propellers as free
+  // text with no consistent boundary ("Woodcomp SR 200", "Neuform, CR3-V-R2H", "HARTZELL PROPELLER
+  // INC., HC-C2YR-IBFP/F7497-2, CH42724B", makers containing commas), so any split rule would invent
+  // structure. Never a translation candidate: part numbers and proper nouns.
   propeller: z.string().nullable(),
-  // Aerodrome the aircraft is based at, verbatim as the register names it. Never a translation
-  // candidate: these are place names ("Vilniaus oro uostas"), which a translator renames rather
-  // than renders. A register's explicit "no base" maps to null at the source config — the schema
-  // cannot distinguish that from unknown, and a consumer could not act on the difference anyway.
+  // Aerodrome verbatim as the register names it. Never a translation candidate (place names, "Vilniaus
+  // oro uostas"). A register's explicit "no base" maps to null at the source config: the schema
+  // cannot distinguish it from unknown.
   home_base: z.string().nullable(),
   owner: OwnerSchema,
   operator: OperatorSchema,
@@ -213,10 +202,10 @@ export const AircraftSchema = z.object({
 });
 export type Aircraft = z.infer<typeof AircraftSchema>;
 
-// Dotted leaf paths of the canonical record, derived from the schema so a field rename can't leave
-// a stale hand-written allowlist behind. Config-declared paths (merge_duplicates) validate against
-// this at load: an unlisted path would be written into the record, stripped by `safeParse`, and
-// vanish with no diagnostic — a typo'd stamp (`operator.knd`) leaving the real field unset.
+// Dotted leaf paths derived from the schema so a rename can't leave a stale allowlist.
+// Config-declared paths (merge_duplicates) validate against this at load: an unlisted path is
+// stripped by `safeParse` with no diagnostic (a typo'd stamp `operator.knd` leaves the real field
+// unset).
 export const CANONICAL_PATHS: ReadonlySet<string> = new Set(
   Object.entries(AircraftSchema.shape).flatMap(([key, value]) =>
     value instanceof z.ZodObject ? Object.keys(value.shape).map((sub) => `${key}.${sub}`) : [key]

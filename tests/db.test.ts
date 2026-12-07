@@ -294,9 +294,8 @@ describe('buildSqlite', () => {
   });
 
   it('locks the aircraft table shape to the user_version pin', () => {
-    // PRAGMA user_version is the producer shape contract: any column add/remove/rename MUST bump
-    // it (AGENTS.md), or consumers mis-detect the artifact shape. This list forces every shape
-    // change through this file — update the columns AND the user_version assertions together.
+    // Any column add/remove/rename must bump user_version (AGENTS.md); this list forces the shape change
+    // through this file.
     const db = Database.deserialize(buildSqlite(new Map()));
     const cols = db.query("SELECT name FROM pragma_table_info('aircraft') ORDER BY cid").all() as {
       name: string;

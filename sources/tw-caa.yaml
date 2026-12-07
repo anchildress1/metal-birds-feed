@@ -7,21 +7,14 @@ trim_all: true
 cadence_days: 30
 
 download:
-  # discover_url + discover_pattern do the real work. The monthly .xls file id rolls
-  # non-sequentially each month (Jan id=40268 … Apr id=40622) and the newest file is listed
-  # first on the year page, so the pattern captures the first match. `url` is only a
-  # schema-required fallback — it is never fetched while discover_* is set.
+  # The newest monthly .xls is listed first on the year page and its file id rolls non-sequentially,
+  # so the pattern captures the first match.
   #
-  # ANNUAL BUMP: discover_url is pinned to the ROC-year-115 (2026) listing page. When ROC
-  # year 116 (2027) opens its own article id, bump both `url` and `discover_url` to that
-  # page — they must stay in sync. Inherent to the CAA site structure; each calendar year
-  # gets a fresh article page.
+  # Bump `url` and `discover_url` together each ROC year: each calendar year gets a fresh article page.
   #
-  # NOTE: discover_pattern captures a relative `../FileAtt.ashx?...` URL. `new URL()` in
-  # downloader.ts resolves it against discover_url, which works because `..` from the
-  # `/article.aspx` path segment climbs to the root, landing on the correct endpoint.
-  # If CAA ever adds a path segment to the listing URL (e.g. /en/article.aspx), this
-  # resolution silently breaks — verify the resolved URL after any structure change.
+  # discover_pattern captures a relative `../FileAtt.ashx?...` URL that resolves against discover_url.
+  # The `..` reaches the root only while the listing sits one segment deep (`/article.aspx`); verify
+  # the resolved URL if CAA adds a path segment.
   url: https://www.caa.gov.tw/article.aspx?a=4499&lang=1
   format: file
   discover_url: https://www.caa.gov.tw/article.aspx?a=4499&lang=1

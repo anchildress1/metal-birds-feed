@@ -28,10 +28,7 @@ export const resolveDropPath = (input: string, root = resolve('.')): string => {
   return canonical;
 };
 
-/**
- * Stores a manual register drop after mapping and refresh record-count validation.
- * @returns the number of records the file maps to.
- */
+/** @returns the number of records the file maps to. */
 export async function ingest(sourceId: string, file: string, dryRun: boolean): Promise<number> {
   if (sourceId.includes('..') || sourceId.includes('/') || sourceId.includes('\\'))
     throw new Error(`Path traversal rejected: ${sourceId}`);

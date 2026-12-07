@@ -108,15 +108,12 @@ allowed_ragged_rows:
   carsownr: 1
 
 joins:
-  # carsownr carries one row per registered party, so a co-owned mark repeats with a different
-  # name, address and owner type each time — 2,818 of them, up to 12 parties on one mark. Merging
-  # keeps every party; picking the MAIL_RECIPIENT="Y" row instead would drop the rest. Province and
-  # country are concatenated too, since co-owners are not always in one place and the schema holds
-  # a single string. The address columns are deliberately unlisted: they are dropped as PII below,
-  # so the first party's street surviving in an unread column costs nothing.
-  # owner.name/state/country are each their own deduplicated, blank-skipping bag of values — not
-  # index-parallel arrays. A party leaving PROVINCE_OR_STATE_E blank drops out of that field's list
-  # independently of FULL_NAME, so name[i] is not guaranteed to be that party's state[i].
+  # carsownr carries one row per registered party, so a co-owned mark repeats with a different name,
+  # address and owner type each time. Merging keeps every party; picking the MAIL_RECIPIENT="Y" row
+  # would drop the rest. Province and country are concatenated too, since co-owners are not always in
+  # one place. The address columns are deliberately unlisted: they are dropped as PII below.
+  # owner.name/state/country are each their own deduplicated, blank-skipping bag, not index-parallel
+  # arrays: name[i] is not guaranteed to pair with state[i].
   - name: ownr
     file: carsownr
     on: TRIMMED_MARK

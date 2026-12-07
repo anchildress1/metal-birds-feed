@@ -92,8 +92,8 @@ mapping:
   category:
     constant: ~
 
-  # The register carries no certification/class column, but ~2.5% of rows name "amaterska gradnja"
-  # (amateur construction) as the manufacturer — the one explicit homebuilt signal it gives.
+  # No certification/class column; "amaterska gradnja" (amateur construction) as the manufacturer is
+  # the one explicit homebuilt signal the register gives.
   build_certification:
     field: mfr
     transform: hr_ccaa_build_certification
@@ -143,15 +143,11 @@ mapping:
   owner.state:
     constant: ~
 
-  # `hr_ccaa_owner_country` keeps a mapping-level `lookup`/`default` out of this field on purpose:
-  # the trailing segment is a free-text wrap remainder, not a closed code set — the live document's
-  # segments include bare Croatian city names with no postal prefix (`Zagreb`, `Split`) and Irish
-  # postal-district fragments (`Dublin 15`, `D15`) that are neither a stated country nor
-  # distinguishable from one by any cheap rule. A `default` would null every one of those silently
-  # AND log each as `map_lookup_default` (~100 lines/run of pure noise); fail-loud enumeration
-  # would break the run on that same routine, non-drift data. The transform instead recognizes only
-  # the country spellings actually observed in the register and nulls everything else — same net
-  # output, no per-row log line either way.
+  # `hr_ccaa_owner_country` stays out of mapping-level `lookup`/`default`: the trailing segment is a
+  # free-text wrap remainder (bare city names, postal fragments like `Dublin 15`), not a closed code
+  # set. `default` would null each silently and log every one as `map_lookup_default`; enumeration
+  # would fail the run on routine data. The transform recognizes only observed country spellings and
+  # nulls the rest.
   owner.country:
     field: address
     transform: hr_ccaa_owner_country

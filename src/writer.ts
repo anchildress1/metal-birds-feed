@@ -21,11 +21,9 @@ import {
   type TranslationCache,
 } from './localize/cache.js';
 
-// R2 intermittently returns 500 "We encountered an internal error. Please try again." under load.
-// The SDK's adaptive retry rate-limiter drains its token bucket during a blip and then fast-fails
-// the rest of a batch — so an app-level retry sits outside it, absorbing the residual transient
-// errors. NoSuchKey is a real "absent" signal callers handle, never a transport failure — exclude
-// it. 4xx (auth/validation) are permanent, except 429 — rate limits heal once the bucket drains.
+// R2 intermittently 500s under load, and the SDK's adaptive retry drains its bucket and fast-fails
+// the rest of a batch: this app-level retry sits outside it. NoSuchKey is an "absent" signal, not
+// transport. 4xx are permanent except 429.
 export const isTransientS3Error = (err: unknown): boolean => {
   if (err instanceof NoSuchKey) return false;
   const status = (err as { $metadata?: { httpStatusCode?: number } } | null)?.$metadata
@@ -79,13 +77,9 @@ export interface R2Config {
   bucketName: string;
 }
 
-// An artifact header only proves the object is trustworthy when both conditions hold. schemaVersion
-// mismatched: a schema/DDL bump changed DB_SCHEMA_VERSION since this artifact was last written.
-// lastModified after the reference state's last_run: the object was touched more recently than the
-// last confirmed-complete run knows about — either a partially completed migration (write()
-// succeeded, writeFeedRows/writeState then failed) or an external replacement (rollback, manual
-// restore) that a hash match alone can't distinguish from the real thing. Shared by write()'s own
-// unchanged-skip below and pipeline.ts's cadence gate, so both trust the same ground truth.
+// Caught up only when the schema version matches and lastModified is not after state's last_run: a
+// newer object is a partial run (write() succeeded, writeFeedRows/writeState failed) or an external
+// replacement, which a hash match cannot tell apart. Shared with pipeline.ts's cadence gate.
 export function isArtifactCaughtUp(
   header: { schemaVersion: number; lastModified: Date } | null,
   referenceState: SourceState | null
@@ -118,15 +112,10 @@ export class R2ArtifactWriter {
     });
   }
 
-  // Builds the source's SQLite artifact and writes it to aircraft/<source>.sqlite, skipping the
-  // PUT when the record set is byte-for-byte the prior run's (content_hash match). `changed`
-  // reports whether the artifact was rewritten so the caller can stamp last_content_change.
-  // `upstreamHash` is hashed over the pre-localization records. It is what `changed` reports, so a
-  // translation landing later never counterfeits an upstream publication. The artifact hash still
-  // gates the PUT — otherwise a translation-only improvement would never reach R2.
-  // `beforeCommit` runs once every guard has passed and ahead of the artifact PUT: the artifact
-  // carries the history, which must not advance until the run's other durable outputs exist, or a
-  // retry would count the same fetch as a second consecutive miss.
+  // `changed` follows `upstreamHash` (pre-localization), so a late translation never counts as an
+  // upstream publication; the artifact hash still gates the PUT so it ships. `beforeCommit` runs
+  // ahead of the PUT: history must not advance before the run's other outputs exist, or a retry
+  // counts the same fetch as a second consecutive miss.
   async write(
     records: Map<string, Aircraft>,
     source: string,
@@ -145,24 +134,16 @@ export class R2ArtifactWriter {
     const incoming = new Map([...records].map(([id, r]) => [id, toRow(r)]));
     const rows = mergeHistory(stored, incoming, today);
     assertHistoryPreserved(source, stored, rows);
-    // Salted with DB_SCHEMA_VERSION so a schema/DDL-only bump forces a mismatch against any prior
-    // stored hash even when no row's serialized value actually changed — see db.ts. Hashed over the
-    // merged rows: a second consecutive miss changes only history columns, and must still write.
+    // Salted: see db.ts. Hashed over the merged rows, since a second consecutive miss changes only
+    // history columns and must still write.
     const content_hash = hashArtifact(rows, String(DB_SCHEMA_VERSION));
 
-    // No prior state (fresh source, or state that failed validation and self-healed to absent)
-    // matches neither hash, so the artifact is rewritten. A schema migration lands the same way,
-    // via the salt above changing content_hash — deliberately not via state invalidation, which
-    // would also wipe record_count/upstream_hash and disable the retain-ratio guard and staleness
-    // tracking for that run. The skip additionally requires the artifact to actually exist: state
-    // and artifact are separate objects, and an externally deleted artifact (lifecycle rule, manual
-    // cleanup) would otherwise 404 for consumers indefinitely while every run reports unchanged.
+    // The skip also requires the artifact to exist: state and artifact are separate objects, and a
+    // deleted artifact would otherwise 404 indefinitely while every run reports unchanged.
     const artifactUnchanged = priorState?.content_hash === content_hash;
     const upstreamUnchanged = priorState?.upstream_hash === upstreamHash;
-    // Short-circuited: only reads the artifact's header when the hash already matches, so an
-    // upstream change (the common case) still costs one PUT and nothing extra. isArtifactCaughtUp
-    // (not just a schema-version match) is what catches an external replacement under the same
-    // schema version — a hash match alone can't tell that apart from the real, untouched artifact.
+    // Header read only on a hash match; isArtifactCaughtUp catches an external replacement under the
+    // same schema version, which the hash cannot.
     const artifactCurrent =
       artifactUnchanged && isArtifactCaughtUp(await this.readArtifactHeader(source), priorState);
     await beforeCommit?.(summarizeHistory(rows, today));
@@ -184,9 +165,8 @@ export class R2ArtifactWriter {
       record_count: records.size,
       bytes: bytes.byteLength,
     });
-    // `changed` reports UPSTREAM change only. A self-heal rewrite of a deleted artifact, or a
-    // rewrite carrying nothing but fresh translations, must not stamp last_content_change or close
-    // staleness issues — the register itself may have published nothing for months.
+    // `changed` is UPSTREAM change only: a self-heal or translation-only rewrite must not stamp
+    // last_content_change or close staleness issues.
     return {
       changed: !upstreamUnchanged,
       record_count: records.size,
@@ -244,27 +224,9 @@ export class R2ArtifactWriter {
     }
   }
 
-  // One range-read stands in for three separate checks that all need the same object: does the
-  // artifact exist, was it written under the current schema, and has it been touched since the
-  // last confirmed-complete run. In dry-run there is nothing on the remote to verify, so callers
-  // trust it stands as current.
-  //
-  // Existence + schema version: PRAGMA user_version lives at a fixed byte offset in every SQLite
-  // file's header (60, big-endian uint32 — verified against bun:sqlite's own output), so a 4-byte
-  // range GET reads it, and a missing key or short/unreadable response both mean "not current"
-  // (a 404 and an R2 outage are indistinguishable by outcome here — the false-negative cost is one
-  // redundant retry, never a lost self-heal). This is what makes an externally deleted artifact
-  // (lifecycle rule, manual cleanup) 404 for consumers instead of write() reporting "unchanged"
-  // forever on a hash match alone.
-  //
-  // Freshness: lastModified from the same response. A cadence-gated source returns from
-  // pipeline.ts's cadence check before write() ever runs, so a schema bump landing there — or any
-  // write() call whose downstream writeFeedRows/writeState then fails — can leave the artifact
-  // ahead of state's last_run. Comparing the two catches a partially completed run and keeps it
-  // eligible for retry instead of reading the stale slice as fully caught up.
-  //
-  // Public: pipeline.ts's cadence gate needs this directly, and write() below reuses it instead of
-  // a separate existence check.
+  // PRAGMA user_version sits at byte offset 60 (big-endian uint32) of every SQLite header, so a
+  // 4-byte range GET reads it. A missing key or short response both mean "not current"; a 404 and
+  // an R2 outage are indistinguishable here. Dry-run trusts the artifact as current.
   async readArtifactHeader(
     source: string
   ): Promise<{ schemaVersion: number; lastModified: Date } | null> {
@@ -292,11 +254,8 @@ export class R2ArtifactWriter {
     }
   }
 
-  // Cadence skips are only safe when the feed slice both exists and is usable. A HEAD would pass a
-  // present-but-corrupt-JSON slice, which `readFeedRows` later treats as absent — so `publishFeed`
-  // fails closed every run while nothing regenerates the slice until cadence expiry. Read+parse here
-  // (via readFeedRows, which returns null for absent OR corrupt) so the self-heal path covers a bad
-  // intermediate, not only a missing one. R2 egress is free, so the extra GET costs one cheap op.
+  // Read and parse, not HEAD: a corrupt slice passes a HEAD, readFeedRows treats it as absent, and
+  // publishFeed then fails closed every run until cadence expiry.
   async feedRowsExist(source: string): Promise<boolean> {
     if (this.dryRun) return true;
     try {
@@ -307,15 +266,12 @@ export class R2ArtifactWriter {
     }
   }
 
-  // Distinguishes "present but corrupt" from a normal thrown R2 error so a caller that opted into
-  // `rethrowOnCorruption` (a cache read, where corruption must not look like "nothing cached yet")
-  // doesn't get double-logged when the outer catch below also logs on the way out.
+  // Separates corruption from an R2 error so the outer catch does not log a `rethrowOnCorruption`
+  // throw twice.
   private static readonly CorruptJsonError = class extends Error {};
 
-  // GET, parse, validate, self-heal to `fallback` on absence/corruption, rethrow a real R2 error
-  // for the caller to handle. `rethrowOnCorruption` trades that self-heal for a throw specifically
-  // on invalid-JSON/schema failures (not on genuine absence) — state and feed slices want the
-  // self-heal, but a corrupt translation or extraction cache read back as empty re-bills everything.
+  // `rethrowOnCorruption` replaces the self-heal with a throw on invalid JSON/schema (not absence):
+  // a corrupt translation or extraction cache read as empty re-bills everything.
   private async readJson<T>(
     key: string,
     schema: ZodType<T>,
@@ -345,11 +301,8 @@ export class R2ArtifactWriter {
       }
       const parsed = schema.safeParse(json);
       if (!parsed.success) {
-        // Bounded, not `parsed.error.message`: a feed slice is an array of up to 315k rows, so a
-        // shape change fails every row and Zod's pretty-printed message ran to 3.1 million lines
-        // for one rejected slice — 83 MB of log from a single self-healing event, which buried
-        // every other diagnostic in the run. The count carries the magnitude; the first few
-        // issues carry the cause, and they are identical across rows anyway.
+        // Bounded, not `parsed.error.message`: a slice shape change fails every row and the full
+        // message buries the run's other diagnostics. The first few issues carry the cause.
         const { issues } = parsed.error;
         log('error', `${eventPrefix}_parse_failed`, {
           ...logContext,
@@ -382,12 +335,9 @@ export class R2ArtifactWriter {
     await this.put(`aircraft/_state/${source}.json`, JSON.stringify(state), 'application/json');
   }
 
-  // Persists independent of the artifact's content-hash skip gate. Three outcomes, per
-  // ParsedTranslationCacheSchema: corruption or an unrecognized-newer version rethrows
-  // (`rethrowOnCorruption: true`) so localize.ts's readCache sees a failed read (ok: false) rather
-  // than "nothing cached yet" — the latter would bill Gemini for the whole source instead of
-  // degrading for a run. A recognized older generation resets and logs here, where `source` is
-  // available — the reset happens inside the schema, which has no per-call context to log with.
+  // Corruption or an unrecognized-newer version rethrows, so localize.ts sees a failed read, not
+  // "nothing cached" (which would bill Gemini for the whole source). An older generation resets and
+  // logs here: the schema has no `source` to log with.
   async readTranslationCache(source: string): Promise<TranslationCache> {
     const result = await this.readJson(
       `aircraft/_translation_cache/${source}.json`,

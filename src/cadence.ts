@@ -5,17 +5,9 @@ export const SourceStateSchema = z.object({
   last_run: z.string(),
   last_content_change: z.string(),
   record_count: z.number().int().nonnegative(),
-  // sha256 hex of the written artifact's record set, salted with db.ts's DB_SCHEMA_VERSION; gates
-  // skip-if-unchanged. The salt means a schema/DDL-only bump forces a mismatch here even when no
-  // row's serialized value actually changed (e.g. loosening a NOT NULL constraint no source's
-  // current data ever exercised) — otherwise that migration would never reach R2 until unrelated
-  // upstream data changed. Salting the hash, not the schema, is deliberate: it forces exactly the
-  // artifact rewrite without invalidating this whole object, so record_count/upstream_hash stay
-  // available to the retain-ratio guard and staleness tracking through the migration run.
+  // Gates the PUT; salted with DB_SCHEMA_VERSION (see db.ts).
   content_hash: z.string().regex(/^[0-9a-f]{64}$/),
-  // sha256 hex of the same records *before* localization, unsalted. Drives last_content_change,
-  // and so staleness: translation catching up — or an internal schema bump — must not read as the
-  // register publishing something new.
+  // Pre-localization and unsalted: translation or a schema bump must not read as a publication.
   upstream_hash: z.string().regex(/^[0-9a-f]{64}$/),
 });
 export type SourceState = z.infer<typeof SourceStateSchema>;
@@ -66,10 +58,8 @@ export const shouldSkip = (state: SourceState | null, config: AlarmConfig, now: 
   if (!state || cadenceDays === undefined || thresholdDays === undefined) return false;
   const lastRun = new Date(state.last_run);
   if (Number.isNaN(lastRun.getTime())) return false;
-  // Shares the staleness issue's threshold so the open issue and the daily polling stay one
-  // condition rather than two knobs. Guarded on a usable timestamp: isOverdue fails open to keep
-  // the alarm armed, but that value does not heal on its own, so escalating on it would disable
-  // the gate and refetch the whole register every tick.
+  // Same threshold as the staleness issue. Guarded on a usable timestamp: isOverdue fails open and
+  // that value never heals, so escalating on it would refetch the register every tick.
   const changedAt = new Date(state.last_content_change).getTime();
   if (!unusable(changedAt, now) && isOverdue(state, thresholdDays, now)) return false;
   // last_run is stamped at run completion, so a strict ms window falls short on the next cron tick

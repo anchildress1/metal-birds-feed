@@ -7,13 +7,10 @@ trim_all: true
 cadence_days: 30
 
 download:
-  # DGAC publishes the R.N.A. as a monthly, date-stamped .xlsx on the Chilean open-data portal
-  # (datos.gob.cl). Each month is a new CKAN dataset+resource under a fresh UUID path, so the file
-  # URL can never be pinned, and the human organization page only links to dataset pages (one hop
-  # short of the download, and listed oldest-first). Instead, discover against the CKAN package_search
-  # API sorted newest-first (rows=1): its JSON carries the newest resource's absolute download URL,
-  # which `discover_pattern` captures. `url` is the schema-required fallback (never fetched while
-  # discover_* resolves), pointed at the human organization listing.
+  # Each month is a new CKAN dataset+resource under a fresh UUID path, so the file URL cannot be
+  # pinned, and the organization page is one hop short of the download and lists oldest-first.
+  # Discover against the CKAN package_search API sorted newest-first (rows=1): its JSON carries the
+  # newest resource's absolute download URL.
   url: https://datos.gob.cl/organization/direccion_general_de_aeronautica_civil
   format: file
   discover_url: https://datos.gob.cl/api/3/action/package_search?fq=organization:direccion_general_de_aeronautica_civil&q=title:AERONAVES%20INSCRITAS&sort=metadata_created%20desc&rows=1
@@ -48,12 +45,10 @@ merge_duplicates:
   set_on_merge:
     operator.kind: co-owner
 
-# DGAC contradicts itself on a handful of rows: the 2026-08-31 publication lists CC-DQA twice under
-# one N°, identical but for MODELO ("MBB-BK117 A-4" vs "MBB-BK117 D-2"). The register publishes no
-# date or status, so there is no signal to arbitrate it and the default behaviour fails the whole
-# 2,032-row fleet on one bad row. Keeping the later row is an explicit operator decision, not an
-# engine default — it does drop a row the register published, and map_duplicate_id_last_wins is the
-# only record of it. Scoped to this source alone.
+# DGAC lists one mark twice under one N°, identical but for MODELO. The register publishes no date
+# or status to arbitrate it, and the default would fail the whole fleet on one bad row. Keeping the
+# later row is an explicit operator decision that drops a published row; map_duplicate_id_last_wins
+# is the only record of it. Scoped to this source alone.
 duplicate_conflict: last-wins
 
 mapping:

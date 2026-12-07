@@ -53,9 +53,8 @@ describe('TranslationCacheSchema', () => {
     expect(TranslationCacheSchema.safeParse(emptyTranslationCache()).success).toBe(true);
   });
 
-  // A recognized-but-obsolete generation resets to a fresh current envelope rather than failing
-  // as corruption, so a version bump self-heals: the caller bills the source once and writes the
-  // reset cache back, replacing the stale R2 object instead of degrading to source text forever.
+  // An obsolete generation resets rather than failing as corruption, so a version bump self-heals: the
+  // source is billed once and the reset cache replaces the stale R2 object.
   it('resets an obsolete cache generation to a fresh current envelope', () => {
     const parsed = TranslationCacheSchema.safeParse({
       version: 0,
@@ -71,9 +70,8 @@ describe('TranslationCacheSchema', () => {
     expect(TranslationCacheSchema.safeParse('not an object').success).toBe(false);
   });
 
-  // A version NEWER than current means this build predates the code that wrote the cache (e.g. an
-  // ad-hoc rollback). Resetting it would destroy translations a later release already paid for, so
-  // it must fail like corruption rather than match the "recognized older generation" reset path.
+  // A newer version means this build predates the writer (e.g. rollback); resetting would destroy
+  // translations already paid for, so it fails like corruption.
   it('rejects a version newer than current rather than resetting it', () => {
     expect(
       TranslationCacheSchema.safeParse({

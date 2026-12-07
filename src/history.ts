@@ -72,8 +72,6 @@ const reopenTarget = (record: ArtifactRow, closedRows: ArtifactRow[]): ArtifactR
   return latest && !isReuse(latest, record) ? latest : undefined;
 };
 
-// What one present record does to the history: continue its live row, reopen a closed one, or
-// start a new row, closing the live one first when the serial says it is a different airframe.
 const place = (
   record: ArtifactRow,
   liveRow: ArtifactRow | undefined,
@@ -93,14 +91,10 @@ const place = (
   } else outcome.open.push(live(record, today));
 };
 
-/**
- * Folds one fetched run into the stored history and returns every row to write.
- * `incoming` is the run's records keyed by source_id, without history columns; `today` is a UTC date.
- * A live row absent from the run stays live with `missing_since` stamped, and closes on the second
- * consecutive miss at the date of the first; a second miss on the same UTC day is the same fetch
- * retried after a partial run, not a second one. A return after close reopens the row with its original
- * `first_seen`, unless the serial changed, which opens a new row beside the closed one.
- */
+// A live row absent from the run stays live with `missing_since` stamped and closes on the second
+// consecutive miss, dated to the first; a second miss on the same UTC day is the same fetch retried
+// after a partial run. A return after close reopens the row with its original `first_seen`, unless
+// the serial changed, which opens a new row beside the closed one.
 export const mergeHistory = (
   stored: ArtifactRow[] | null,
   incoming: Map<string, ArtifactRow>,
@@ -133,11 +127,8 @@ const countByKey = (rows: ArtifactRow[]): Map<string, number> => {
   return counts;
 };
 
-/**
- * Throws when a closed row from `stored` is in neither the closed nor the live rows of `merged`.
- * A closed row may legitimately leave the closed set only by reopening, which keeps its first_seen.
- * Same-day incarnations of one source_id share a key, so rows are counted per key.
- */
+// A closed row may leave the closed set only by reopening, which keeps its first_seen. Same-day
+// incarnations of one source_id share a key, so rows are counted per key.
 export const assertHistoryPreserved = (
   source: string,
   stored: ArtifactRow[] | null,

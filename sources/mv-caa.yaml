@@ -7,17 +7,14 @@ trim_all: true
 cadence_days: 7
 
 download:
-  # The register PDF lives at a rolling content-hash URL under /attachments/; the registration
-  # page is the only stable surface, so discover_* scrapes the current link each run. The page
-  # also lists ~8 form PDFs under the same /attachments/ path, so the pattern anchors on the
-  # surrounding "register can be downloaded from" sentence to capture only the register link.
-  # `url` is the schema-required fallback (never fetched while discover_* resolves), pointed at
-  # the registration page rather than a hash URL that would go stale.
+  # The register PDF lives at a rolling content-hash URL; the registration page is the only stable
+  # surface. The page also lists form PDFs under the same /attachments/ path, so the pattern anchors
+  # on the surrounding "register can be downloaded from" sentence to capture only the register link.
   url: https://www.caa.gov.mv/operations/registration-of-aircraft-and-mortgages
   format: file
   discover_url: https://www.caa.gov.mv/operations/registration-of-aircraft-and-mortgages
-  # href is relative (e.g. "/attachments/<hash>.pdf") as of 2026-07-29; capture without requiring
-  # an https:// prefix so a future switch back to an absolute href keeps matching too.
+  # Capture without requiring an https:// prefix: the href is relative today, and an absolute one
+  # must keep matching.
   discover_pattern: 'register can be downloaded from <a href="([^"]+\.pdf)"'
   headers:
     User-Agent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36'
@@ -53,10 +50,9 @@ columns:
     - status
 
 # Registration S/N, not the certificate number: CAA reuses a CR-xxx across two registrations when an
-# airframe is re-marked (CR-292 covers both 8Q-TAI and 8Q-RAL), so it is no longer unique within a
-# publication. `sn` is unique in every published snapshot and stable per registration across them
-# (identical on all 96 marks common to the 2026-08 and 2026-09 publications), which the mark is not
-# — 8Q marks are reissued.
+# airframe is re-marked, so it is not unique within a publication. `sn` is unique in every
+# published snapshot and stable per registration across them, which the mark is not — 8Q marks are
+# reissued.
 source_id: sn
 source_id_transform: trim_or_null
 registration: mark
@@ -92,7 +88,7 @@ mapping:
 
   # The manufacturer/model cell combines both as free text ("Viking Air (De Havilland)" + model on
   # the next line) with no reliable separator, so manufacturer stays null and model carries the
-  # whole flattened string — mirrors the tw-caa precedent.
+  # whole flattened string.
   manufacturer:
     constant: ~
 

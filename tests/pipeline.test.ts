@@ -356,9 +356,6 @@ describe('run', () => {
     expect(mockMapRows).toHaveBeenCalledTimes(1);
   });
 
-  // The two maps must differ structurally: toHaveBeenCalledWith is deep equality, so
-  // interchangeable-looking maps let a `localized` -> `records` regression pass silently and ship
-  // untranslated text to both durable outputs.
   // localizeRecords runs before writer.write can reject a truncated download, so the retain-ratio
   // decides whether pruning paid translations is safe. 0.5 is the boundary and is allowed.
   it.each([
@@ -453,9 +450,8 @@ describe('run', () => {
   });
 
   it('does not write state when the artifact write fails', async () => {
-    // If state were stamped despite a failed PUT, its content_hash would mark the never-written
-    // artifact as current and skip-if-unchanged would suppress every subsequent PUT — permanent
-    // silent staleness. Correct today by code order only; this pins it.
+    // Correct by code order only: a state stamped after a failed PUT would mark the unwritten artifact
+    // as current and suppress every later PUT.
     process.env['DRY_RUN'] = 'false';
     mockR2Write.mockRejectedValueOnce(new Error('PUT failed'));
 
@@ -529,10 +525,7 @@ describe('run', () => {
   });
 
   it('does not honor a cadence skip when the artifact is missing (self-heal)', async () => {
-    // Otherwise-skippable per cadence, but the artifact object itself is gone (e.g. deleted
-    // independently of its state) — writer.write()'s self-heal path only runs when write() is
-    // actually called, so honoring the skip here would leave the artifact 404ing for consumers
-    // until the cadence window passes.
+    // Otherwise cadence-skippable, but write()'s self-heal only runs when write() is called.
     process.env['DRY_RUN'] = 'false';
     const recentTimestamp = new Date(Date.now() - 5 * 86_400_000).toISOString();
     mockLoadSourceConfig.mockReturnValueOnce({
@@ -553,9 +546,8 @@ describe('run', () => {
     expect(mockR2Write).toHaveBeenCalledTimes(1);
   });
 
-  // content_hash's DB_SCHEMA_VERSION salt (writer.ts) only takes effect once write() actually
-  // runs — a cadence-gated source honoring the skip on state alone could otherwise carry a
-  // stale-schema artifact for up to its full cadence window after a schema bump.
+  // The DB_SCHEMA_VERSION salt only takes effect once write() runs; a skip on state alone would carry a
+  // stale-schema artifact for the full cadence window.
   it('does not honor a cadence skip when the artifact carries a stale schema version', async () => {
     process.env['DRY_RUN'] = 'false';
     const recentTimestamp = new Date(Date.now() - 5 * 86_400_000).toISOString();
@@ -577,10 +569,8 @@ describe('run', () => {
     expect(mockR2Write).toHaveBeenCalledTimes(1);
   });
 
-  // A prior run's write() can succeed (artifact now current) while writeFeedRows/writeState then
-  // fail (e.g. a transient R2 outage) — state's last_run stays stale, but the artifact's
-  // lastModified is newer than it. Trusting schema version alone would read that as fully caught
-  // up and skip retrying the stale feed slice for up to the full cadence window.
+  // write() can succeed while writeFeedRows/writeState fail: last_run stays stale while the artifact's
+  // lastModified is newer, and schema version alone would read that as caught up.
   it('does not honor a cadence skip when the artifact was modified after the last recorded run', async () => {
     process.env['DRY_RUN'] = 'false';
     const recentTimestamp = new Date(Date.now() - 5 * 86_400_000).toISOString();
@@ -1139,10 +1129,8 @@ describe('main', () => {
     }
   });
 
-  // run() rejects a traversal-bearing id, and that rejection lands on the recovery path with the
-  // same unchecked value — which resolves it against `sources/` and an R2 key.
-  // refresh.yml guards the dispatch path, but `make refresh` reaches resolveSources directly with
-  // whatever .env exports — an unnamed force there is a fleet-wide cadence bypass.
+  // refresh.yml guards the dispatch path, but `make refresh` reaches resolveSources directly: an
+  // unnamed force there is a fleet-wide cadence bypass.
   it('refuses FORCE_REFRESH without a named source', async () => {
     process.env['DRY_RUN'] = 'false';
     process.env['FORCE_REFRESH'] = 'true';
@@ -1318,7 +1306,6 @@ describe('main', () => {
 
     await main();
 
-    // Failing to list means we never risk creating a duplicate issue blind.
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(mockLog).toHaveBeenCalledWith(
       'error',
@@ -1503,9 +1490,8 @@ describe('main', () => {
   });
 
   it('logs staleness_close_error when closeStalenessIssues itself rejects', async () => {
-    // Distinct from the PATCH-rejects case above: here the *list* call throws, so
-    // closeStalenessIssues itself rejects rather than handling the failure internally —
-    // this is the outer .catch() in closeWithLogging, not the Promise.allSettled loop.
+    // The *list* call throws, so closeStalenessIssues rejects: exercises the outer .catch() in
+    // closeWithLogging, not the Promise.allSettled loop.
     process.env['DRY_RUN'] = 'false';
     process.env['GITHUB_TOKEN'] = 'token';
     process.env['GITHUB_REPOSITORY'] = 'owner/repo';
