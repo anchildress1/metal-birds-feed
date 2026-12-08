@@ -1013,13 +1013,11 @@ const tcAirframe = (values: string[]): string | null => {
 
 // Maps NL ILT's `Group` + `Engines` columns to a canonical `airframe_type`.
 //
-// - Sailplane / Balloon / Rotorcraft / Drones map directly (Drones → null because the
-//   canonical schema lacks a UAV enum; the engine produces a record without an airframe
-//   classification rather than inventing one).
+// - Sailplane / Balloon / Rotorcraft / Drones map directly (Drones → uav).
 // - Small / Large aeroplane and MLA, MLH disambiguate single- vs multi-engine via the
 //   Engines column. Engines holds an integer for powered records and "-" (or empty) for
-//   sailplanes / balloons / drones, so the transform returns null when the count is not
-//   a positive integer.
+//   sailplanes / balloons, so the transform returns null when the count is not a
+//   positive integer. Drones carry a real engine count and ignore it.
 // - Anything else returns null. The mapping engine surfaces null airframe_type in
 //   the canonical record without failing the row.
 const nlIltAirframe = (values: string[]): string | null => {
@@ -1029,7 +1027,7 @@ const nlIltAirframe = (values: string[]): string | null => {
   if (group === 'Sailplane') return 'glider';
   if (group === 'Balloon') return 'balloon';
   if (group === 'Rotorcraft') return 'rotorcraft';
-  if (group === 'Drones') return null;
+  if (group === 'Drones') return 'uav';
 
   if (group === 'Small aeroplane' || group === 'Large aeroplane' || group === 'MLA, MLH') {
     const n = Number.parseInt(enginesRaw, 10);
@@ -1048,9 +1046,8 @@ const nlIltAirframe = (values: string[]): string | null => {
 // - Rotorcraft → rotorcraft.
 // - Power Driven Aeroplane disambiguates single- vs multi-engine via engnum; non-numeric
 //   or zero engnum returns null rather than guessing.
-// - "RPA - *" rows describe Remotely Piloted Aircraft (drones); canonical schema lacks a
-//   UAV enum so the engine emits the record without an airframe classification rather
-//   than inventing one.
+// - "RPA - *" rows describe Remotely Piloted Aircraft (drones) and all map to uav: the
+//   configuration suffix is not structural for the canonical enum.
 const casaAirframe = (values: string[]): string | null => {
   const airframe = values[0]?.trim() ?? '';
   const engnumRaw = values[1]?.trim() ?? '';
@@ -1059,6 +1056,7 @@ const casaAirframe = (values: string[]): string | null => {
   if (airframe === 'Manned Free Balloon') return 'balloon';
   if (airframe === 'Airship') return 'blimp';
   if (airframe === 'Rotorcraft') return 'rotorcraft';
+  if (airframe.startsWith('RPA - ')) return 'uav';
   if (airframe === 'Power Driven Aeroplane') {
     const n = Number.parseInt(engnumRaw, 10);
     if (Number.isNaN(n) || n < 1) return null;

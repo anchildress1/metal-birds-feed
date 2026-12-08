@@ -554,12 +554,12 @@ describe('CASA fixture mapping', () => {
       expect(r.airframe_type).toBe('blimp'));
   });
 
-  describe('82M — RPA - Powered Lift (drone, no canonical UAV enum)', () => {
+  describe('82M — RPA - Powered Lift (drone)', () => {
     let r: Aircraft;
     beforeAll(() => {
       r = casaRecords.get('82M')!;
     });
-    it('returns null airframe rather than inventing one', () => expect(r.airframe_type).toBeNull());
+    it('maps the RPA airframe to uav', () => expect(r.airframe_type).toBe('uav'));
     it('still records electric engine type for RPA', () => expect(r.engine.type).toBe('electric'));
     it('keeps ICAO type code if published', () => expect(r.icao_type_code).toBe('ZZZZ'));
   });
@@ -2199,9 +2199,9 @@ describe('engine — spreadsheet dispatch (parsePrimary)', () => {
       expect(r.engine.count).toBeNull();
     });
 
-    it('PH-1DA — DJI Mavic 3 drone, airframe_type null (no UAV in canonical schema)', () => {
+    it('PH-1DA — DJI Mavic 3 drone, airframe_type uav', () => {
       const r = nlRecords.get('PH-1DA')!;
-      expect(r.airframe_type).toBeNull();
+      expect(r.airframe_type).toBe('uav');
       expect(r.engine.type).toBe('electric');
       expect(r.engine.count).toBe(4);
       expect(r.icao_type_code).toBe('VFHC');
