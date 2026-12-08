@@ -222,9 +222,7 @@ describe('route', () => {
   const pass: CheckLimit = () => Promise.resolve(true);
   const deny: CheckLimit = () => Promise.resolve(false);
 
-  // The `ok` stub ignores its SQL and params, so every normalization case below would still pass
-  // if the route queried the hex column, or passed the caller's raw punctuated input straight
-  // through. These two capture what actually reaches the database.
+  // The `ok` stub ignores SQL and params; these two capture what reaches the database.
   const capture = (): { calls: Array<[string, string[]]>; run: RunQuery } => {
     const calls: Array<[string, string[]]> = [];
     return {

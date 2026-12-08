@@ -2,10 +2,7 @@ import { Database } from 'bun:sqlite';
 import { loadServiceConfig } from './config.js';
 import { createRateLimiter, makeRunQuery, serveRequest } from './serve-core.js';
 
-// Cloud Run entrypoint (`bun run src/service/server.ts`). Opens the consolidated feed DB baked into
-// the image (or MBF_FEED_DB_PATH locally) read-only and serves point lookups from it. Data is
-// near-static, refreshed by a redeploy. No test imports this — it is the runtime shell, like the
-// pipeline's CLI bootstrap.
+// Runtime shell, like the pipeline's CLI bootstrap: no test imports it.
 
 const config = loadServiceConfig();
 

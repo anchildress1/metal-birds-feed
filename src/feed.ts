@@ -8,30 +8,23 @@ import { latestKnownDate } from './recency.js';
 import { registrationKey } from './registration.js';
 import { log } from './logger.js';
 
-// Consumer-facing per-plane slice: identity/airframe/engine/performance/ownership plus the
-// English-primary legal/admin free-text fields — not the *_source_text originals (those stay in
-// the per-source artifact for provenance), and not the fields with no consumer value (dates,
-// legal_owner, interdiction code, operational classes).
+// Consumer-facing slice: no *_source_text originals (they stay in the per-source artifact) and no
+// fields without consumer value (dates, legal_owner, interdiction code, operational classes).
 export type { FeedRow };
 
-// A slice row carries first_seen so mergeFeedRows can rank a cross-source collision; the merge
-// strips it, so it never reaches the served table.
+// first_seen ranks a cross-source collision in mergeFeedRows, which strips it before serving.
 export type SliceRow = FeedRow & { first_seen: string };
 export interface FeedSlice {
   history_start: string;
   rows: SliceRow[];
 }
 
-// `a` is provably newer than `b` only when a's first_seen is the day it actually appeared — later
-// than its source's history start, which merely bounds when a pre-existing row began — and falls
-// after the latest day b could have appeared. Comparing raw first_seen would rank sources by the day
-// each was onboarded, not by the airframe.
+// A first_seen at or before its source's history_start only bounds when a pre-existing row began;
+// raw comparison would rank sources by onboarding order.
 const provablyNewer = (a: string, aStart: string, b: string): boolean => a > aStart && a > b;
 
-// The candidates no other candidate provably supersedes, in input order. Resolved as a group: a
-// pairwise fold would pick a different winner depending on candidate order, and a fallback over the
-// full set could serve a claim history already proves stale. Never empty for a non-empty input —
-// superseding needs a strictly later first_seen, so the latest one always survives.
+// Resolved as a group: a pairwise fold picks a winner by candidate order, and a fallback over the
+// full set could serve a claim history proves stale. Never empty for a non-empty input.
 const unsuperseded = <T>(candidates: T[], seen: (c: T) => string, start: (c: T) => string): T[] =>
   candidates.filter(
     (c) => !candidates.some((d) => d !== c && provablyNewer(seen(d), start(d), seen(c)))
@@ -53,25 +46,14 @@ const groupInto = (map: Map<string, Aircraft[]>, key: string, record: Aircraft):
   else existing.push(record);
 };
 
-// Records sharing a lookup key collapse to one winner: the most recent known date wins, then the
-// rows history proves superseded drop out, and rows that render an identical served row are
-// interchangeable so a plain re-publish costs nothing. A surviving tie returns null — the register
-// contradicts itself about which aircraft holds the key and neither row can be served.
-//
-// It resolves the candidates as a group rather than folding them pairwise, because a pairwise tie
-// has nowhere to record itself except by poisoning the key, which would then discard a later row
-// carrying a real recency signal.
-//
-// There is deliberately no final source_id tiebreak. It looked deterministic and was not: source_id
-// is per-row, and a register may reissue it on every publication (TKA Lithuania's vda_id does), so
-// which of two conflicting rows got served could flip with no upstream change — churning the feed
-// hash and the answer a lookup returns. Even where source_id is stable, ordering on it only makes
-// the coin flip repeatable; the feed's rule is that a wrong answer is worse than a miss.
+// A surviving tie returns null: neither row can be served. Group resolution, because a pairwise
+// tie can only be recorded by poisoning the key, discarding a later row with a real recency signal.
+// No source_id tiebreak: a register may reissue it per publication (TKA Lithuania's vda_id), which
+// would flip the served answer with no upstream change.
 const resolveCandidates = (candidates: Aircraft[], history: HistorySummary): Aircraft | null => {
   if (candidates.length === 1) return candidates[0] ?? null;
   const dates = candidates.map((r) => latestKnownDate(r) ?? '');
-  // Seeded with '', which is also what an unknown date maps to — so the seed can never beat a real
-  // one, and an empty group returns no winner instead of throwing.
+  // '' seed equals an unknown date, so it never beats a real one.
   const newest = dates.reduce((max, d) => (d > max ? d : max), '');
   const winners = candidates.filter((_, i) => dates[i] === newest);
   const first = winners[0] ?? null;
@@ -89,26 +71,15 @@ const resolveCandidates = (candidates: Aircraft[], history: HistorySummary): Air
   return current.every((r) => JSON.stringify(toFeedRow(r, null)) === reference) ? head : null;
 };
 
-// Per-source slice: one row per aircraft, collapsed on icao_hex where the register publishes one
-// and on the normalized mark where it does not. Keying the whole slice on hex silently excluded
-// every register that publishes no Mode S address.
+// Collapsed on icao_hex where published, else on the normalized mark: hex-only keying would exclude
+// every hex-less register.
 export const toFeedRows = (records: Iterable<Aircraft>, history: HistorySummary): FeedSlice => {
   const byHex = new Map<string, Aircraft[]>();
   const byMark = new Map<string, Aircraft[]>();
   for (const r of records) {
-    // Cancelled marks are excluded from the served feed, not from the artifact: the feed enriches
-    // live traffic, so a deregistered mark is never asked about, and marks get reissued — keeping
-    // them is what would make registration ambiguous as a lookup key. The per-source artifact still
-    // carries the full history.
-    //
-    // Reserved marks are excluded for the opposite reason: no airframe exists yet, so nothing can
-    // ever transmit one. Serving them is worse than a miss, because a register may fill the type
-    // column with the intended model and the row then reads as a real aircraft.
-    //
-    // A null status is excluded the same way: the register stated nothing, and the real state could
-    // be cancelled or reserved as easily as anything else — serving it as if it were a known state
-    // would be inventing data. Null beats a plausible guess. The per-source artifact still keeps
-    // these rows; this is a feed-scope filter, same as cancelled and reserved.
+    // Feed-scope filter; the per-source artifact keeps these rows. Cancelled marks get reissued,
+    // which would make registration ambiguous as a key. Reserved has no airframe, yet may carry the
+    // intended type. A null status could be either, and serving it would invent a state.
     if (r.status === 'cancelled' || r.status === 'reserved' || r.status === null) continue;
     if (r.icao_hex !== null) {
       groupInto(byHex, r.icao_hex, r);
@@ -121,13 +92,10 @@ export const toFeedRows = (records: Iterable<Aircraft>, history: HistorySummary)
     groupInto(byMark, mark, r);
   }
 
-  // A hex no single aircraft can claim still leaves each candidate reachable by its own mark, so
-  // they fall back to the mark map rather than being dropped outright. Candidates that also share a
-  // mark are resolved — or dropped — there by the same rule.
+  // An unclaimable hex leaves each candidate reachable by its own mark: they fall back to the mark map.
   const ambiguousHex: string[] = [];
-  // Marks that received a fallback candidate name an uncertain aircraft, not a confirmed duplicate of
-  // whatever hex winner happens to share the mark — tracked so the supersede step below never treats
-  // one as the other.
+  // A fallback candidate's mark names an uncertain aircraft, never a confirmed duplicate of a hex
+  // winner: the supersede step below must not treat it as one.
   const fallbackMarks = new Set<string>();
   const hexWinners = collapseGroups(byHex, history, (hex, candidates) => {
     ambiguousHex.push(hex);
@@ -140,12 +108,8 @@ export const toFeedRows = (records: Iterable<Aircraft>, history: HistorySummary)
     }
   });
 
-  // Within one register a mark identifies one aircraft, so a hex-less record sharing a mark with a
-  // hex-bearing one is the same aircraft in a less complete row. The hex-bearing row supersedes it;
-  // keeping both would manufacture an ambiguity out of a single airframe. A mark that also holds a
-  // hex-ambiguous fallback candidate is left alone instead: that candidate may be a different
-  // aircraft entirely, and resolveCandidates (or, failing that, the cross-source registration-key
-  // pass) is what settles a genuine claim — not a same-source hex winner deleting it unseen.
+  // Within one register a mark identifies one aircraft: a hex-bearing row supersedes a hex-less one
+  // sharing its mark. Skipped for a fallback mark, whose candidate may be a different aircraft.
   for (const r of hexWinners.values()) {
     const mark = registrationKey(r.registration);
     if (!fallbackMarks.has(mark)) byMark.delete(mark);
@@ -172,13 +136,8 @@ export const toFeedRows = (records: Iterable<Aircraft>, history: HistorySummary)
   };
 };
 
-// A mark can be ambiguous within byMark without ever reaching the supersede step above — when the
-// fallback candidates sharing a hex winner's mark can't be resolved between themselves either,
-// collapseGroups drops that whole byMark group with no served row to carry the conflict forward.
-// The hex winner would otherwise be emitted with that mark uncontested, even though the register is
-// genuinely unsettled about who holds it. The hex path stays valid (the winner's own hex was never
-// in question); only the mark it can no longer vouch for is cleared — the same policy
-// resolveRegistrationAmbiguity applies across sources, applied here within one.
+// collapseGroups drops an unresolvable byMark group whole, leaving no row to carry the conflict: the
+// hex winner would be emitted with an uncontested mark. Clear the mark, keep the hex path.
 const clearIfMarkAmbiguous = (row: SliceRow, ambiguousMarks: ReadonlySet<string>): SliceRow =>
   ambiguousMarks.has(row.registration_key ?? '') ? { ...row, registration_key: null } : row;
 
@@ -256,11 +215,8 @@ const toFeedRow = (r: Aircraft, icao_hex: string | null): FeedRow => {
   } satisfies FeedRow;
 };
 
-// Merge per-source slices into one row per icao_hex for the consolidated table. A cross-source hex
-// collision is one airframe in two registries — typically mid-transfer — and goes to the row history
-// proves newest. Where history cannot order them, the first slice to claim the hex keeps it among the
-// claims history has not superseded; sources are enumerated in sorted order (resolveAllSources), so
-// that fallback is at least deterministic.
+// Where history cannot order a cross-source hex collision, the first claim in sorted source order
+// (resolveAllSources) that history has not superseded wins.
 export const mergeFeedRows = (slices: FeedSlice[]): FeedRow[] => {
   const byHex = new Map<string, { row: SliceRow; start: string }[]>();
   const hexless: FeedRow[] = [];
@@ -299,13 +255,9 @@ const toServedRow = (row: SliceRow): FeedRow => {
   return served;
 };
 
-// A mark reaching two different aircraft cannot be served: returning either would be a wrong
-// answer, which is worse than a miss. Canada alone produces these without leaving the register —
-// the 3-character mark ABC renders CF-ABC and the 4-character mark FABC renders C-FABC, and both
-// normalize to CFABC. Cross-register cases (Chile CC-xxx against a Canadian C-Cxxx) behave the same.
-// The key is dropped rather than the row, so a hex-bearing aircraft stays reachable by hex; a
-// hex-less row losing its key has no remaining lookup path and is dropped outright rather than
-// stored unreachable.
+// A mark reaching two aircraft cannot be served. Canada produces these within one register: the
+// 3-character mark ABC renders CF-ABC and the 4-character FABC renders C-FABC; both normalize to
+// CFABC. The key is dropped, not the row; a hex-less row losing its key is unreachable, so it drops.
 export const resolveRegistrationAmbiguity = (rows: FeedRow[]): FeedRow[] => {
   const counts = new Map<string, number>();
   for (const row of rows) {
@@ -342,18 +294,11 @@ export const resolveRegistrationAmbiguity = (rows: FeedRow[]): FeedRow[] => {
   return resolved;
 };
 
-// Stable content hash over the consolidated feed, mirroring db.ts's per-source hashRecords: sorted
-// by icao_hex (the row key) so merge/iteration order can't churn it. The scheduled deploy compares
-// this against the last-deployed hash to skip a redundant Cloud Run redeploy when nothing changed.
-// Hashes values in `COLUMNS` order rather than `JSON.stringify(row)`, which is key-order sensitive:
-// object construction order can legitimately differ between code paths producing the same row, so
-// the same data hashed two ways could disagree and trigger a redundant Cloud Run image build.
-// Column order is the contract, and adding a column still changes the hash.
+// Deploy skips when this matches the last-deployed hash. Hashes values in `COLUMNS` order, not
+// `JSON.stringify(row)`: construction order differs across code paths for the same row.
 export const hashFeedRows = (rows: FeedRow[]): string => {
   const hash = createHash('sha256');
-  // hex alone is no longer a total order: hex-less rows all sort equal on it, so the mark and the
-  // source break the tie. Without that, iteration order would churn the hash and trigger redundant
-  // Cloud Run redeploys on an unchanged feed.
+  // Hex-less rows tie on hex; mark and source break it so iteration order cannot churn the hash.
   const sortKey = (r: FeedRow): string =>
     `${r.icao_hex ?? ''}\u0000${r.registration_key ?? ''}\u0000${r.source}\u0000${r.registration}`;
   for (const row of [...rows].sort((a, b) => sortKey(a).localeCompare(sortKey(b))))
@@ -406,11 +351,8 @@ const COLUMNS = Object.keys(COLUMN_TYPES) as (keyof FeedRow)[];
 const COLUMN_DEFS = COLUMNS.map((c) => `${c} ${COLUMN_TYPES[c]}`).join(',\n  ');
 const DDL = `CREATE TABLE feed (\n  ${COLUMN_DEFS}\n);`;
 
-// Structural validator for a feed slice read back from R2, derived from the same COLUMN_TYPES the
-// table is built from: NOT NULL columns must be present strings, INTEGER/REAL a number or null, TEXT
-// a string or null. A slice that is valid JSON but not a well-formed FeedRow[] (a bare object, a row
-// missing a required column, a scalar where a row belongs) is rejected at the read boundary so it
-// self-heals, instead of passing through and crashing consolidation on a bad row.
+// Derived from COLUMN_TYPES. Rejecting a malformed slice at the read boundary lets it self-heal
+// instead of crashing consolidation.
 const columnSchema = (type: string): z.ZodType => {
   if (type.includes('NOT NULL')) return z.string();
   if (type.startsWith('INTEGER') || type.startsWith('REAL')) return z.number().nullable();
@@ -425,10 +367,8 @@ const FeedRowObjectSchema = z.strictObject(
 );
 export const FEED_SLICE_VERSION = 4;
 
-// Only the current version is accepted. Version 3 lacks the first_seen and history_start that rank
-// a cross-source collision, and version 2 and earlier were written when the producer dropped
-// hex-less records. Migrating either would publish that gap; failing closed drops the source to
-// "no slice", which the pipeline already self-heals by regenerating it from the register.
+// Only the current version is accepted: an older slice lacks fields or rows the current producer
+// keeps, so migrating it would publish that gap. A rejected slice regenerates from the register.
 export const FeedSliceSchema: z.ZodType<FeedSlice> = z
   .strictObject({
     version: z.literal(FEED_SLICE_VERSION),
@@ -440,17 +380,9 @@ export const FeedSliceSchema: z.ZodType<FeedSlice> = z
 export const serializeFeedSlice = (slice: FeedSlice): string =>
   JSON.stringify({ version: FEED_SLICE_VERSION, ...slice });
 
-// The consolidated, single-table lookup DB the service serves: one row per aircraft across every
-// source, queried as `SELECT * FROM feed WHERE icao_hex IN (...)` or `... registration_key IN (...)`
-// — no per-country union. Built in memory and serialized to bytes (no filesystem), matching db.ts.
-// `country` is indexed so a consumer can also scope by registration country. PRAGMA user_version
-// marks the producer shape.
-//
-// Checked before insert rather than left to the unique indexes: the insert is INSERT OR REPLACE, so
-// a collision would silently drop one aircraft instead of raising. Both keys are nullable and NULLs
-// do not collide in a SQLite unique index, so only populated values are compared. Reaching either
-// of these means resolveRegistrationAmbiguity or the merge was bypassed — a producer bug, not
-// upstream data, so it refuses rather than picking a winner.
+// Checked before insert: INSERT OR REPLACE would silently drop one aircraft on a collision. NULLs
+// never collide, so only populated keys are compared. A hit means the merge or
+// resolveRegistrationAmbiguity was bypassed: a producer bug, so refuse rather than pick a winner.
 const assertUniqueKeys = (rows: FeedRow[], column: 'registration_key' | 'icao_hex'): void => {
   const seen = new Set<string>();
   const collisions: string[] = [];
@@ -472,35 +404,10 @@ export const buildFeedDb = (rows: FeedRow[]): Uint8Array => {
   const db = new Database(':memory:');
   try {
     db.run('PRAGMA journal_mode = OFF');
-    // 7 widens the `category` value domain by five values — `restricted`, `multiple`, `primary`,
-    // `special-flight-permit`, `light-sport` — where version 6 collapsed all of them into `other`.
-    // The feed serves that column, so the widening reaches consumers here exactly as it does in the
-    // per-source artifact, and none of the five may be read as if it were a version-6 feed.
-    // 8 mirrors db.ts's non-negative narrowing on the same numeric columns: a row written by this
-    // producer onward already passed that check upstream at the per-source artifact. Same tolerance
-    // as the v7 widening above — a pre-change slice that hasn't hit its source's normal refresh
-    // cadence yet could still carry a stale negative value; FEED_SLICE_VERSION doesn't bump for a
-    // value-domain change, so it self-heals on the next refresh rather than failing every slice.
-    // Versioned independently of db.ts; the numbers coinciding is chance.
-    // 9 removes reserved marks from the feed. Not a value-domain widening — `reserved` never
-    // reaches this table — but the row set changed: a mark that answered a lookup under version 8
-    // now returns nothing, and a consumer must not read that miss as a version-8 gap.
-    // FEED_SLICE_VERSION still does not move: no producer before this change could emit `reserved`,
-    // so no existing slice carries a reserved row for the merge to let through.
-    // 10 mirrors db.ts's status nullability: a null status is now excluded from the feed the same
-    // way reserved is, changing the row set the identical way — a mark that answered under version 9
-    // (served as 'other') can now return nothing, and a consumer must not read that as a version-9
-    // gap. FEED_SLICE_VERSION still does not move, for the same reason as v9: no producer before this
-    // change could emit a null status into a slice, since toFeedRows only ever received an
-    // already-validated, then-non-nullable Aircraft record.
-    // 11 mirrors db.ts's `unknown` status widening: a register publishing no status is served as
-    // `unknown`, where version 10 served it as `valid`. The widening alone would not move
-    // FEED_SLICE_VERSION — a value-domain change self-heals on each source's refresh.
     db.run('PRAGMA user_version = 11');
     db.run(DDL);
     db.run('CREATE INDEX idx_feed_country ON feed (country)');
-    // Unique rather than plain: NULLs never collide in a SQLite unique index, so hex-less rows and
-    // ambiguity-cleared marks coexist freely while a populated key stays one-to-one with an aircraft.
+    // Unique: NULLs never collide, so hex-less rows and cleared marks coexist.
     db.run('CREATE UNIQUE INDEX idx_feed_icao_hex ON feed (icao_hex)');
     db.run('CREATE UNIQUE INDEX idx_feed_registration_key ON feed (registration_key)');
     const insert = db.prepare(

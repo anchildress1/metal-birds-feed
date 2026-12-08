@@ -11,31 +11,27 @@ import { retry, type RetryOptions } from './retry.js';
 
 export type { RetryOptions };
 
-// At or above this size (or when Content-Length is absent), the ZIP is extracted from the
-// response stream instead of buffering the whole archive — caps memory at the wanted entries,
-// not compressed + decompressed whole-archive.
+// At or above this size (or with no Content-Length) the ZIP streams from the response instead of
+// buffering, capping memory at the wanted entries.
 export const STREAM_THRESHOLD_BYTES = 256 * 1024 * 1024;
 
 // Most 4xx (e.g. 404 moved file) are permanent — retrying wastes the daily run. Only statuses
 // that can heal on their own (timeouts 408/425, rate limit 429, server-side 5xx) earn a retry.
 const RETRYABLE_STATUS = new Set([408, 425, 429, 500, 502, 503, 504]);
 
-// Retryable status surfaced after attempts are exhausted; carries the real status/statusText so
-// the caller's final error reflects it instead of a synthetic message.
+// Carries the real status/statusText so the final error is not synthetic.
 class RetryableResponse extends Error {
   constructor(readonly response: Response) {
     super(`retryable status ${response.status}`);
   }
 }
 
-// Permanent failures — HTTP status (404/403/…) or a config/archive mismatch. Carries the final
-// user-facing message and is excluded from retry so a dead URL or wrong entry path fails fast
-// instead of re-downloading the archive per attempt.
+// Permanent failures (HTTP status, config/archive mismatch): excluded from retry so a dead URL or
+// wrong entry path fails fast instead of re-downloading the archive per attempt.
 class TerminalError extends Error {}
 
-// Retries the FULL request — headers AND body read. A connection that drops mid-stream after a
-// 200 (most likely on the large registry files this pipeline pulls) is retried, not just the
-// initial handshake. Composes any caller-provided onRetry rather than clobbering it.
+// Retries headers AND body read: a connection dropping mid-stream after a 200 is retried, not just
+// the handshake. Composes a caller's onRetry rather than clobbering it.
 const readWithRetry = async <T>(
   url: string,
   init: BunFetchRequestInit,
@@ -146,9 +142,6 @@ const contentLengthOf = (res: Response): number | null => {
   return Number.isFinite(bytes) ? bytes : null;
 };
 
-// GET unless the source declares POST (e.g. a search-API register that returns the full set for an
-// empty-query POST). For POST, the JSON body is serialized and Content-Type defaults to
-// application/json unless the source overrides it.
 const buildRequestInit = (
   config: DownloadConfig,
   url: string,
@@ -177,14 +170,11 @@ const withCookie = (
   return { ...headers, Cookie: cookie };
 };
 
-// Fetches `prime_url` purely to collect the cookies the edge hands out, and folds them into one
-// Cookie header for the requests that follow. Only name=value is kept — attributes (Path, Secure,
-// SameSite) are directives to a browser jar, not part of what a client sends back.
+// Only name=value is kept: attributes (Path, Secure, SameSite) are browser-jar directives, not
+// client output.
 //
-// Throws when the priming request sets nothing: a declared prime_url that stops issuing cookies
-// means the download is about to receive a challenge page under a 200, and that surfaces as an
-// unintelligible parse error several steps later. Naming the real cause here is the difference
-// between a five-minute fix and an afternoon.
+// Throws when priming sets nothing: the download would receive a challenge page under a 200 and
+// fail as an unintelligible parse error several steps later.
 const primeCookies = async (
   config: DownloadConfig,
   opts: RetryOptions
@@ -210,11 +200,8 @@ const primeCookies = async (
   return cookie;
 };
 
-// Resolves the actual download URL. If `discover_url` + `discover_pattern` are configured
-// (e.g., NL ILT, where the bulk-download filename embeds the publication date and rolls
-// each refresh), fetch the index page, regex-match the first capture group, and return that
-// URL — resolved against the index URL as the base for relative links. Otherwise, return
-// `config.url` unchanged.
+// NL ILT's bulk-download filename embeds the publication date and rolls each refresh, so
+// `discover_url` + `discover_pattern` resolve the first capture group against the index page.
 const resolveDownloadUrl = async (
   config: DownloadConfig,
   opts: RetryOptions,
@@ -224,10 +211,9 @@ const resolveDownloadUrl = async (
   const discoverPattern = config.discover_pattern;
   if (!discoverUrl || !discoverPattern) return config.url;
   log('info', 'discover_start', { discover_url: discoverUrl });
-  // Matching happens inside the retry, not after it resolves: a 200 with a bot-challenge page,
-  // a CDN edge serving a stale variant, or a fragment that hasn't hydrated yet is retryable the
-  // same as a dropped connection is — only a matched-but-uncaptured pattern (a real config bug)
-  // stays terminal, since retrying a missing capture group burns attempts for nothing.
+  // Matching happens inside the retry: a 200 bot-challenge page, a stale CDN variant, or an
+  // unhydrated fragment is retryable like a dropped connection. Only a matched-but-uncaptured pattern
+  // (a config bug) stays terminal.
   const resolved = await readWithRetry<string>(
     discoverUrl,
     {
@@ -237,8 +223,7 @@ const resolveDownloadUrl = async (
     'Discovery fetch failed',
     async (res) => {
       const html = await res.text();
-      // Pattern source is `sources/<id>.yaml`, a repo-controlled config — not runtime input.
-      // Loader validates it as a syntactically valid regex before reaching this point.
+      // Pattern source is `sources/<id>.yaml`, a repo-controlled config, not runtime input.
       // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
       const match = new RegExp(discoverPattern).exec(html);
       if (!match) {
@@ -259,8 +244,8 @@ const resolveDownloadUrl = async (
 };
 
 const extractFile = (buf: Buffer, entries: Record<string, string>): Map<string, Buffer> => {
-  // Loader enforces exactly one alias for `format: 'file'`; the path value is conventional
-  // (the URL is the file). The single-alias key becomes the engine's lookup name.
+  // Loader enforces exactly one alias for `format: 'file'`; the path value is conventional (the URL
+  // is the file).
   const alias = Object.keys(entries)[0];
   return new Map([[alias, buf]]);
 };
@@ -309,8 +294,6 @@ async function extractZip(
   return result;
 }
 
-// Streaming extraction: entries are decompressed as the response body arrives, so only the
-// wanted entries are ever held in memory — never the whole archive.
 async function extractZipStream(
   res: Response,
   entries: Record<string, string>
@@ -421,9 +404,8 @@ const assertEntryCrc = (buf: Buffer, expected: number, path: string): void => {
     throw new Error(`ZIP entry CRC mismatch for "${path}": expected ${expected}, got ${actual}`);
 };
 
-// Name the expected path and what the archive actually holds — the misconfiguration is almost
-// always the path (upstream renamed the file), not the alias. Terminal: a wrong path is
-// deterministic, so retrying would re-download the archive for nothing.
+// Names the expected path and what the archive holds: the misconfiguration is almost always the
+// path (renamed upstream). Terminal: a wrong path is deterministic.
 const assertAllEntries = (
   result: Map<string, Buffer>,
   entries: Record<string, string>,

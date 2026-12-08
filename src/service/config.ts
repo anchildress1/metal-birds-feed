@@ -1,9 +1,7 @@
 import { resolve, sep } from 'node:path';
 
-// A bearer secret's strength is entropy, not shape — a UUID and any random 32-hex string carry the
-// same protection, so we don't police the format (that would only reject good secrets and block
-// rotation to a non-UUID). Fail fast at startup on the one thing that is a real misconfiguration:
-// an absent or trivially short token.
+// Strength is entropy, not shape: policing the format would reject good secrets. Fail at startup
+// only on an absent or trivially short token.
 const MIN_TOKEN_LENGTH = 16;
 
 export interface ServiceConfig {

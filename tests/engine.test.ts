@@ -958,9 +958,7 @@ describe('engine — negative and edge cases', () => {
       const { records: r, stats } = await mapRows(config, files);
       expect(stats.failed).toBe(0);
       expect(r.get('1')?.owner.kind).toBeNull();
-      // An unrecognized value silently absorbed by a declared default must still be visible in
-      // the run log — otherwise a source drifting to a new/unmapped code blends into "other"
-      // with zero signal, the one gap this engine's other bounded-skip mechanisms don't have.
+      // Without the log, drift to an unmapped code blends into the default with no signal.
       const logged = logSpy.mock.calls.map((c) => String(c[0])).join('\n');
       expect(logged).toContain('event=map_lookup_default');
       expect(logged).toContain('value=valueOf');
@@ -1111,11 +1109,8 @@ describe('engine — negative and edge cases', () => {
       expect(lone.records.get('1')?.model).toBe('solo');
     });
 
-    // The set_on_merge stamp keys off distinctness scoped to merge.fields + set_on_merge targets,
-    // not the whole row: a repeated identical party (same EXTRA and KIND) is a duplicate, not
-    // co-ownership; a party differing only in the set_on_merge target itself (KIND) is still a real
-    // second party; and a difference confined to a column this join never maps (TC's
-    // STREET_NAME/MAIL_RECIPIENT/ACTIVE_FLAG, modeled here as UNMAPPED) must not manufacture one.
+    // Distinctness is scoped to merge.fields + set_on_merge targets: an identical repeat is a duplicate, a
+    // difference in the stamped target is a second party, and a column the join never maps (UNMAPPED) is neither.
     it.each([
       {
         label: 'repeated identical party',
@@ -1258,9 +1253,7 @@ describe('engine — negative and edge cases', () => {
     expect(records.size).toBe(0);
   });
 
-  // status is the schema's one nullable canonical field: a blank cell with no lookup default must
-  // stay null, not silently default to 'other' — coercing an unstated status to a concrete value
-  // would invent data the register never published.
+  // Coercing an unstated status to 'other' would invent data.
   it('leaves status null for a blank cell with no lookup default', async () => {
     const config: SourceConfig = {
       id: 'synthetic-blank-status',
@@ -1287,10 +1280,7 @@ describe('engine — negative and edge cases', () => {
     expect(records.get('1')?.status).toBeNull();
   });
 
-  // A mapping-level default exists to absorb a genuinely unrecognized code (AU/FAA/NL/TC all
-  // enumerate many but not all status values) — it must not also catch a blank cell, which states
-  // nothing at all. A blank stays null regardless of the default; a stated-but-unmapped code still
-  // uses it.
+  // The default absorbs unrecognized codes only; a blank states nothing and stays null.
   it.each([
     { label: 'blank cell', status: '', expected: null },
     { label: 'unrecognized code', status: 'weird', expected: 'other' },
@@ -1570,9 +1560,7 @@ describe('engine — negative and edge cases', () => {
         status: { field: 'STATUS', lookup: { cancelled: 'cancelled', valid: 'valid' } },
       },
     };
-    // REG differs, so the two records genuinely disagree; STATUS is blank (-> null) on the second
-    // row. With no date signal and neither a strict superset of the other, this must fail as an
-    // ambiguous collision — not silently let the unknown-status row replace the cancelled one.
+    // No signal ties the rows: must fail as ambiguous, not let the unknown-status row replace the cancelled one.
     const files = new Map([
       ['primary', Buffer.from('ID,REG,STATUS\n1,N1,cancelled\n1,N2,\n', 'utf8')],
     ]);
@@ -1755,9 +1743,7 @@ describe('engine — negative and edge cases', () => {
       registration: 'REG',
       mapping: { registration: { field: 'REG' } },
     };
-    // REG differs, so the canonical records genuinely disagree. With no status or date signal to
-    // tell them apart, this isn't a reissue — it's an ambiguous id collision, and guessing via
-    // file order would silently drop upstream data. It must fail, not guess.
+    // File order must not arbitrate; guessing would silently drop upstream data.
     const files = new Map([['primary', Buffer.from('ID,REG\n1,N1\n1,N2\n', 'utf8')]]);
     const { records, stats } = await mapRows(config, files);
     expect(stats.failed).toBe(1);
@@ -1782,9 +1768,7 @@ describe('engine — negative and edge cases', () => {
       registration: 'REG',
       mapping: { registration: { field: 'REG' }, 'owner.state': { field: 'ST' } },
     };
-    // Same mark, same (absent) status and dates — the only signal is completeness. Mirrors ANAC's
-    // PSORO: one row leaves owner.state undisclosed, the other populates it. The richer row must win
-    // rather than the collision failing. Sparse row first so the "candidate is richer" branch runs.
+    // Mirrors ANAC's PSORO. Sparse row first so the "candidate is richer" branch runs.
     const files = new Map([['primary', Buffer.from('ID,REG,ST\n1,N1,\n1,N1,CA\n', 'utf8')]]);
     const { records, stats } = await mapRows(config, files);
     expect(stats.failed).toBe(0);
@@ -1817,9 +1801,7 @@ describe('engine — negative and edge cases', () => {
     },
   });
 
-  // The contract that separates resolveStatusCompound from resolveCompound: a compound status
-  // transform returning null means the register stated nothing, so `default` must not fire. On
-  // status alone, null carries feed-exclusion meaning no published code could express.
+  // A null compound status means nothing was stated, so `default` must not fire (unlike resolveCompound).
   it('keeps a null compound status null rather than falling to default', async () => {
     // Both source columns blank — br_status returns null, and `default: 'other'` must not apply.
     const files = new Map([
@@ -1961,11 +1943,8 @@ describe('engine — negative and edge cases', () => {
       registration: 'REG',
       mapping: { registration: { field: 'REG' } },
     };
-    // EXTRA is not mapped, so both rows produce identical canonical records even though the raw
-    // rows differ (mirrors ANAC's RAB: a nested field the mapping never reads changes between
-    // publishes). The raw-row exact-dup check misses this since EXTRA differs; the canonical
-    // check must catch it instead of falling through to a spurious "no distinguishing signal"
-    // failure — there is nothing ambiguous about two rows that map to the same output.
+    // EXTRA is unmapped, so raw rows differ but canonical records are identical (mirrors ANAC's RAB):
+    // the canonical dedupe must catch it rather than fail as ambiguous.
     const files = new Map([['primary', Buffer.from('ID,REG,EXTRA\n1,N1,a\n1,N1,b\n', 'utf8')]]);
     const { records, stats } = await mapRows(config, files);
     expect(stats.failed).toBe(0);
@@ -2758,7 +2737,7 @@ describe('CAA Maldives fixture mapping (PDF)', () => {
   });
 
   // CAA reuses a CR-xxx across two registrations when an airframe is re-marked, so the certificate
-  // number is no longer unique within a publication; the registration S/N is.
+  // number is not unique within a publication; the registration S/N is.
   it('keys records on the registration S/N, not the reused certificate number', () => {
     expect(mvRecords.get('21')!.registration).toBe('8Q-OEQ');
     expect(mvRecords.get('199')!.registration).toBe('8Q-TAI');
@@ -2957,9 +2936,8 @@ describe('AESA Spain fixture mapping (PDF)', () => {
       expect(r.airframe_type).toBe('fixed-wing-single-engine');
       expect(r.airworthiness_class).toBe('airplane');
     });
-    // es_aesa_class_en renders English at parse time, so the mirrored default would store English
-    // in source_text and lose the Spanish original AESA's licence requires be recoverable. The
-    // explicit airworthiness_class_source_text mapping must win over the mirror.
+    // es_aesa_class_en renders English at parse time; the mirrored default would lose the Spanish original
+    // AESA's licence requires.
     it('keeps the raw Spanish class, the explicit source_text mapping beating the mirror', () => {
       expect(r.airworthiness_class_source_text).toBe('AVION');
       expect(r.airworthiness_class_source_text).not.toBe(r.airworthiness_class);
@@ -3469,9 +3447,7 @@ describe('record_count guard (ee-tram)', () => {
   });
 
   it('skips the count check when a row already failed, leaving that failure for pipeline.ts to report', async () => {
-    // 'NOT-A-MARK' fails ee_registration (no ES- prefix), so this row is a row-level failure —
-    // independent of and prior to the record_count guard, which pipeline.ts's own
-    // `stats.failed > 0` abort path is responsible for surfacing.
+    // Row-level failure, independent of the record_count guard.
     const { stats } = await mapRows(
       config,
       new Map([['register', eeTable(2, ['ES - AAA', 'NOT-A-MARK'])]])
@@ -4279,14 +4255,9 @@ describe('engine — merge_duplicates edge cases', () => {
     expect(records.get('1')!.owner.name).toBe('FIRST PARTY');
   });
 
-  // The leaf must be a real own property of Object.prototype. With a made-up leaf the final
-  // `Object.hasOwn(node, leaf)` throws on its own, so the test passes even with the parent
-  // own-property guard deleted — it would assert nothing. `toString` exists, so reaching
-  // Object.prototype means the assignment lands and the process is genuinely polluted.
-  //
-  // Note which guard this pins: the parent `Object.hasOwn` check, not the null/non-object/array
-  // check beside it. Object.prototype is a plain non-null object, so the type guard waves
-  // `__proto__` straight through. The own-property check is the only barrier here.
+  // The leaf must be a real own property of Object.prototype (`toString`): a made-up leaf makes the
+  // final `Object.hasOwn` throw by itself, so the test would pass with the parent own-property guard
+  // deleted. That guard is the only barrier; the type guard waves `__proto__` through.
   it('rejects a prototype-chain merge path when the loader boundary is bypassed', async () => {
     const buf = await odsBuffer([
       ['ID', 'REG', 'OWNER'],
@@ -4301,15 +4272,12 @@ describe('engine — merge_duplicates edge cases', () => {
       );
       expect(stats.failed).toBe(1);
       expect(records.get('1')!.owner.name).toBe('FIRST PARTY');
-      // Compare descriptors rather than reading the method: `expect(Object.prototype.toString)`
-      // trips @typescript-eslint/unbound-method. Pollution shows up as a changed `value` — the
-      // other attributes survive, since assigning to an existing writable data property leaves
-      // its descriptor flags alone.
+      // Compare descriptors: `expect(Object.prototype.toString)` trips unbound-method. Pollution shows as
+      // a changed `value`.
       expect(Object.getOwnPropertyDescriptor(Object.prototype, 'toString')).toEqual(descriptor);
     } finally {
-      // defineProperty rather than assignment: assignment would restore the function value but
-      // silently no-op if a future guard change ever left the property non-writable, and this
-      // must not leave a polluted prototype behind for the rest of the process.
+      // defineProperty, not assignment: assignment silently no-ops if a guard change left the property
+      // non-writable, leaving the prototype polluted for the rest of the process.
       Object.defineProperty(Object.prototype, 'toString', descriptor);
     }
   });
@@ -4409,9 +4377,6 @@ describe('engine — merge_duplicates edge cases', () => {
     expect(stats.failed).toBe(1);
   });
 
-  // set_on_merge must not silently overwrite real, conflicting upstream data. A candidate carrying a
-  // different value at a stamped path is a genuine collision — it fails loud and leaves the incumbent
-  // untouched instead of clobbering it with the stamp.
   it('does not overwrite conflicting upstream data at a set_on_merge path', async () => {
     const config: SourceConfig = {
       id: 'synthetic-merge-clobber',
@@ -4451,9 +4416,7 @@ describe('engine — merge_duplicates edge cases', () => {
     expect(records.get('1')!.owner.country).toBe('CL');
   });
 
-  // Mirror of the case above with the rows reversed: the conflicting value sits on the incumbent and
-  // the candidate is empty. The stamp writes over the incumbent, so guarding only the candidate
-  // would let file order decide whether 'AR' survives — it must fail here too.
+  // Guarding only the candidate would let file order decide whether 'AR' survives.
   it('does not overwrite conflicting incumbent data at a set_on_merge path', async () => {
     const config: SourceConfig = {
       id: 'synthetic-merge-incumbent-clobber',
@@ -4675,8 +4638,7 @@ describe('unmatched lookup reporting', () => {
     },
   };
 
-  // 55,611 identical lines came out of one FAA run before this: the value is a property of the
-  // register, so the row count is the only thing repetition adds — and it buried the errors.
+  // A value is a property of the register; only the row count varies, and repeating the line buried the errors.
   it('reports one line per distinct unmatched value, carrying the row count', async () => {
     const rows = ['ID,REG,KIND', '1,N1,Mystery', '2,N2,Mystery', '3,N3,Mystery', '4,N4,Other'];
     const logSpy = spyOn(console, 'log').mockImplementation(() => {});

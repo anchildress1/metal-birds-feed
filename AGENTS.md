@@ -78,9 +78,8 @@ Match the surrounding code. Lint enforces only `no-var` and `prefer-const`; appl
 - `download.ca_file`: for a host serving an incomplete TLS chain. Ship only the missing public intermediate under `sources/certs/`; it is appended to the bundled roots. Never ship a root, never disable verification.
 - `download.manual`: for a register behind a JS or CAPTCHA challenge. Never defeat the challenge (solver, proxy pool, fingerprint spoofing) — that is the CC.5 no-scraping case. The operator's browser download goes through `make ingest` into R2; every refresh maps that copy.
   - Never also set `paused`: the stored copy is what lets a `FEED_SLICE_VERSION` bump regenerate the slice unattended.
-  - Its staleness issue means a new file is due from the agency, not a broken fetch. Set `cadence_days` to the agency's publication rhythm.
+  - A staleness issue means a new file is due, not a broken fetch. Set `cadence_days` to the agency's publication rhythm.
 - `paused: true`: for an upstream no config change can reach (a geoblock or WAF CI cannot route around). It leaves the scheduled refresh but stays in feed assembly, so the last good slice keeps serving; naming it in `REFRESH_SOURCE` still runs it — that is how recovery is tested.
-- A paused source cannot regenerate its slice, so a `FEED_SLICE_VERSION` bump fails publish closed until it is unpaused or removed.
 
 ### Record integrity
 
@@ -107,15 +106,15 @@ Match the surrounding code. Lint enforces only `no-var` and `prefer-const`; appl
 
 - Gemini (`src/pdf/gemini-table.ts`, `PDF_EXTRACT_MODEL`) reads the table. A source declares `pdf.mark_field` + `pdf.mark_pattern`, plus `mark_pattern_exclusions` / `markless_pages` where needed.
 - `mark_pattern` is compiled as `^(?:…)$` and matches whole text items; write it unanchored.
-- Extraction runs per 5-page chunk (`src/pdf/chunks.ts`): one response cannot hold a large register before `MAX_TOKENS`. Every attempt, retries included, takes the next slot of one per-PDF queue paced at `GEMINI_REQUESTS_PER_MINUTE`; a mark-less chunk is never sent.
+- Extraction runs per 5-page chunk (`src/pdf/chunks.ts`): one response cannot hold a large register before `MAX_TOKENS`. Every attempt, retries included, takes the next slot of one per-PDF queue paced at `GEMINI_REQUESTS_PER_MINUTE`.
 - The text-layer mark check is the row guard, per chunk: every text item on the chunk's pages matching `mark_pattern` must be an extracted mark and vice versa, counted one for one. A model can stop early or merge rows and still report STOP.
   - A row printed across a chunk boundary fails the run (a mark-less row) or loses its continuation lines unchecked. Never relax the check or overlap chunks to pass it; re-chunking is a design change.
   - A non-mark text item matching the pattern (a wrapped continuation line) goes in `mark_pattern_exclusions`, verbatim. Never loosen the check to a count budget.
   - A mark printed as split glyph runs: widen `mark_pattern` (`\s*`), never drop the item.
-- The mark check cannot see a mark-less page, and a mark-less chunk is never sent, so a mark-less page outside the trailing `pdf.markless_pages` (default 0) fails the run before any paid call.
-- `mark_pattern` must not match `''`: pdf.js emits blank text items, so it would mark every page (the loader rejects it).
+- A mark-less chunk is never sent and the mark check cannot see a mark-less page, so a mark-less page outside the trailing `pdf.markless_pages` (default 0) fails the run before any paid call.
   - Budget only trailing pages the register genuinely prints without marks (a header-only last page); never mid-document pages.
   - Record the residual gap in the YAML beside a nonzero budget.
+- `mark_pattern` must not match `''`: pdf.js emits blank text items, so it would mark every page (the loader rejects it).
 - pdf.js (text layer) and pdf-lib (chunks) count pages independently; a disagreement fails the run, since a page only one sees is never checked.
 - Cells keep every printed line, joined with `\n`: `first_line_or_null` and party transforms read the name off line one; a joined address leaks into the name.
 - Retry transport errors only, each attempt under a request timeout. A non-STOP finish, malformed JSON, or schema break fails the run.
@@ -124,7 +123,7 @@ Match the surrounding code. Lint enforces only `no-var` and `prefer-const`; appl
   - The fingerprint omits the user prompt, thinking config, and schema shape: editing one serves stale answers. The next fingerprint change must also hash `USER_PART`, `THINKING_CONFIG`, and `responseSchema([''])` (TTD.md) — widening it alone re-bills every source for nothing.
   - Store only validated chunks, each as it validates: a run killed at the job timeout or failing another chunk re-bills only chunks it never got back.
   - A cached response that no longer validates (a `mark_field`/pattern change keeps its key) is re-requested and replaced, never left to fail every run.
-  - A corrupt or empty cache fails the source, like the translation cache: read as empty it re-bills everything and drifts cells the mark check never compares.
+  - A corrupt or empty cache fails the source: read as empty it re-bills everything and drifts cells the mark check never compares.
   - A failed mid-run PUT is logged. A clean run with stale entries or a failed PUT rewrites the cache at the end and throws if that fails; after a chunk failure, the chunk failure is the thrown error.
   - `make ingest` maps through the same cache, so its forced refresh bills nothing new.
 - A dry run reads the cache but suppresses the PUT like every other write, so it re-bills every uncached chunk on every run. Verify a PDF change with a real refresh, never repeated dry runs.
@@ -165,13 +164,13 @@ Match the surrounding code. Lint enforces only `no-var` and `prefer-const`; appl
 
 Bump each independently; check all three on every schema change. Never align numbers — a match is chance. Tests pin each; update the assertion in the same commit.
 
-| Marker                                    | Bump when                                                                                                                                                               |
-| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| per-source artifact `PRAGMA user_version` | consumer-facing contract changes, incl. widening a canonical enum's value domain                                                                                        |
-| `feed.sqlite` `PRAGMA user_version`       | same, for every DB carrying the column                                                                                                                                  |
-| `FEED_SLICE_VERSION`                      | slice structure changes. Never for a value-domain change: stale cells self-heal on cadence, and a bump invalidates every slice and fails the next release deploy closed |
+| Marker                                    | Bump when                                                                                                                      |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| per-source artifact `PRAGMA user_version` | consumer-facing contract changes, incl. widening a canonical enum's value domain                                               |
+| `feed.sqlite` `PRAGMA user_version`       | same, for every DB carrying the column                                                                                         |
+| `FEED_SLICE_VERSION`                      | slice structure changes. Never for a value-domain change: stale cells self-heal on cadence, and a bump invalidates every slice |
 
-- A slice bump regenerates older slices. Never migrate or filter old shapes at merge — an earlier producer's slice is short by rows the current one keeps.
+- A slice bump regenerates older slices. Never migrate or filter old shapes at merge — an earlier producer's slice is short by rows the current one keeps. A source that cannot regenerate (paused) fails publish closed until it is unpaused or removed.
 
 ### Feed collapse
 
@@ -200,7 +199,7 @@ Key collapse on `icao_hex` where published and on `registration_key` where not; 
 - The translation cache persists independently of the content-hash gate; a contract-version mismatch invalidates the whole prior generation.
 - A translating run writes the cache back before calling Gemini and skips the batch when that write fails. An unwritable cache re-bills the identical delta every run; that PUT guards spend — never remove it as redundant.
 - A party NAME is never a translation candidate.
-- A rejected Gemini key throws: staleness keys off `upstream_hash`, which keeps advancing while the translator stays broken. Every other Gemini or cache failure degrades to source text.
+- A rejected Gemini key throws: staleness keys off `upstream_hash`, which keeps advancing while the translator stays broken. Every other Gemini failure, and any translation-cache read failure, degrades to source text; the PDF extraction cache never degrades (see PDF).
 
 ## Refresh and staleness
 
@@ -208,14 +207,13 @@ Key collapse on `icao_hex` where published and on `registration_key` where not; 
 - A source publishing faster than the cron gets its own workflow.
 - Every run is a full fetch; the content hash gates the PUT.
 - Sources that call Gemini (`format: pdf` or a non-English `language:`) run one at a time against the project RPM: `main()` chains them in a fleet run, `refresh-gemini` (`max-parallel: 1`) in CI. `writeDiscoveredSources` splits the CI matrix with the pipeline's own loader; never classify sources by grepping YAML.
-- Cadence compares whole UTC days, never an ms window: `last_run` is stamped at completion, so a strict window drifts every cycle a day later.
+- Cadence compares whole UTC days, never an ms window: `last_run` is stamped at completion, so a window drifts a day later every cycle.
 - A cadence skip requires the source's slice to exist; a missing slice forces the run.
 - Exactly three things bypass the cadence gate: `DRY_RUN`, `FORCE_REFRESH`, and overdue escalation. No fourth.
   - Overdue escalation uses the staleness issue's own threshold — one threshold, never two. A source stuck escalated means `cadence_days` or `stale_after_days` is wrong.
   - `FORCE_REFRESH` without `REFRESH_SOURCE` throws in `resolveSources()`: the one guard for CI discovery and `make refresh`.
 - Every source declares an alarm: `cadence_days` (alarm at 1.5×) or `stale_after_days` (a loader test enforces it).
-  - `stale_after_days` overrides the 1.5× threshold. Set it where observed gaps run past 1.5× the poll interval. Without `cadence_days` the source polls every tick.
-  - Set it to 1.5× the longest observed gap, at most 365. It must exceed `cadence_days`; the loader enforces both.
+  - `stale_after_days` overrides the 1.5× threshold. Set it where observed gaps run past 1.5× the poll interval: 1.5× the longest observed gap, at most 365, above `cadence_days` (the loader enforces both). Without `cadence_days` the source polls every tick.
 - Staleness issues open and close on level, evaluated every CI run.
   - Never close only on the run that saw new content: a run without a GitHub token (local, VPN, `make ingest`) moves state with nobody to close the issue.
   - A paused source is outside the matrix: the `paused-staleness` job reads its stored state without fetching; `main()` never evaluates one.
@@ -279,8 +277,7 @@ Key collapse on `icao_hex` where published and on `registration_key` where not; 
 
 ### `DATA_LICENSES.md`
 
-- Update on every source addition or posture change: sole record of correspondence and posture.
-- Flat tracker, never a reply archive; the email thread is the verbatim record.
+- Update on every source addition or posture change: sole record of correspondence and posture. Flat tracker; the email thread is the verbatim record.
 
 | Section                    | Holds                                                                          | Never holds                                                                        |
 | -------------------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |

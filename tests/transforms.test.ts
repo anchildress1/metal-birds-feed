@@ -1381,9 +1381,8 @@ describe('hu_kh_party_kind', () => {
     expect(run('100% AVIATION KFT.')).toBe('llc'));
   it('classifies a numbered list of shareholders as co-owner without a separator', () =>
     expect(run('1. NAGY ANDRÁS (50%) 2. KIS BÉLA (50%)')).toBe('co-owner'));
-  // The fraction carries its own slash, so the separator test has to run with the share removed.
-  // No live cell carries a lone share: all 63 parenthesized and 10 bare-percentage cells in a full
-  // publication name several parties. A lone one is damaged input, so it stays unknown.
+  // The fraction carries its own slash, so the separator test runs with the share removed. A lone share
+  // is damaged input and stays unknown.
   it('does not read a lone fractional share as a party separator', () =>
     expect(run('NAGY ANDRÁS (1/3)')).toBeNull());
   it('reads the accented abbreviation boundary the same way for every legal form', () => {

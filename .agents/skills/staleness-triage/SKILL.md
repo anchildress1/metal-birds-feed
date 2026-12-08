@@ -50,7 +50,7 @@ make state SOURCE=<id>   # or bare `make state` when .env sets REFRESH_SOURCE
 
 ### 3b. Paused source
 
-- The user runs it from a network that reaches the upstream (VPN for lt-tka): `REFRESH_SOURCE=<id>` in `.env`, then `make refresh`, then `make state`.
+- The user runs it from a network that reaches the upstream (a VPN, for a geoblocked upstream): `REFRESH_SOURCE=<id>` in `.env`, then `make refresh`, then `make state`.
 - `last_content_change` unmoved → step 4.
 
 ### 3c. Manual-download source
@@ -70,12 +70,12 @@ make state SOURCE=<id>   # or bare `make state` when .env sets REFRESH_SOURCE
 
 Target `cadence_days` = the more frequent of declared vs observed (AGENTS.md § Refresh and staleness). Target `stale_after_days`: same section.
 
-| Finding                                                                         | Action                                                                    |
-| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `cadence_days` already equals the target                                        | Real staleness: upstream behind its own rhythm. Leave open; comment (6).  |
-| `cadence_days` shorter than the target (lt-tka: 7 vs observed 41, declared 122) | `fix/*` PR raising `cadence_days` to the target.                          |
-| alarm below the target while polling is right (gaps too uneven for one window)  | `fix/*` PR setting `stale_after_days` to the target.                      |
-| URL drifted                                                                     | `fix/*` PR updating `download.url` with the catalog evidence in the body. |
+| Finding                                                                            | Action                                                                    |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `cadence_days` already equals the target                                           | Real staleness: upstream behind its own rhythm. Leave open; comment (6).  |
+| `cadence_days` shorter than the target (`<cadence>` vs `<observed>`, `<declared>`) | `fix/*` PR raising `cadence_days` to the target.                          |
+| alarm below the target while polling is right (gaps too uneven for one window)     | `fix/*` PR setting `stale_after_days` to the target.                      |
+| URL drifted                                                                        | `fix/*` PR updating `download.url` with the catalog evidence in the body. |
 
 - Never raise `cadence_days` past the target to silence an issue: the declared or observed rhythm is the floor on polling. An alarm tripping on ordinary observed gaps takes `stale_after_days`.
 - Cadence PR: add/update the source's `DATA_LICENSES.md` `## Update cadence` line.
@@ -94,6 +94,5 @@ Target `cadence_days` = the more frequent of declared vs observed (AGENTS.md § 
 
 ## Never
 
-- Close a staleness issue by hand: it closes on level at the next CI evaluation. A local run has no GitHub token to close it.
 - `FORCE_REFRESH` hoping for a change: the content hash is the answer.
-- Email the agency over silence alone (AGENTS.md: only on a materially new fact).
+- Close a staleness issue by hand: it closes on level at the next CI evaluation. A local run has no GitHub token to close it.

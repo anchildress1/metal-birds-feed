@@ -7,14 +7,9 @@ trim_all: true
 cadence_days: 30
 
 download:
-  # discover_url + discover_pattern do the real work. The monthly XLSX lives on the Isomer CDN
-  # under a per-upload UUID path (…/175/<uuid>/Aircraft[-_]Register-*<Mon>_<Year>.xlsx) whose
-  # UUID and filename both roll every month, so it can never be pinned. CAAS has silently swapped
-  # the filename's word separator before (hyphens on "Aircraft-Register-as-at-*" to underscores on
-  # "Aircraft_Register_as_of_*"), so the pattern matches either. The stable CAAS register
-  # page lists exactly one such link; the pattern captures it. `url` is a schema-required fallback
-  # only — never fetched while discover_* is set. The register page is CloudFront/S3 static content
-  # (reachable from CI); the file host is a separate open CDN — neither is WAF-gated.
+  # The XLSX path carries a per-upload UUID and the filename rolls monthly, so neither can be pinned.
+  # CAAS has swapped the filename's word separator before (hyphens to underscores), so the pattern
+  # matches either. The register page lists exactly one such link.
   url: https://www.caas.gov.sg/industry/aircraft-operators/certificate-of-registration/
   format: file
   discover_url: https://www.caas.gov.sg/industry/aircraft-operators/certificate-of-registration/

@@ -3,14 +3,12 @@ import { dirname, join } from 'node:path';
 
 export type LogLevel = 'info' | 'warn' | 'error';
 
-// Every catch site that logs an error's message needs this same narrowing — `unknown` catch
-// values aren't always Error instances (a rejected fetch, a thrown string/object).
+// `unknown` catch values aren't always Error instances (a rejected fetch, a thrown string/object).
 export const errorMessage = (err: unknown): string =>
   err instanceof Error ? err.message : String(err);
 
-// Tests share this logger, and a `bun test` run concurrent with a live refresh interleaves
-// thousands of fixture lines into the real run's log — the diagnostics for a 15-minute refresh
-// become unreadable. Bun sets NODE_ENV=test, so the two never contend for the same file.
+// Tests write to their own log: a `bun test` concurrent with a live refresh would interleave
+// fixture lines into the real log. Bun sets NODE_ENV=test.
 const LOG_PATH = join(
   process.cwd(),
   'logs',

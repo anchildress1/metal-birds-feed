@@ -121,9 +121,8 @@ describe('toFeedRows', () => {
     expect(rows[0]?.registration_key).toBe('PHABC');
   });
 
-  // A mark shared between a hex winner and a candidate demoted by an *unrelated* hex collision is a
-  // real ambiguity, not a duplicate of the winner — deleting the demoted candidate outright would let
-  // an unrelated collision elsewhere silently hand the mark to the winner uncontested.
+  // Deleting the demoted candidate outright would let an unrelated collision hand the mark to the
+  // winner uncontested.
   it('does not let a same-mark hex winner delete a candidate demoted by an unrelated hex collision', () => {
     const rows = sliceRows([
       make('1', 'a1b2c3', { registration: 'LY-AAA' }),
@@ -132,9 +131,8 @@ describe('toFeedRows', () => {
     ]);
     const hexWinner = rows.find((r) => r.icao_hex === 'a1b2c3');
     expect(hexWinner?.registration_key).toBe('LYAAA');
-    // Record 2 must still be reachable by mark — the unrelated hex collision on record 3 must not
-    // erase it, and the two rows sharing "LYAAA" are exactly what the merge-level ambiguity pass
-    // (resolveRegistrationAmbiguity) exists to resolve, not something toFeedRows should hide.
+    // Both LYAAA rows must stay reachable: the merge-level ambiguity pass
+    // (resolveRegistrationAmbiguity) resolves them, toFeedRows must not hide them.
     expect(rows.filter((r) => r.registration_key === 'LYAAA')).toHaveLength(2);
 
     const merged = merge([rows]);
@@ -143,10 +141,8 @@ describe('toFeedRows', () => {
     expect(merged.some((r) => r.icao_hex === null && r.registration === 'LY-AAA')).toBe(false);
   });
 
-  // When the fallback candidates sharing a hex winner's mark can't be resolved between themselves
-  // either, collapseGroups drops the whole byMark group before it ever reaches mergeFeedRows — with
-  // no row left to carry the conflict forward, the hex winner would otherwise be served with that
-  // mark uncontested. The hex path is still valid; only the disputed mark must be cleared, in-source.
+  // collapseGroups drops the whole byMark group before mergeFeedRows, leaving no row to carry the
+  // conflict: only the disputed mark is cleared, in-source.
   it("clears a hex winner's mark when its ambiguous-hex fallback candidates conflict with each other", () => {
     const rows = sliceRows([
       make('1', 'a1b2c3', { registration: 'LY-AAA' }),
@@ -163,9 +159,8 @@ describe('toFeedRows', () => {
     expect(rows).toEqual([]);
   });
 
-  // The hex-bearing counterpart is kept (the hex still reaches it) but must carry a null key, not
-  // ''. An empty key is unreachable — parseRegistrations requires 2-10 alphanumerics — and two of
-  // them would otherwise read as one ambiguous mark and clear each other.
+  // An empty key is unreachable (parseRegistrations requires 2-10 alphanumerics), and two of them would
+  // read as one ambiguous mark and clear each other.
   it('nulls the mark of a hex-bearing record whose registration normalizes to nothing', () => {
     const [row] = sliceRows([make('1', 'a1b2c3', { registration: '- -' })]);
     expect(row?.icao_hex).toBe('a1b2c3');
@@ -186,9 +181,7 @@ describe('toFeedRows', () => {
     expect(rows).toEqual([]);
   });
 
-  // A null status means the register stated nothing — the real state could be cancelled or reserved
-  // as easily as anything else, so serving it would be inventing data. Excluded the same way,
-  // whether or not the register publishes a hex.
+  // A null status could be cancelled or reserved; serving it would invent data.
   it('excludes a null-status record whether or not the register publishes a hex', () => {
     expect(sliceRows([make('1', null, { status: null })])).toEqual([]);
     expect(sliceRows([make('2', 'a1b2c3', { status: null })])).toEqual([]);
@@ -236,8 +229,8 @@ describe('toFeedRows', () => {
     expect(sliceRows([newer, older])[0]?.model).toBe('JAK-52');
   });
 
-  // source_id used to break this tie. It is per-row and TKA Lithuania reissues it every
-  // publication, so the served answer could flip with no upstream change; neither row is served now.
+  // source_id cannot break this tie: TKA Lithuania reissues it every publication, so the served
+  // answer would flip with no upstream change. Neither row is served.
   it('drops a mark two undatable records claim with conflicting data', () => {
     const rows = sliceRows([
       make('1', null, { registration: 'LY-AXX', model: 'AN-2' }),
@@ -618,9 +611,8 @@ describe('buildFeedDb', () => {
     }
   });
 
-  // Both keys are nullable and both indexes are unique. SQLite does not treat NULLs as equal, so
-  // many hex-less rows and many ambiguity-cleared marks coexist; without that the unique index
-  // would reject the second one and INSERT OR REPLACE would quietly drop an aircraft.
+  // SQLite does not treat NULLs as equal; otherwise the unique index would reject the second row and
+  // INSERT OR REPLACE would quietly drop an aircraft.
   it('stores many hex-less rows and many cleared marks under unique indexes', () => {
     const rows = merge([
       sliceRows([make('1', null, { registration: 'PH-AAA' })]),
@@ -669,10 +661,8 @@ describe('buildFeedDb', () => {
   });
 
   it('pins the producer shape marker', () => {
-    // The feed's user_version is independent of db.ts's and is the contract for the consolidated
-    // DB the service serves. Bump it for a column change AND for a value-domain widening on a
-    // column the feed carries: a canonical enum once gained values while only db.ts was bumped,
-    // leaving the feed advertising a shape version that predated the values it was serving.
+    // Bump for a column change and for a value-domain widening on a column the feed carries: a canonical
+    // enum once gained values while only db.ts was bumped.
     const db = Database.deserialize(buildFeedDb([]));
     try {
       expect(db.query('PRAGMA user_version').get()).toEqual({ user_version: 11 });

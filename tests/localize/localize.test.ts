@@ -27,9 +27,8 @@ type GeminiClientConfig = {
   onChunkTranslated?: (m: Map<string, string>, requested: { id: string }[]) => Promise<void>;
 };
 
-// Mirrors the real client: translations reach the caller through onChunkTranslated as each chunk
-// lands, not only via the return value. A mock that skipped the callback would let an incremental
-// persistence regression pass.
+// Mirrors the real client: translations arrive via onChunkTranslated as each chunk lands, so a mock
+// skipping the callback would hide an incremental-persistence regression.
 const ok =
   (entries: [string, string][]) => async (items: { id: string }[], config: GeminiClientConfig) => {
     const translated = new Map(entries);
@@ -95,9 +94,8 @@ const make = (id: string, overrides: Partial<Aircraft> = {}): Aircraft => ({
 
 type FakeWriter = import('../../src/writer.js').R2ArtifactWriter;
 
-// Only the two methods localizeRecords actually calls are exercised; the rest of
-// R2ArtifactWriter's surface is irrelevant here. Mocks are returned alongside the writer (rather
-// than read back off it) so assertions don't trip @typescript-eslint/unbound-method.
+// Mocks are returned alongside the writer, not read off it, to avoid
+// @typescript-eslint/unbound-method.
 const cacheEnvelope = (
   entries: TranslationEntries = {},
   failures: Record<string, number> = {}
@@ -265,9 +263,8 @@ describe('localizeRecords', () => {
 
   it('charges no attempt when a chunk returns too little to be a per-item rejection', async () => {
     const records = new Map([['1', make('1', { cancellation_reason: 'AERONAVE EXPORTADA' })]]);
-    // A model that self-truncates inside the response schema returns well-formed JSON with fewer
-    // items, reaching the drop path rather than the error path. Charging those would retire the
-    // chunk's tail after three runs — the exact harm the attempt limit exists to prevent.
+    // Self-truncated but well-formed JSON reaches the drop path; charging it would retire the chunk's
+    // tail after three runs.
     translateBatch.mockImplementation(ok([]));
     const { writer, writeTranslationCache } = fakeWriter();
 
@@ -342,9 +339,8 @@ describe('localizeRecords', () => {
   it('withholds pruning when the candidate set collapses but the record count did not', async () => {
     const live = hashTranslatable('cancellation_reason', 'AERONAVE EXPORTADA');
     const records = new Map([['1', make('1', { cancellation_reason: 'AERONAVE EXPORTADA' })]]);
-    // A mapping typo or an upstream column rename can null a field on most rows without changing
-    // records.size, so the caller's record-count gate says prune while the candidate set has
-    // collapsed. Only 1 of 4 cached entries is still a candidate — below the retention floor.
+    // A mapping typo can null a field on most rows without changing records.size, so the record-count
+    // gate says prune while the candidate set has collapsed (1 of 4 cached entries left).
     const { writer, writeTranslationCache } = fakeWriter({
       [live]: 'Aircraft exported',
       [hashTranslatable('cancellation_reason', 'MOTIVO A')]: 'Reason A',
@@ -670,10 +666,8 @@ describe('localizeRecords', () => {
     expect(result.get('1')!.lien_status).toBe('First Bank Ltd');
   });
 
-  // A non-English source still reaches Gemini, but only for the fields that are actually free text:
-  // cl-dgac's operational_classes comes from a lookup that already emits canonical English tokens.
   // Guarded at apply-time as well as collection: an entry cached before the source joined the
-  // exclusion set would otherwise still be applied on every later run.
+  // exclusion set would otherwise still apply.
   it('ignores a stale cached translation for an excluded array field', async () => {
     const stale = hashTranslatable('operational_classes', 'commercial');
     const live = hashTranslatable('cancellation_reason', 'CANCELADA');

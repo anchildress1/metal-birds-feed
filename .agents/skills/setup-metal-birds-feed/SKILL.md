@@ -12,8 +12,7 @@ description: >
 ---
 
 The user is not a developer. Every command runs through you; every account action runs through
-them. Never blur that line — a step you cannot perform is a step you stop and hand over, not one you
-narrate as done.
+them. A step you cannot perform is a step you stop and hand over, never one you narrate as done.
 
 ## Hard stops
 
@@ -25,13 +24,10 @@ narrate as done.
 | `git commit` anything during setup                            | Setup writes `.env`, `feed.sqlite`, `drops/` — all ignored                                       |
 | Fetch a `download.manual` register, or pass its browser check | The user opens `download.url`, saves the register file it links into `drops/`; run `make ingest` |
 | `--no-verify`, or uninstall a hook to get past gitleaks       | Install gitleaks                                                                                 |
-| Run the full configured-source `make refresh` unprompted      | Confirm cost + time first (see Phase 5)                                                          |
+| Run the full configured-source `make refresh` unprompted      | Pass the Phase 5 gate first                                                                      |
 | `make deploy` / `make deploy-only` unprompted                 | Confirm; it publishes data to a server                                                           |
 | Answer whether a registry's license covers this user          | Route to `DATA_LICENSES.md`; not your call                                                       |
 | Skip a phase because the user seems in a hurry                | Phase 2 exists to fail before they spend money                                                   |
-
-`.env` is gitignored and `make check` needs no credentials. Both facts are load-bearing: they let
-the whole toolchain be proven correct before the user creates a single account.
 
 ## Phase 0 — Preflight
 
@@ -70,16 +66,13 @@ Installs dependencies and git hooks. No network beyond the package registry, no 
 make check
 ```
 
-Runs format-check, lint, typecheck, and the full test suite. **Report the pass/fail line verbatim.** Do not
-proceed on failure — a broken machine misdiagnosed as a broken credential wastes the user's money in
-Phase 3.
-
-Tell the user what this bought them: every later failure is configuration, not installation.
+Runs format-check, lint, typecheck, and the full test suite; needs no credentials. **Report the
+pass/fail line verbatim.** Do not proceed on failure — a broken machine misdiagnosed as a broken
+credential wastes the user's money in Phase 3.
 
 ## Phase 3 — Human gate: Cloudflare R2
 
-Stop. Emit these steps and wait for confirmation. Do not poll, do not continue, do not claim
-progress while waiting.
+Stop. Emit these steps and wait for confirmation. Do not poll or continue.
 
 1. Sign up at <https://dash.cloudflare.com/sign-up>
 2. Left sidebar → **R2** → add a payment method (free tier still applies; R2 requires a card)
@@ -116,17 +109,16 @@ grep -c '^MBF_R2_[A-Z_]*=.\+' .env   # expect 4
 
 - Required by any source declaring `format: pdf` (dry runs included) or a non-English `language:`.
 - Read those declarations from `sources/*.yaml`; never copy a source list into this skill.
-- Defer it until such a source is requested: a missing key throws, so it fails loudly when needed.
+- Defer it until such a source is requested: a missing key throws.
 - Before the first PDF source runs, tell the user each five-page chunk that prints a mark is sent to
   Google, owner names and addresses included where the register prints them.
 
 ## Phase 5 — First pull: one small source
 
-Set the existing empty `REFRESH_SOURCE=` line in `.env` to `nl-ilt` — `language: en`,
-no Gemini key, under a minute. Edit that line in place; the Makefile sources the file with `set -a`,
-so a duplicate key further down silently wins and triggers the full pull. Do not offer the full pull
-here, but state up front that Phase 6 needs every source, so the user knows Phase 5 is a checkpoint
-rather than the finish line.
+Set the existing empty `REFRESH_SOURCE=` line in `.env` to `nl-ilt` (`language: en`, no Gemini key).
+Edit that line in place: the Makefile sources the file with `set -a`, so a duplicate key further down
+silently wins and triggers the full pull. Do not offer the full pull here; state that Phase 6 needs
+every source.
 
 ```bash
 make refresh
@@ -139,39 +131,16 @@ Success, all three:
   the user to look).
 - `make state SOURCE=nl-ilt` logs `event=source_state` with a non-null `last_run`.
 
-**Full configured-source pull — confirm all five before running:**
+**Full configured-source pull — confirm all of these before running:**
 
-- wall clock ≈ the longer of the slowest plain register and the sum of the Gemini-calling ones
-  (`format: pdf` or non-English `language:`), which run one at a time to stay under the project
-  RPM. A run with most sources cadence-skipped is quick; a cold first pull downloads every source,
-  and either the FAA register or the queued PDF extractions dominate. Quote no figure: source and row counts grow. **Not** the 30 minutes quoted
-  elsewhere in this repo — that is this repo's own `timeout-minutes` on the CI refresh job, not a
-  platform limit (GitHub allows 6h) and not a local measurement
-- R2 pricing and account usage checked. State that the operator's first data load incurred
-  approximately $6.50 USD in R2 charges. Present that as an observed bill, not a guaranteed quote
-  or a claim about which billing dimension caused it
-- `GEMINI_API_KEY` set if any remaining source declares `format: pdf` or a non-English `language:`
-- Gemini cost stated for every remaining `format: pdf` source: roughly $0.50–$1.30 USD per 100
-  pages on its first extraction (November 2026 Gemini 3.8 Flash pricing, thinking tokens extra;
-  tell the user to check the current rate); later runs bill only changed five-page chunks. Quote
-  the rate, never a page count — registers grow
-- the user has read `DATA_LICENSES.md` **and removed the `sources/<id>.yaml` of every source their
-  own assessment does not cover.** Acknowledging that Ashley's clearances do not transfer is not
-  enough: `make refresh` with no `REFRESH_SOURCE` pulls every config present, so an uncovered
-  register is downloaded unless its file is gone. Deleting the YAML is the removal mechanism —
-  the loader only sees what is on disk. Do not decide coverage for them; make the step explicit
-  and let them choose per source.
-- every `download.manual: true` source has a stored drop or its YAML is gone. Without one the
-  refresh fails that source and Phase 6 cannot assemble. The user opens
-  `download.url`, saves the register file it links into `drops/`; then `make ingest SOURCE=<id> FILE=drops/<file>`. Ingest refuses a
-  file that fails mapping or the refresh record-count guard before replacing the stored drop
+- Cost: the user has read `docs/getting-started.md` § What It Costs and checked R2 and Gemini usage and pricing. Quote no figure from this skill.
+- Time: the longer of the slowest plain register and the sum of the Gemini-calling sources (`format: pdf` or non-English `language:`), which run one at a time. Quote no duration.
+- `GEMINI_API_KEY` is set if any remaining source is Gemini-calling (Phase 4).
+- The user has read `DATA_LICENSES.md` **and removed the `sources/<id>.yaml` of every source their own assessment does not cover.** Ashley's clearances do not transfer, and `make refresh` with no `REFRESH_SOURCE` pulls every config on disk. Do not decide coverage for them; let them choose per source.
+- Every `download.manual: true` source has a stored drop or its YAML is gone; otherwise the refresh fails that source and Phase 6 cannot assemble. The user opens `download.url` and saves the register file into `drops/`; then `make ingest SOURCE=<id> FILE=drops/<file>`. Ingest refuses a file that fails mapping or the record-count guard before replacing the stored drop.
 
-`DRY_RUN=true` in `.env` downloads, parses and diffs without writing to R2. It does **not**
-translate: `localize.ts` enters the Gemini call only when `!dryRun`, so a non-English source falls
-back to cache or source text. A `format: pdf` source still calls Gemini to read the table; it reads
-the stored extraction cache but never writes it, so every dry run re-bills every chunk not already
-stored by a real run.
-Offer it as a shape check, never as a rehearsal of the paid run.
+`DRY_RUN=true` in `.env` is a shape check, never a rehearsal of the paid run: it does not translate
+and never writes the extraction cache (AGENTS.md § PDF).
 
 ## Phase 6 — Assemble and serve
 
@@ -184,10 +153,8 @@ make assemble-feed
 this exits `Missing feed rows for: <the other configured sources>`. Correct behaviour, not a bug:
 a partial feed would serve silent holes. Do not retry it and do not work around it.
 
-Stop and put the choice to the user: a full `make refresh` (check account-wide R2 usage,
-`GEMINI_API_KEY` required for remaining PDF and non-English sources, `DATA_LICENSES.md` re-read first), or
-end at Phase 5 with a working pipeline and a real artifact in R2. Phase 5 is a legitimate stopping
-point — say so.
+Stop and put the choice to the user: a full `make refresh` (Phase 5 gate), or end at Phase 5 with a
+working pipeline and a real artifact in R2 — a legitimate stopping point.
 
 It also aborts naming a missing `MBF_R2_*` variable; quote whichever name it prints.
 
@@ -238,18 +205,21 @@ which misses and reads as a broken service:
 The selected key came from the feed, so an empty `{}` is a failed proof. Arbitrary marks genuinely
 absent from the feed are omitted rather than returned as nulls.
 
-Setup is complete here. Stop unless the user asks for Phase 7.
+Stop unless the user asks for Phase 7.
 
 ## Phase 7 — Deploy (only on explicit request)
 
 Requires `gcloud` authentication and a billing-enabled Google Cloud project. Confirm the project
-ID with the user, set it on the existing `GCP_PROJECT_ID=` line in `.env`, then provision the
-first-deploy dependencies without printing the feed token:
+ID with the user and set it on the existing `GCP_PROJECT_ID=` line in `.env`. The block is safe to
+rerun after an interruption: it creates only what is missing and checks the secret has an enabled
+version. A deployment token is generated and stored in Secret Manager only when none exists; it is
+never the Phase 6 token and is never printed.
 
 ```bash
 (
   set -eu
   export GCP_PROJECT_ID=the-confirmed-project-id
+  SERVICE_ACCOUNT="metal-birds-feed-run@${GCP_PROJECT_ID}.iam.gserviceaccount.com"
   gcloud services enable run.googleapis.com cloudbuild.googleapis.com \
     artifactregistry.googleapis.com secretmanager.googleapis.com iam.googleapis.com \
     --project="$GCP_PROJECT_ID"
@@ -257,67 +227,23 @@ first-deploy dependencies without printing the feed token:
   gcloud projects add-iam-policy-binding "$GCP_PROJECT_ID" \
     --member="serviceAccount:${PROJECT_NUMBER}-compute@developer.gserviceaccount.com" \
     --role="roles/run.builder"
-  gcloud iam service-accounts create metal-birds-feed-run \
-    --display-name="metal-birds-feed runtime" --project="$GCP_PROJECT_ID"
-  FEED_TOKEN=$(openssl rand -hex 16)
-  test "${#FEED_TOKEN}" -ge 16
-  printf '%s' "$FEED_TOKEN" | gcloud secrets create feed-token \
-    --data-file=- --project="$GCP_PROJECT_ID"
-  gcloud secrets add-iam-policy-binding feed-token \
-    --member="serviceAccount:metal-birds-feed-run@${GCP_PROJECT_ID}.iam.gserviceaccount.com" \
-    --role="roles/secretmanager.secretAccessor" --project="$GCP_PROJECT_ID"
-  gcloud artifacts repositories create metal-birds-feed --repository-format=docker \
-    --location=us-east1 --project="$GCP_PROJECT_ID"
-  printf '%s' '[{"name":"delete-old","action":{"type":"Delete"},"condition":{"tagState":"any"}},{"name":"keep-recent-3","action":{"type":"Keep"},"mostRecentVersions":{"keepCount":3}}]' > cleanup-policy.json
-  gcloud artifacts repositories set-cleanup-policies metal-birds-feed \
-    --project="$GCP_PROJECT_ID" --location=us-east1 --policy=cleanup-policy.json --no-dry-run
-  rm cleanup-policy.json
-  make deploy
-)
-```
-
-The deploy token is generated immediately before Secret Manager stores it; it is not the temporary
-local token from Phase 6. If either resource existed before this attempt, stop; this is the
-first-deploy path, not an overwrite path. The block is fail-closed, not transactional. If this
-attempt created a resource before a later command failed, do not rerun the whole block.
-
-`make deploy` builds into the dedicated `metal-birds-feed` repo, never the project-shared
-`cloud-run-source-deploy`. Create the repo and its keep-3 cleanup policy before the first deploy;
-deploys never re-apply the policy. Never grant the deploy identity repo admin.
-
-### Recover an interrupted first deploy
-
-Use this only after confirming the fixed-name resources were created by the interrupted attempt in
-the confirmed project:
-
-```bash
-(
-  set -eu
-  export GCP_PROJECT_ID=the-confirmed-project-id
-  SERVICE_ACCOUNT="metal-birds-feed-run@${GCP_PROJECT_ID}.iam.gserviceaccount.com"
-  SERVICE_ACCOUNT_MATCH=$(gcloud iam service-accounts list \
-    --filter="email=$SERVICE_ACCOUNT" --limit=1 --format='value(email)' \
-    --project="$GCP_PROJECT_ID")
-  if [ -z "$SERVICE_ACCOUNT_MATCH" ]; then
+  if [ -z "$(gcloud iam service-accounts list --filter="email=$SERVICE_ACCOUNT" \
+    --limit=1 --format='value(email)' --project="$GCP_PROJECT_ID")" ]; then
     gcloud iam service-accounts create metal-birds-feed-run \
       --display-name="metal-birds-feed runtime" --project="$GCP_PROJECT_ID"
   fi
-  SECRET_MATCH=$(gcloud secrets list --filter='name=feed-token' \
-    --limit=1 --format='value(name)' --project="$GCP_PROJECT_ID")
-  if [ -z "$SECRET_MATCH" ]; then
+  if [ -z "$(gcloud secrets list --filter='name=feed-token' \
+    --limit=1 --format='value(name)' --project="$GCP_PROJECT_ID")" ]; then
     FEED_TOKEN=$(openssl rand -hex 16)
     test "${#FEED_TOKEN}" -ge 16
     printf '%s' "$FEED_TOKEN" | gcloud secrets create feed-token \
       --data-file=- --project="$GCP_PROJECT_ID"
-  else
-    ENABLED_VERSION=$(gcloud secrets versions list feed-token --filter='state=ENABLED' \
-      --limit=1 --format='value(name)' --project="$GCP_PROJECT_ID")
-    if [ -z "$ENABLED_VERSION" ]; then
-      FEED_TOKEN=$(openssl rand -hex 16)
-      test "${#FEED_TOKEN}" -ge 16
-      printf '%s' "$FEED_TOKEN" | gcloud secrets versions add feed-token \
-        --data-file=- --project="$GCP_PROJECT_ID"
-    fi
+  elif [ -z "$(gcloud secrets versions list feed-token --filter='state=ENABLED' \
+    --limit=1 --format='value(name)' --project="$GCP_PROJECT_ID")" ]; then
+    FEED_TOKEN=$(openssl rand -hex 16)
+    test "${#FEED_TOKEN}" -ge 16
+    printf '%s' "$FEED_TOKEN" | gcloud secrets versions add feed-token \
+      --data-file=- --project="$GCP_PROJECT_ID"
   fi
   gcloud secrets add-iam-policy-binding feed-token \
     --member="serviceAccount:$SERVICE_ACCOUNT" \
@@ -334,6 +260,10 @@ the confirmed project:
   make deploy
 )
 ```
+
+`make deploy` builds into the dedicated `metal-birds-feed` repo, never the project-shared
+`cloud-run-source-deploy`. The cleanup policy is applied here once; deploys never re-apply it. Never
+grant the deploy identity repo admin.
 
 Retrieve the token later without printing it:
 
@@ -394,9 +324,9 @@ improvise around the pipeline's own validation — every message above names its
 
 ## Exit gate
 
-Every phase's own verification must have passed in this run — not been assumed from a prior one,
-and not inferred from a command exiting 0. Phase 6's `curl` is the only one that proves the whole
-chain; a green Phase 2 with an empty response body is not setup complete.
+Every phase's own verification must have passed in this run — not assumed from a prior one, not
+inferred from a command exiting 0. Phase 6's `curl` is the only proof of the whole chain; a green
+Phase 2 with an empty response body is not done.
 
 Then hand over `make help`, `docs/getting-started.md` for the manual equivalents, and
 `DATA_LICENSES.md` before they widen past the first source.

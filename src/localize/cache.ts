@@ -1,46 +1,34 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 
-// Fields eligible for English rendering. An explicit union, not derived from Aircraft: eligibility
-// is a translation-pipeline concern, not a schema shape — idera_authorised_party is a string field
-// too, and is deliberately never a candidate.
+// Explicit, not derived from Aircraft: idera_authorised_party is a string field and never a candidate.
 export type TranslatableField =
   'cancellation_reason' | 'airworthiness_class' | 'lien_status' | 'operational_classes';
 
-// Values are non-empty: the primary field falls back with `?? text`, which an empty string passes
-// straight through (it is not nullish), blanking a populated upstream value. R2 is the boundary
-// where a corrupted or hand-edited object can introduce one, so reject it on read.
+// Non-empty: the primary field falls back with `?? text`, which an empty string passes through,
+// blanking a populated value.
 const TranslationEntriesSchema = z.record(
   z.string().regex(/^[0-9a-f]{64}$/),
   z.string().trim().min(1)
 );
 
-// Consecutive failed attempts per hash. Without this, an item the model reliably mangles misses the
-// cache on every run and is re-billed forever. Counted rather than a boolean so a transient blip
-// doesn't blacklist a translatable string.
+// Counted, not boolean: a transient blip must not blacklist a translatable string.
 const TranslationFailuresSchema = z.record(
   z.string().regex(/^[0-9a-f]{64}$/),
   z.number().int().positive()
 );
 
-// Attempts before a hash stops being offered to Gemini. Three consecutive whole-run failures is a
-// property of the text, not a bad day.
+// Consecutive failures this many times are a property of the text, not a bad day.
 export const MAX_TRANSLATION_ATTEMPTS = 3;
 
-// Bump when the model, prompt, or generation contract changes. A recognized older envelope resets
-// to a fresh empty one rather than accumulating unreachable hashes forever — see
-// ObsoleteTranslationCacheSchema below for how "recognized older" is distinguished from corruption
-// and from a newer envelope this build predates.
+// Bump when the model, prompt, or generation contract changes; an older envelope resets.
 export const TRANSLATION_CACHE_VERSION = 2;
 
 const CurrentTranslationCacheSchema = z
   .object({
     version: z.literal(TRANSLATION_CACHE_VERSION),
     entries: TranslationEntriesSchema,
-    // Required, not defaulted. `failures` arrived with version 2 and the version literal already
-    // rejects every earlier envelope, so a v2 object without it is malformed rather than old —
-    // defaulting would normalize a broken contract instead of letting the reader reject and
-    // self-heal it.
+    // Required, not defaulted: a v2 object without it is malformed, and the reader should reject it.
     failures: TranslationFailuresSchema,
   })
   .strict();
@@ -55,9 +43,7 @@ export const emptyTranslationCache = (): TranslationCache => ({
   failures: {},
 });
 
-// Three-way discrimination the writer needs: an unrecognized/malformed body at any version, a
-// recognized older generation (reset), or the current envelope — see writer.ts readTranslationCache
-// for what each does (rethrow, log-and-reset, or pass through) and why it needs to know which.
+// See writer.ts readTranslationCache for the rethrow, log-and-reset and pass-through handling.
 export type ParsedTranslationCache =
   { kind: 'current'; cache: TranslationCache } | { kind: 'obsolete'; priorVersion: number };
 
@@ -65,14 +51,9 @@ const CurrentTranslationCacheEnvelopeSchema = CurrentTranslationCacheSchema.tran
   (cache): ParsedTranslationCache => ({ kind: 'current', cache })
 );
 
-// Only a version strictly OLDER than current is a recognized prior generation, and only that
-// resets — an object whose internal shape is also malformed still resets, since an old generation
-// is discarded unconditionally regardless of its shape, so validating it further would change
-// nothing observable. A version NEWER than current must NOT match: it means this build is older
-// than the code that wrote the cache (e.g. an ad-hoc rollback, AGENTS.md's supported recovery
-// path), and silently resetting it would destroy translations a later release already paid for.
-// It falls through to genuine corruption/rethrow instead, which degrades for one run without
-// touching the R2 object — the safe default when the shape can't be understood.
+// Only a strictly OLDER version resets, whatever its shape. A NEWER one must not match: this build
+// is older than the writer (a rollback), and resetting would destroy paid translations. It falls
+// through to the rethrow path, which degrades one run without touching R2.
 const ObsoleteTranslationCacheSchema = z
   .looseObject({ version: z.number().int() })
   .refine((v) => v.version < TRANSLATION_CACHE_VERSION)

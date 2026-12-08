@@ -8,12 +8,11 @@ import {
   OperatingEnvironmentSchema,
 } from '../../src/schema.js';
 
-// Two distinct defects, pinned together because both are silent and neither is caught by a
-// fixture — most of these values are absent from the sampled ground-truth rows.
-//   1. Unenumerated values that fell through to `default` and nulled the field (15,749 rows in one
-//      refresh): faa BUILD-CERT-IND=2, the br-anac and nl-ilt additions.
-//   2. Values that already resolved, but lossily: faa codes 3 and 6-9 all landed on `other`, and
-//      br-anac RESTRITA on `limited`, before the canonical enum could express them.
+// Both defects are silent and absent from the sampled ground-truth rows:
+// 1. unenumerated values fell through to `default` and nulled the field (faa BUILD-CERT-IND=2, br-anac
+//    and nl-ilt additions);
+// 2. values resolved lossily (faa codes 3 and 6-9 to `other`, br-anac RESTRITA to `limited`) before the
+//    canonical enum could express them.
 const CASES: Array<{
   source: string;
   field: string;
@@ -21,11 +20,11 @@ const CASES: Array<{
   expected: string | null;
 }> = [
   // ardata.pdf, Builder Certification Code: 0 Type Certificated / 1 Not Type Certificated /
-  // 2 Light Sport. Code 2 alone covers ~10k aircraft.
+  // 2 Light Sport.
   { source: 'faa', field: 'build_certification', value: '2', expected: 'light-sport' },
   // Airworthiness Classification Code is documented as 1-9; 0 is emitted with no published meaning.
   { source: 'faa', field: 'category', value: '0', expected: null },
-  // One canonical value per class. 3/6/7/8/9 previously all collapsed to `other`, which left a
+  // One canonical value per class. 3/6/7/8/9 must not collapse to `other`, which would leave a
   // consumer unable to distinguish a restricted-category crop-duster from a ferry permit.
   { source: 'faa', field: 'category', value: '1', expected: 'standard' },
   { source: 'faa', field: 'category', value: '2', expected: 'limited' },

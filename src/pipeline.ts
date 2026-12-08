@@ -61,8 +61,6 @@ export async function run(sourceId: string): Promise<RunResult> {
   const force = process.env['FORCE_REFRESH'] === 'true';
   const writer = new R2ArtifactWriter(r2ConfigFromEnv(), dryRun);
 
-  // State is read for every source: cadence sources gate on last_run, all sources gate the artifact
-  // PUT on content_hash (skip-if-unchanged).
   const priorState = await writer.readState(sourceId);
   const hasCurrentArtifactState = priorState?.content_hash !== undefined;
   if (
@@ -71,10 +69,8 @@ export async function run(sourceId: string): Promise<RunResult> {
     !force &&
     shouldSkip(priorState, config, new Date()) &&
     (await writer.feedRowsExist(sourceId)) &&
-    // Checked last: it's the most expensive condition. readArtifactHeader + isArtifactCaughtUp
-    // (writer.ts) cover what a plain existence check used to (a missing artifact reads as "not
-    // caught up" here too) plus schema-version and freshness — the same ground truth write()
-    // trusts for its own unchanged-skip, so a cadence skip and a mid-run skip can't disagree.
+    // Checked last (most expensive). isArtifactCaughtUp is the same ground truth write() trusts for its
+    // unchanged-skip, so a cadence skip and a mid-run skip can't disagree.
     isArtifactCaughtUp(await writer.readArtifactHeader(sourceId), priorState)
   ) {
     log('info', 'cadence_skip', { source: sourceId, cadence_days: config.cadence_days });
@@ -111,10 +107,9 @@ export async function run(sourceId: string): Promise<RunResult> {
     log('info', 'dry_run_mode', { source: sourceId, records: records.size });
   }
 
-  // Pruning the translation cache is destructive and happens before writer.write's retain-ratio
-  // guard can reject a truncated upstream, so the same threshold is applied here first — otherwise
-  // a short-but-parseable download would prune the cache to its truncated candidate set, fail the
-  // artifact write, and leave the next healthy run to re-buy every dropped translation.
+  // Pruning the translation cache is destructive and precedes writer.write's retain-ratio guard, so
+  // apply the threshold here first: a truncated-but-parseable download would otherwise prune the
+  // cache and force the next healthy run to re-buy every dropped translation.
   const priorCount = priorState?.record_count;
   const allowPrune =
     priorCount === undefined || priorCount === 0 || records.size / priorCount >= MIN_RETAIN_RATIO;
@@ -285,14 +280,13 @@ export const resolveAllSources = (): string[] =>
     .map((f) => f.replace(/\.yaml$/, ''))
     .sort((a, b) => a.localeCompare(b));
 
-// Sources whose upstream is unreachable through no fault of the config. Excluded from the scheduled
-// refresh only — `resolveAllSources()` still feeds them to publishFeed, so the last good slice keeps
-// serving instead of the register vanishing from the feed while access is restored. Naming one in
-// REFRESH_SOURCE runs it anyway, which is how a recovery is tested without editing the YAML.
+// Sources whose upstream is unreachable through no fault of the config. Excluded from the
+// scheduled refresh only: `resolveAllSources()` still feeds them to publishFeed so the last good
+// slice keeps serving. Naming one in REFRESH_SOURCE runs it anyway, which is how recovery is
+// tested without editing the YAML.
 //
-// A paused source cannot regenerate its slice, so a future FEED_SLICE_VERSION bump invalidates it
-// and publish fails closed until the source is either unpaused or removed. That is the intended
-// loud failure, not a case to special-case.
+// A FEED_SLICE_VERSION bump fails publish closed for a paused source until it is unpaused or
+// removed; intentional.
 const resolvePausedSources = (): Set<string> =>
   new Set(
     resolveAllSources().filter(
@@ -332,10 +326,8 @@ const closeWithLogging = async (source: string, token: string, repo: string): Pr
   }
 };
 
-// Mirrors closeWithLogging: createStalenessIssue's fetches aren't individually try/caught, and
-// emitStaleness batches many of these behind Promise.allSettled — without this wrapper a rejected
-// fetch (DNS/timeout/reset) vanishes into an unread settled result, and the exact "register has
-// gone silent" condition this feature exists to catch goes unreported with no log trace at all.
+// A rejected fetch inside emitStaleness's Promise.allSettled batch would vanish into an unread
+// settled result, leaving the "register has gone silent" condition unreported with no log trace.
 const createWithLogging = async (
   entry: StalenessEntry,
   token: string,
@@ -361,10 +353,9 @@ interface ProcessedResults {
   stalenessEntries: StalenessEntry[];
 }
 
-// A failed run still owes a staleness reading. Escalation makes an overdue source run instead of
-// skip, and the conditions that keep a register silent are the same ones that break its download —
-// so without this the alarm goes quiet exactly when it matters. Prior state is authoritative here:
-// nothing was written.
+// A failed run still owes a staleness reading: the conditions that keep a register silent also
+// break its download, so the alarm would go quiet exactly when it matters. Prior state is
+// authoritative: nothing was written.
 const stalenessFromPriorState = async (
   source: string,
   writer: R2ArtifactWriter,
@@ -417,8 +408,6 @@ const ESCAPED_PIPE = String.raw`\|`;
 // Pipe-escape + newline-flatten keeps a multi-line error from breaking the Markdown table row.
 const escapeCell = (msg: string): string => msg.replaceAll('|', ESCAPED_PIPE).replaceAll('\n', ' ');
 
-// Surface failures in the GitHub Actions run summary so a red run names the source and reason
-// without digging through per-job logs.
 const emitFailures = async (failures: Failure[]): Promise<void> => {
   const summaryPath = process.env['GITHUB_STEP_SUMMARY'];
   if (failures.length === 0 || !summaryPath) return;
@@ -479,9 +468,8 @@ const writeFeedAtomically = async (path: string, bytes: Uint8Array): Promise<voi
   }
 };
 
-// Rebuilds the consolidated DB from every configured source, even when REFRESH_SOURCE narrows the
-// refresh itself. Missing intermediates fail closed so a partial database is never deployable.
-// Returns the feed content hash when it publishes (null when MBF_FEED_DB_OUT is unset or dry-run).
+// Rebuilds from every configured source even when REFRESH_SOURCE narrows the refresh; missing
+// intermediates fail closed so a partial database is never deployable.
 export const publishFeed = async (sources: string[], dryRun: boolean): Promise<string | null> => {
   const outputInput = process.env['MBF_FEED_DB_OUT']?.trim();
   if (!outputInput || dryRun) return null;
@@ -518,10 +506,9 @@ export interface FeedDeployStatus {
   hash: string | null;
 }
 
-// Publishes the feed, then reports whether it differs from the feed currently live on Cloud Run
-// (per the R2 marker) so the scheduled deploy runs on an actual content update, not on every cron
-// tick. Decoupled from per-source success: a failed source keeps its prior slice, so the feed only
-// reports "changed" when a source genuinely published new data this run.
+// Reports whether the feed differs from the one live on Cloud Run (per the R2 marker) so the
+// scheduled deploy runs on a content change, not every cron tick. A failed source keeps its prior
+// slice, so "changed" means a source genuinely published.
 export const publishFeedForDeploy = async (sources: string[]): Promise<FeedDeployStatus> => {
   const hash = await publishFeed(sources, false);
   if (hash === null) return { changed: false, hash: null };
@@ -558,10 +545,7 @@ export const evaluatePausedStaleness = async (): Promise<void> => {
   );
 };
 
-/**
- * Appends `sources` and `gemini_sources` JSON arrays to `$GITHUB_OUTPUT`.
- * @throws on an unnamed FORCE_REFRESH, an invalid source id, or a config that fails to load.
- */
+/** @throws on an unnamed FORCE_REFRESH, an invalid source id, or a config that fails to load. */
 export const writeDiscoveredSources = async (): Promise<void> => {
   const ids = resolveSources();
   // A named dispatch is user input that reaches a path before run() would validate it.

@@ -1,11 +1,9 @@
-// Registries punctuate marks differently — FAA "N12345", TC "C-FABC", CASA "VH-XYZ", TKA "LY AYP" —
-// and a caller holding a tail number off a photo should not have to know which. Uppercase and strip
-// everything that is not alphanumeric, so the stored key and the queried one meet in a single form.
+// Registries punctuate marks differently (FAA "N12345", TC "C-FABC", TKA "LY AYP"); uppercase and
+// strip non-alphanumerics so the stored and queried keys meet.
 //
-// Its own module, imported by both the producer (feed.ts) and the service (service/handler.ts),
-// because the two normalizations must be one function: while they were separate copies of this
-// regex, a change to either silently missed every lookup instead of failing. feed-row.ts is
-// type-only by design and cannot hold it without coupling the service to the pipeline.
+// Its own module because the producer (feed.ts) and the service (handler.ts) must share one
+// function: separate regex copies let a change to either silently miss every lookup. feed-row.ts is
+// type-only and can't hold it.
 export const registrationKey = (registration: string): string =>
   registration.toUpperCase().replace(/[^A-Z0-9]/g, '');
 

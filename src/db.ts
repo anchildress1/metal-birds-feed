@@ -3,13 +3,9 @@ import { createHash } from 'node:crypto';
 import type { Aircraft, Engine, Owner } from './schema.js';
 import type { ArtifactRow, Bind } from './history.js';
 
-// The producer shape marker written into PRAGMA user_version, and salted into the artifact's
-// content_hash below (writer.ts) so a schema/DDL-only change that happens not to alter any
-// currently-processed row's serialized value — e.g. loosening a NOT NULL constraint no source's
-// current data ever hit — still busts the write-skip gate, instead of never reaching R2 until
-// unrelated upstream data changes. Salting the hash rather than versioning the state envelope
-// keeps record_count/upstream_hash intact through the migration run, so the retain-ratio guard and
-// staleness tracking keep working off the real prior values instead of an invalidated null state.
+// Written into PRAGMA user_version and salted into the artifact's content_hash (writer.ts): a
+// DDL-only change that alters no serialized row would otherwise never bust the write-skip gate.
+// Salting the hash, not the state envelope, keeps record_count/upstream_hash valid through the migration.
 export const DB_SCHEMA_VERSION = 16;
 
 const bySourceId = (a: Aircraft, b: Aircraft): number => {
@@ -18,12 +14,9 @@ const bySourceId = (a: Aircraft, b: Aircraft): number => {
   return 0;
 };
 
-// Content fingerprint over the sorted records, independent of SQLite's byte layout (which is not
-// guaranteed stable run to run). Drives skip-if-unchanged. `salt` is optional and unused by the
-// upstream_hash caller (pipeline.ts) — that hash must track only what the register itself
-// published, never our own schema version, or a schema bump would misreport an unchanged register
-// as having published something new and reset its staleness clock. writer.ts is the one caller
-// that salts, with DB_SCHEMA_VERSION, for the artifact's own content_hash.
+// Fingerprint over the sorted records, independent of SQLite's byte layout (unstable run to run).
+// upstream_hash (pipeline.ts) must not salt: a schema bump would read as a new publication and
+// reset the staleness clock. Only writer.ts salts, for content_hash.
 export const hashRecords = (records: Map<string, Aircraft>, salt = ''): string => {
   const hash = createHash('sha256');
   if (salt !== '') hash.update(`${salt}\0`);
@@ -46,10 +39,8 @@ export const hashArtifact = (rows: ArtifactRow[], salt = ''): string => {
   return hash.digest('hex');
 };
 
-// Every column the artifact exposes, derived from the canonical schema: scalar fields keep their
-// name; nested objects flatten to `owner_*`/`operator_*`/`engine_*`. `toColumns` is typed against
-// this, so adding a field to `Aircraft`/`Owner`/`Engine` without mapping it here is a compile error
-// (guards the AGENTS "no silent loss of upstream information" rule).
+// Nested objects flatten to `owner_*`/`operator_*`/`engine_*`. `toColumns` is typed against this,
+// so a schema field left unmapped here is a compile error.
 type FlatColumn =
   | Exclude<keyof Aircraft, 'engine' | 'owner' | 'operator' | 'legal_owner'>
   | `engine_${keyof Engine}`
@@ -57,9 +48,8 @@ type FlatColumn =
   | `operator_${keyof Owner}`
   | `legal_owner_${keyof Owner}`;
 
-// Single source of truth for column name → bound value. The INSERT column list and the bound
-// values both derive from this one object, so they cannot drift in order or membership. The array
-// fields (`operational_classes` and its `_source_text` twin) are serialized to JSON strings.
+// The INSERT column list and bound values both derive from this one object, so they cannot drift.
+// Array fields (`operational_classes` and its `_source_text` twin) serialize to JSON strings.
 const toColumns = (r: Aircraft): Record<FlatColumn, Bind> => ({
   source: r.source,
   source_id: r.source_id,
@@ -125,9 +115,7 @@ const toColumns = (r: Aircraft): Record<FlatColumn, Bind> => ({
 // A record's columns without the history columns, which the writer adds when it merges a run.
 export const toRow = (r: Aircraft): ArtifactRow => toColumns(r);
 
-// Column SQL types. STRICT enforces them at insert; `INTEGER` columns back `z.number().int()`
-// fields, `REAL` columns back plain `z.number()`, the rest are `TEXT`. NOT NULL mirrors the
-// non-nullable schema fields (`operational_classes` serializes to "[]", never null).
+// NOT NULL mirrors the non-nullable schema fields (`operational_classes` serializes to "[]").
 const DDL = `CREATE TABLE aircraft (
   source TEXT NOT NULL,
   source_id TEXT NOT NULL,
@@ -193,9 +181,9 @@ const DDL = `CREATE TABLE aircraft (
   missing_since TEXT
 ) STRICT`;
 
-// Indexed for the common consumer filters. At most one live row per source_id, however many closed
-// rows a reused or reopened mark has accumulated. A mark reused on the day it was first seen opens
-// its replacement under the same first_seen, so the serial tells the incarnations apart.
+// At most one live row per source_id, however many closed rows a reused mark has accumulated. A
+// mark reused on its first_seen day opens a replacement under the same first_seen: the serial
+// tells the incarnations apart.
 const INDEXES = [
   "CREATE UNIQUE INDEX idx_incarnation ON aircraft (source_id, first_seen, COALESCE(serial_number, ''))",
   'CREATE UNIQUE INDEX idx_live_source_id ON aircraft (source_id) WHERE removed_on IS NULL',
@@ -206,35 +194,10 @@ const INDEXES = [
   'CREATE INDEX idx_owner_country ON aircraft (owner_country)',
 ];
 
-// One SQLite database per source: a row per aircraft with every canonical field as a typed column,
-// plus the history columns. Built in memory and returned as bytes for a direct R2 PUT — no filesystem.
+// Built in memory and returned as bytes for a direct R2 PUT — no filesystem.
 export const buildSqlite = (rows: ArtifactRow[]): Uint8Array => {
   const db = new Database(':memory:');
   try {
-    // Producer shape marker — bump when the table layout or canonical record contract changes.
-    // 7 widens the category and build_certification value domains; a version-aware consumer must
-    // not read `restricted` or `light-sport` as if it were reading a version-6 artifact.
-    // 8 narrows nine numeric columns to non-negative — engine_count, engine_horsepower,
-    // engine_thrust_lbs, year_manufactured, cruise_speed_ktas, max_takeoff_weight_kg, seats,
-    // max_passengers, min_crew — so a row carrying a negative value in any of them now fails
-    // mapping instead of reaching the artifact; a version-8-or-later consumer may rely on that.
-    // 9 adds the propeller column — registers publish it as one undifferentiated free-text string,
-    // so it is not a maker/model pair and the service does not compose it.
-    // 10 widens the `status` value domain with `reserved`, for a mark held against a future
-    // registration with no airframe behind it; a version-9-or-earlier consumer would read it as an
-    // aircraft in some unnamed state rather than as no aircraft at all.
-    // 11 adds the home_base column for the aerodrome a register names as the aircraft's base.
-    // 12 makes status nullable, dropping the engine's blanket `?? 'other'` fallback for a blank or
-    // unresolved cell; a version-11-or-earlier consumer would read every row as carrying a concrete
-    // status and must not assume that here.
-    // 13 adds year_manufactured_range for a register that publishes a span ("1957/58") the integer
-    // year column cannot hold.
-    // 14 adds first_seen, removed_on and missing_since and keys incarnations on (source_id, first_seen, serial_number):
-    // a source_id now repeats across closed rows, so a reader must filter `removed_on IS NULL` for
-    // the aircraft on the register today.
-    // 15 adds status_source_text, emergency_transponder and remarks.
-    // 16 widens the `status` value domain with `unknown`, for a register that publishes no status;
-    // version 15 stored those rows as `valid`.
     db.run(`PRAGMA user_version = ${DB_SCHEMA_VERSION}`);
     db.run(DDL);
     for (const stmt of INDEXES) db.run(stmt);
@@ -284,10 +247,8 @@ const STATUSLESS_SOURCES = new Set([
   'tw-caa',
 ]);
 
-// Each entry lifts rows written at that schema version exactly one hop forward; readArtifactRows
-// chains them to current. A version with no entry has no path, and the writer fails that source
-// closed rather than start its history over — so even an additive bump ships the identity entry
-// (the new column stores NULL) in the same commit.
+// A version with no entry has no path: the writer fails that source closed instead of resetting
+// its history, so even an additive bump needs the identity entry.
 const MIGRATIONS: Record<number, Migration> = {
   // Before 14 an artifact kept no history: every row is live, first recorded by the run that migrates.
   13: (rows, today) =>

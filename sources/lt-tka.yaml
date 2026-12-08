@@ -37,13 +37,12 @@ record_count:
   against: parsed
 
 # Not registracijos_nr alone: TKA loads duplicate rows for a mark, with conflicting airframe data
-# and identical registration dates that recency cannot resolve (LY AXX in every publication, 2,749
-# duplicated marks in 2025-06-10). Not vda_id or Spinta's _id: both are reissued every publication,
-# so neither survives to the next one. These three held across the 2025-07 to 2026-03 publications
-# for every mark that stayed on the register, and tell LY AXX's two rows apart. A reissued mark
-# arrives with a new first-registration date, so it keys as a new row. Not tipas, party kind, or
-# the base: TKA corrects or reformats those between publications. A reserved mark carries no dates
-# and keeps blank segments.
+# and identical registration dates that recency cannot resolve (LY AXX). Not vda_id or Spinta's _id:
+# both are reissued every publication. These three held across publications for every mark that
+# stayed on the register and tell LY AXX's two rows apart. A reissued mark arrives with a new
+# first-registration date, so it keys as a new row. Not tipas, party kind, or the base: TKA
+# corrects or reformats those between publications. A reserved mark carries no dates and keeps
+# blank segments.
 source_id: [registracijos_nr, pirma_registracija, pagaminimas]
 registration: registracijos_nr
 
@@ -226,7 +225,7 @@ mapping:
 
   # "NĖRA" is Lithuanian for "none" — the register stating the aircraft has no base, not an
   # aerodrome by that name. `bazes_adresas` (the base's street address) is dropped as PII, and
-  # `geometrija` is empty on all 17,571 published rows.
+  # `geometrija` is always empty.
   home_base:
     field: baze
     transform: trim_or_null
@@ -290,14 +289,14 @@ mapping:
   cruise_speed_ktas:
     constant: ~
 
-  # TKA stamps 0 on 122 rows rather than leaving the cell blank, including hot-air balloons carrying
+  # TKA stamps 0 rather than leaving the cell blank, including hot-air balloons carrying
   # four passengers, so 0 is an unmeasured mass and not a mass of zero.
   max_takeoff_weight_kg:
     field: mkm
     transform: positive_float_or_null
 
   # 0 stays: this register is mostly gliders, balloons and single-seaters, which genuinely carry no
-  # passengers. Nulling it would discard the register's answer on a third of its live fleet.
+  # passengers. Nulling it would discard the register's answer.
   max_passengers:
     field: keleiviu_sk
     transform: int_or_null

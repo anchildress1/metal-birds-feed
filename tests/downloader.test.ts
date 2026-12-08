@@ -41,9 +41,7 @@ const okZipResponse = () => {
   };
 };
 
-// Streams the fixture ZIP as a web ReadableStream body. `contentLength` controls only the
-// header the dispatch reads — the body is always the full fixture, so an at-threshold header
-// over a small body still exercises the stream path.
+// `contentLength` controls only the header the dispatch reads; the body is always the full fixture.
 const streamZipResponse = (contentLength?: number | string) => {
   const headers = new Headers();
   if (contentLength !== undefined) headers.set('content-length', String(contentLength));
@@ -352,9 +350,8 @@ describe('download — stream vs buffer dispatch', () => {
   });
 });
 
-// Minimal single-entry ZIP using `stored` compression — deterministic bytes for CRC tests
-// without fighting deflate validity. `dataDescriptor` moves the CRC out of the local header
-// (flag bit 3) the way streaming zippers do.
+// `stored` compression keeps bytes deterministic for CRC tests. `dataDescriptor` moves the CRC out of
+// the local header (flag bit 3) like streaming zippers.
 const buildStoredZip = (name: string, data: Buffer, crc: number, dataDescriptor = false) => {
   const nameBuf = Buffer.from(name, 'utf8');
   const flags = dataDescriptor ? 0x08 : 0;
