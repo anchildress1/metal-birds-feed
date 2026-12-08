@@ -87,8 +87,8 @@ const s3Error = (message: string, httpStatusCode: number): Error =>
 
 const noSuchKey = (): Error => new NoSuchKey({ message: 'x', $metadata: {} });
 
-// write()'s own "unchanged" skip now reads the artifact's header (readArtifactHeader) instead of
-// a plain HEAD, so any test expecting that skip must mock a matching, current-version response.
+// write()'s "unchanged" skip reads the artifact's header (readArtifactHeader), so any test expecting
+// that skip must mock a matching, current-version response.
 const artifactHeaderResponse = (
   version: number = DB_SCHEMA_VERSION,
   lastModified: Date = new Date('2026-01-01T00:00:00.000Z')
@@ -110,7 +110,7 @@ const storedArtifactResponse = (): {
   return { Body: { transformToByteArray: () => Promise.resolve(bytes) } };
 };
 
-// No stored artifact: GETs report NoSuchKey, since an empty 200 body now reads as a corrupt object.
+// No stored artifact: GETs report NoSuchKey, since an empty 200 body reads as a corrupt object.
 const mockAbsentArtifact = (): void => {
   mockSend.mockImplementation((cmd: { _kind: string }) =>
     cmd._kind === 'put' ? Promise.resolve({}) : Promise.reject(noSuchKey())
@@ -246,10 +246,8 @@ describe('R2ArtifactWriter — write', () => {
     expect(row.registration).toBe('N12345');
   });
 
-  // A prior content_hash computed without the current DB_SCHEMA_VERSION salt (as every state
-  // written before a schema/DDL bump would be) must not match the freshly salted one — forcing
-  // exactly one rewrite — while record_count/upstream_hash on that same prior state stay fully
-  // usable, so the retain-ratio guard and upstream-change detection are not disabled by the bump.
+  // record_count/upstream_hash on the stale prior state must stay usable, so the bump does not disable
+  // the retain-ratio guard or upstream-change detection.
   it('forces a rewrite on a schema-version salt mismatch, preserving the retain-ratio guard', async () => {
     mockAbsentArtifact();
     const writer = new R2ArtifactWriter(R2_CONFIG, false);
@@ -306,9 +304,8 @@ describe('R2ArtifactWriter — write', () => {
     expect(putCalls()).toHaveLength(0);
   });
 
-  // A hash match alone is not enough: if the artifact object itself was externally replaced with
-  // an older-schema one (manual restore, rollback), the hash comparison can't see that — only the
-  // artifact's own embedded version can. Complements the state-side salt mismatch test above.
+  // The hash comparison cannot see an externally restored older-schema artifact; only its embedded
+  // version can.
   it('rewrites when the hash matches but the artifact carries an older schema version', async () => {
     mockAbsentArtifact();
     const writer = new R2ArtifactWriter(R2_CONFIG, false);
@@ -334,11 +331,8 @@ describe('R2ArtifactWriter — write', () => {
     expect(second.content_hash).toBe(first.content_hash);
   });
 
-  // A hash match and a current schema version still aren't enough: if the artifact object was
-  // externally replaced with something else under the same schema (rollback, manual restore), the
-  // replacement's own lastModified is newer than the last confirmed-complete run knows about — the
-  // same freshness signal pipeline.ts's cadence gate uses, applied here so write()'s own skip can't
-  // permanently bless a stale object once state catches up to it.
+  // An externally replaced artifact has a lastModified newer than last_run: the same freshness signal
+  // as pipeline.ts's cadence gate, so write()'s skip cannot bless a stale object.
   it('rewrites when the hash and schema version match but the artifact was modified after last_run', async () => {
     mockAbsentArtifact();
     const writer = new R2ArtifactWriter(R2_CONFIG, false);
@@ -366,9 +360,8 @@ describe('R2ArtifactWriter — write', () => {
     expect(second.content_hash).toBe(first.content_hash);
   });
 
-  // Change detection must track the register, not our own enrichment. A translation landing on an
-  // unchanged register would otherwise stamp last_content_change and close the staleness issue for
-  // a source that has published nothing for months — defeating the monitor entirely.
+  // A translation landing on an unchanged register must not stamp last_content_change, or the
+  // staleness issue closes for a source that published nothing.
   it('writes a translation-only change without reporting an upstream change', async () => {
     mockAbsentArtifact();
     const writer = new R2ArtifactWriter(R2_CONFIG, false);
@@ -397,11 +390,8 @@ describe('R2ArtifactWriter — write', () => {
   });
 
   it('rewrites when the hash matches but the artifact is missing (external-deletion self-heal)', async () => {
-    // State and artifact are separate objects; a lifecycle rule or manual cleanup can delete the
-    // artifact while state still holds its hash — without the HEAD check every run would report
-    // unchanged while consumers 404 indefinitely. The re-PUT still reports changed: false — the
-    // DATA is identical, so last_content_change must not be stamped and staleness issues must
-    // not close just because the object was rewritten.
+    // The re-PUT still reports changed: false: the data is identical, so last_content_change stays
+    // unstamped and staleness issues stay open.
     mockAbsentArtifact();
     const writer = new R2ArtifactWriter(R2_CONFIG, false);
     const records = new Map([['00001', makeAircraft('00001', 'N12345', 'a4e294')]]);
@@ -1338,9 +1328,7 @@ describe('R2ArtifactWriter — feed intermediates', () => {
     expect(await new R2ArtifactWriter(R2_CONFIG, false).feedRowsExist('faa')).toBe(false);
   });
 
-  // One rejected slice used to emit Zod's full issue list: 315k rows x ~10 lines = 3.15 million
-  // lines and 59 MB from a single self-healing event, which buried every other diagnostic in the
-  // run. The count must survive so the magnitude is still visible.
+  // The count must survive so the magnitude stays visible.
   it('bounds the schema-failure log instead of dumping an issue per row', async () => {
     const rows = Array.from({ length: 2000 }, (_, i) => ({ icao_hex: `a${i}` }));
     mockSend.mockResolvedValue({

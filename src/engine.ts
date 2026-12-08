@@ -13,9 +13,7 @@ import { AircraftSchema, type Aircraft } from './schema.js';
 import { latestKnownDate } from './recency.js';
 import { log, errorMessage } from './logger.js';
 
-// Dispatches the primary-file parse based on `config.format`. Each branch routes to the parser for
-// that format; the hucre spreadsheet path (ods/xlsx) is the fallthrough. Joins always read CSV —
-// sources that need spreadsheet joins do not exist yet.
+// Joins always read CSV, whatever the primary format.
 const parsePrimary = async (
   buf: Buffer,
   config: SourceConfig,
@@ -81,14 +79,9 @@ interface MissingSourceIdPolicy {
   pattern: RegExp;
 }
 
-// Asserts the mapped record count matches a total the source publishes about itself (e.g. a
-// "Kokku ... /total" cell), failing the run loudly on mismatch so a dropped/added row or a
-// preamble-count shift can't silently publish a wrong-size fleet. The pattern source is repo-
-// controlled source YAML (justifies the non-literal-regexp suppression below, since it isn't
-// runtime input); the loader also validates it's a syntactically valid regex with exactly one
-// capture group outside count_matches. It's still matched against externally-fetched register
-// content — so ReDoS risk is bounded by review, not by sandboxing: keep these patterns simple
-// (bounded quantifiers, no nested unbounded repetition) and treat them as reviewed code at PR time.
+// The pattern is repo-controlled source YAML, not runtime input (justifies the non-literal-regexp
+// suppression below), but it runs against fetched register content: keep patterns simple (bounded
+// quantifiers, no nested unbounded repetition) to bound ReDoS risk.
 const assertRecordCount = (
   config: SourceConfig,
   primaryBuf: Buffer,
@@ -132,10 +125,8 @@ const reportUnmatchedLookups = (source: string): void => {
   unmatchedLookups.delete(source);
 };
 
-// Keeps only the newest publication for a register whose feed accumulates snapshots instead of
-// replacing them. Throws rather than returning nothing when the column holds no value anywhere: an
-// upstream rename would otherwise drop every row, and a source that maps zero records is a
-// far quieter failure than one that refuses to run.
+// Throws when the column holds no value anywhere: an upstream rename would otherwise drop every
+// row, a quieter failure than refusing to run.
 const keepLatestSnapshot = (config: SourceConfig, rows: Row[]): Row[] => {
   const column = config.latest_snapshot_by;
   if (column === undefined || rows.length === 0) return rows;
@@ -149,8 +140,7 @@ const keepLatestSnapshot = (config: SourceConfig, rows: Row[]): Row[] => {
       `Source "${config.id}": latest_snapshot_by column "${column}" is empty on all ${rows.length} rows — renamed upstream?`
     );
   const kept = rows.filter((row) => (row[column] ?? '') === latest);
-  // Dropping the bulk of the file is the normal case here, so say so: the count is what shows the
-  // filter caught a real publication boundary rather than silently keeping one stray row.
+  // Logs the dropped count: it shows the filter caught a real publication boundary, not one stray row.
   log('info', 'map_snapshot_filtered', {
     source: config.id,
     column,
@@ -230,12 +220,9 @@ export async function mapRows(
   assertSourceIdColumns(config, rows, joinMaps);
 
   const { records, stats } = mapRowSet(config, joinMaps, rows);
-  // Runs before the "complete" log and only when there are no row-level failures: pipeline.ts's
-  // own `stats.failed > 0` abort path already handles that case with a specific per-row error, and
-  // logging map_complete before a guard that can still throw would misreport the run as done.
-  // Flushed before the count guard, not after: a record-count mismatch is upstream drift, and the
-  // unrecognized values are the evidence for it — throwing first would withhold them from the only
-  // run that needed them.
+  // Before the "complete" log, which a throwing guard must not follow, and only without row failures
+  // (pipeline.ts aborts those itself). Before the count guard: the unrecognized values are the
+  // evidence for a count mismatch.
   reportUnmatchedLookups(config.id);
   assertDateRejections(config.id);
   if (stats.failed === 0)
@@ -255,15 +242,10 @@ export interface Snapshot {
   stats: EngineStats;
 }
 
-/**
- * Maps each publication of an accumulating register separately, oldest first, instead of keeping
- * only the newest. A snapshot with failed rows is returned with its failures counted, not thrown:
- * the caller decides whether a bad publication is skipped.
- */
+// Failed rows are counted, not thrown: the caller decides whether a bad publication is skipped.
 export async function mapSnapshots(
   config: SourceConfig,
   files: Map<string, Buffer>,
-  // Body of `record_count.url`, fetched by the caller.
   publishedTotal?: string
 ): Promise<Snapshot[]> {
   const column = config.latest_snapshot_by;
@@ -288,9 +270,8 @@ export async function mapSnapshots(
     else bySnapshot.set(value, [row]);
   }
   const ordered = [...bySnapshot].sort(([a], [b]) => a.localeCompare(b));
-  // Only the newest publication is checked: an older one can legitimately predate keys the join file
-  // holds, but a join that missed every row of the newest would seed an incomplete latest fleet,
-  // and a match in an older publication must not mask that.
+  // Only the newest publication is checked: an older one can predate join keys, but a join that
+  // missed every row of the newest would seed an incomplete fleet.
   const [newest, newestRows] = ordered.at(-1) ?? [];
   if (newest !== undefined && newestRows)
     assertJoinHits(config, joinMaps, newestRows, `publication ${newest}`);
@@ -327,9 +308,8 @@ const populatedLeafCount = (value: unknown): number => {
   return 1;
 };
 
-// A richer duplicate is safe only when every populated value in the sparse record is preserved.
-// Counting fields alone would silently discard conflicting upstream values whenever one row also
-// happened to contain an extra field.
+// Safe only when every populated value in the sparse record is preserved; counting fields alone
+// would discard conflicting values.
 const isPopulatedSubset = (sparse: unknown, rich: unknown): boolean => {
   if (sparse === null || sparse === undefined || sparse === '') return true;
   if (Array.isArray(sparse)) {
@@ -348,19 +328,14 @@ const isPopulatedSubset = (sparse: unknown, rich: unknown): boolean => {
 const isStrictSuperset = (rich: Aircraft, sparse: Aircraft): boolean =>
   populatedLeafCount(rich) > populatedLeafCount(sparse) && isPopulatedSubset(sparse, rich);
 
-// Resolves two rows sharing a reissued source_id within one source's file: a cancelled row never
-// outranks a live one; otherwise the more recent known date wins; failing that, a strict canonical
-// superset wins. Conflicting records are ambiguous collisions the caller must fail on rather than
-// guess via file order.
+// Conflicting records are ambiguous: the caller fails rather than guessing via file order.
 function resolveRecency(
   candidate: Aircraft,
   incumbent: Aircraft
 ): { winner: 'candidate' | 'incumbent'; reason: RecencyReason } | null {
-  // A null status is unknown, not evidence of being live — it must not automatically outrank (or
-  // be outranked by) a row that explicitly states cancelled. The shortcut only applies when both
-  // sides have a concrete status that actually disagrees about cancelled-ness; otherwise it falls
-  // through to date/superset, and ultimately to the ambiguous-collision failure below.
-  // `unknown` is the same absence of evidence, stated register-wide instead of per cell.
+  // A null status is absence of evidence, not live: the cancelled shortcut applies only when both
+  // sides have a concrete status that disagrees on cancelled-ness. `unknown` is the same absence,
+  // stated register-wide.
   const concrete = (s: Aircraft['status']): boolean => s !== null && s !== 'unknown';
   if (concrete(candidate.status) && concrete(incumbent.status)) {
     const candidateCancelled = candidate.status === 'cancelled';
@@ -395,10 +370,8 @@ const getPath = (obj: unknown, path: string): unknown =>
       obj
     );
 
-// Every canonical path is an own property of a schema-validated record (all fields are required,
-// nullable), so a missing own-property mid-traversal means the path isn't canonical. That guard is
-// also what keeps a `__proto__`/`constructor` segment from walking onto Object.prototype and
-// polluting it — such a segment is never an own property of a plain record.
+// Every canonical path is an own property of a schema-validated record, so a missing own property
+// means non-canonical; this also keeps `__proto__`/`constructor` off Object.prototype.
 const setPath = (obj: Record<string, unknown>, path: string, value: unknown): void => {
   const parents = path.split('.');
   const leaf = parents.pop() ?? path;
@@ -419,8 +392,7 @@ const setPath = (obj: Record<string, unknown>, path: string, value: unknown): vo
 const isLeaf = (value: unknown): boolean =>
   value === null || typeof value !== 'object' || Array.isArray(value);
 
-// Canonical dotted paths where two records' leaves differ. Used to gate merge_duplicates: a merge is
-// safe only when every differing path is one the policy declares mergeable.
+// Gates merge_duplicates: a merge is safe only when every differing path is mergeable.
 const collectDiffPaths = (a: unknown, b: unknown, prefix: string, out: Set<string>): void => {
   const keys = new Set([
     ...Object.keys((a as Record<string, unknown>) ?? {}),
@@ -436,13 +408,9 @@ const collectDiffPaths = (a: unknown, b: unknown, prefix: string, out: Set<strin
   }
 };
 
-// Whether a differing canonical path is one the merge policy is allowed to reconcile. `fields` are
-// concatenated (no value is lost). A set_on_merge path is exempt only when NEITHER row carries
-// conflicting data there — each side null/empty, or already equal to the stamped value (the case on
-// the 2nd+ merge, where the incumbent holds the stamp). Both sides are checked because the stamp is
-// written over the incumbent: checking only the candidate would let file order decide whether real
-// upstream data survives or the row fails. Real, differing data on either side falls through to
-// recency and fails loud rather than being silently overwritten by the stamp.
+// `fields` concatenate (no value lost). A set_on_merge path is exempt only when NEITHER row holds
+// conflicting data there: the stamp overwrites the incumbent, so checking only the candidate would
+// let file order decide whether upstream data survives.
 const isReconcilablePath = (
   path: string,
   candidate: Aircraft,
@@ -457,11 +425,8 @@ const isReconcilablePath = (
   return stampable(getPath(candidate, path)) && stampable(getPath(incumbent, path));
 };
 
-// Folds a duplicate candidate into the incumbent: each policy field's new value is appended (joined
-// by separator, skipping empties and values already present), then set_on_merge stamps its fixed
-// values. Caller re-validates the result against the schema. A declared field holding a non-string
-// value is a misconfiguration — merge can only concatenate strings — and throws rather than silently
-// dropping the candidate's value.
+// A declared field holding a non-string is a misconfiguration (merge only concatenates strings) and
+// throws rather than dropping the candidate's value.
 const mergeDuplicateRecord = (
   incumbent: Aircraft,
   candidate: Aircraft,
@@ -489,10 +454,8 @@ const mergeDuplicateRecord = (
   return merged;
 };
 
-// Same id, differing only in paths the source declares mergeable (Chile lists one row per
-// co-registered party): fold the candidate into the incumbent rather than treating it as a reissue
-// collision. Null when any differing path is outside the policy — the caller then falls through to
-// recency resolution, which fails loud rather than dropping upstream data.
+// Null when any differing path is outside the policy: the caller falls to recency, which fails loud
+// rather than dropping upstream data.
 const tryMergeDuplicate = (
   candidate: Aircraft,
   incumbent: Aircraft,
@@ -524,17 +487,12 @@ interface CollisionContext {
   config: SourceConfig;
 }
 
-// Same-source_id collision against the record already kept for that id: an identical canonical
-// record is a duplicate, a policy-mergeable difference folds together, anything else resolves by
-// recency (or fails). Returns the candidate outright only when it wins that resolution.
 function resolveCollision(ctx: CollisionContext): RowOutcome {
   const { candidate, incumbent, rawId, row, rowNumber, config } = ctx;
   const logCtx = { source: config.id, row: rowNumber, source_id: rawId };
 
-  // Raw rows can differ in a field the mapping never surfaces (e.g. ANAC's OPERADORES lists a
-  // second party's UF differently between publishes) while mapping to the identical canonical
-  // record. The raw-row exact-dup check upstream missed this; check the mapped record too before
-  // falling to recency resolution, which would otherwise fail on a collision that isn't one.
+  // Raw rows can differ in an unmapped field (e.g. ANAC OPERADORES UF) yet map to the identical
+  // record; check the mapped record before recency, which would fail on a non-collision.
   if (Bun.deepEquals(candidate, incumbent)) {
     log('warn', 'map_skip', {
       ...logCtx,
@@ -559,19 +517,14 @@ function resolveCollision(ctx: CollisionContext): RowOutcome {
     return { status: 'ok', id: rawId, record: revalidated.data, row };
   }
 
-  // Same id, different data: a mark reissue (e.g. NL-ILT deregisters then re-registers a balloon
-  // under the same mark). Keep whichever row is actually newer instead of trusting file position —
-  // resolve via status (a cancellation never outranks a live record), falling back to the most
-  // recent known date. A collision with neither signal isn't a reissue; it means the source_id
-  // assumption is wrong and last-wins would silently drop upstream data.
+  // Mark reissue (e.g. NL-ILT balloon): the newer row wins by status, then most recent date, never
+  // file position. With neither signal the source_id assumption is wrong and last-wins would silently
+  // drop data.
   const resolution = resolveRecency(candidate, incumbent);
   if (!resolution) {
-    // Opt-in per source, and deliberately not the default: last-wins takes file position as a
-    // recency signal, which it is not, so it silently drops one of two rows the register actually
-    // published. Only for a register that contradicts itself on a field with nothing to arbitrate
-    // it — DGAC Chile lists CC-DQA twice with two different models — where the alternative is the
-    // whole 2,000-row fleet failing on one bad row. The warn is the only record that a row was
-    // dropped; it is not a duplicate skip, so do not quieten it.
+    // Opt-in only: last-wins takes file position as recency, so it silently drops a published row. For
+    // a register contradicting itself on a field nothing can arbitrate (DGAC Chile CC-DQA, two models),
+    // where the alternative is failing the whole fleet. The warn is the only record of the drop.
     if (config.duplicate_conflict === 'last-wins') {
       log('warn', 'map_duplicate_id_last_wins', {
         ...logCtx,
@@ -594,9 +547,8 @@ function resolveCollision(ctx: CollisionContext): RowOutcome {
   return { status: 'ok', id: rawId, record: candidate, row };
 }
 
-// Maps one row to its outcome (record / skipped / failed) with the appropriate log; the caller
-// owns the counters and the insert. `missingIdSkipped` is the running missing-id skip count, used
-// only for the missing-id bound — duplicate skips are counted separately so they can't consume it.
+// `missingIdSkipped` bounds only missing-id skips; duplicate skips are counted separately so they
+// can't consume it.
 function mapRow(row: Row, i: number, missingIdSkipped: number, ctx: MapRowContext): RowOutcome {
   const { config, joinMaps, missingSourceIdPolicy, seenRows, records, resolveSourceId } = ctx;
   const merged = mergeJoins(row, config, joinMaps);
@@ -664,20 +616,16 @@ function mapRow(row: Row, i: number, missingIdSkipped: number, ctx: MapRowContex
   }
 }
 
-// Distinctness scoped to the columns the merge actually reads — merge.fields plus any set_on_merge
-// target — not the whole row. A register carries columns this join never maps (TC's STREET_NAME,
-// MAIL_RECIPIENT, ACTIVE_FLAG); a stale value in one of those must not turn one real owner's
-// duplicated row into a manufactured second party, the same tolerance the mapping's own comment
-// documents for unread address columns. A row differing only in a set_on_merge target column (TC's
-// TYPE_OF_OWNER_E) still counts as a second party, since that column is read, just not concatenated.
+// Scoped to the columns the merge reads (merge.fields plus set_on_merge targets): a stale value in
+// an unread column (TC STREET_NAME) must not manufacture a second party. A set_on_merge-only
+// difference still counts, since that column is read.
 function countDistinctRows(group: Row[], relevantColumns: string[]): number {
   const signature = (row: Row): string =>
     JSON.stringify(relevantColumns.map((column) => row[column] ?? ''));
   return new Set(group.map(signature)).size;
 }
 
-// One key's rows, reduced to the single row the mapping reads. Byte-identical repeats collapse; a
-// real difference is a conflict unless the join declares how its parties merge.
+// Byte-identical repeats collapse; a real difference is a conflict unless the join declares a merge.
 function resolveJoinGroup(config: SourceConfig, join: JoinConfig, key: string, group: Row[]): Row {
   const first = group[0];
   if (first === undefined || group.length === 1) return first ?? {};
@@ -691,9 +639,8 @@ function resolveJoinGroup(config: SourceConfig, join: JoinConfig, key: string, g
     return first;
   }
 
-  // Each merged field is a deduplicated, blank-skipping bag of values, not an index-parallel array —
-  // a party missing one field would otherwise desync that field's position against the others, and
-  // the schema holds each as a single string with no positional contract for a reader to rely on.
+  // A deduplicated, blank-skipping bag, not index-parallel: a party missing one field would desync
+  // positions, and the schema holds a single string with no positional contract.
   const separator = merge.separator ?? ', ';
   const merged: Row = { ...first };
   for (const field of merge.fields) {
@@ -812,9 +759,8 @@ function isAllowedMissingSourceIdRow(
   return policy.pattern.test(value);
 }
 
-// A declared join matching zero rows is upstream key drift or a broken join file — every record
-// would lose that join's fields, and with all of them nullable the schema can't see the loss.
-// Occasional misses are legal; a total miss is not.
+// A total miss is upstream key drift or a broken join file, and all-nullable fields hide the loss
+// from the schema. Occasional misses are legal.
 const assertJoinHits = (
   config: SourceConfig,
   joinMaps: Map<string, Map<string, Row>>,
@@ -824,7 +770,6 @@ const assertJoinHits = (
   if (rows.length === 0) return;
   for (const join of config.joins) {
     const map = joinMaps.get(join.name);
-    // some() exits at the first hit — the guard only needs existence, not a count.
     const anyHit = rows.some((row) => map?.has(row[join.on] ?? ''));
     if (!anyHit)
       throw new Error(
@@ -845,18 +790,10 @@ function mergeJoins(row: Row, config: SourceConfig, joinMaps: Map<string, Map<st
   return merged;
 }
 
-// A declared `default` absorbs any value the lookup table doesn't recognize, including a
-// genuinely new/drifted upstream code — the schema still represents it (via the default), but
-// with zero signal that a value the config author never anticipated came through. Every other
-// bounded-skip mechanism in this engine (missing-id budget, ragged-row budget) logs when it
-// fires; this warns for the same reason, so a source that starts emitting an
-// unrecognized code is visible in the run log instead of silently blending into "other".
-// Counted per distinct (field, value) for the run, not logged per row. An unrecognized code is a
-// property of the register, so one row and 300,000 rows carry the same information — and at FAA's
-// volume the per-row form emitted tens of thousands of identical lines, burying the errors someone
-// actually needed to read. The count is reported once, with the total, in map_complete.
-// Partitioned by source rather than one flat map: mapRows() is async, so two sources running
-// concurrently would otherwise clear each other's counts and report each other's values.
+// A `default` hides a drifted upstream code behind "other", so each unrecognized value is surfaced.
+// Counted per distinct (field, value) per run and reported once in map_complete: one row and
+// 300,000 carry the same information, and per-row lines buried real errors.
+// Partitioned by source: mapRows() is async, so concurrent sources would clear each other's counts.
 const unmatchedLookups = new Map<string, Map<string, number>>();
 
 // Format drift rejects nearly every cell in a date column; legacy junk and hand typos are a
@@ -997,9 +934,8 @@ function resolveArray(row: Row, mapping: FieldMapping): string[] {
   return applyArray(mapping.array_transform, value);
 }
 
-// Module-level (not closures over `row`/`mapping` re-created per buildRecord call): buildRecord
-// runs once per parsed row, so per-row closure allocation is real overhead at FAA's ~300k-row
-// scale. Each helper takes the row/mapping it needs explicitly instead of capturing them.
+// Module-level, not per-row closures: buildRecord runs once per parsed row, so closure allocation
+// is real overhead on large registers.
 type FieldMap = Record<string, FieldMapping>;
 
 function scalarField(mapping: FieldMap, row: Row, key: string, source: string): string | null {
@@ -1023,14 +959,9 @@ const resolveStatusCompound = (
   return transformed;
 };
 
-// status is the schema's one field where null carries feed-exclusion meaning distinct from any
-// value a register could actually publish. A mapping's `default` exists to absorb a genuinely new
-// or unrecognized status code (AU/FAA/NL/TC each enumerate many but not all) — not to paper over a
-// blank cell as if the register had stated something. resolveScalar can't make that distinction
-// generically without risking every other default-bearing field's established behavior, so status
-// gets its own resolution here: a blank cell always stays null, and only a non-blank, unrecognized
-// code falls to the default. `null_values` is unreachable from here and is rejected at load time
-// (see the mapping superRefine in src/config/loader.ts); a sentinel belongs in `lookup` as null.
+// status is the one field where null means feed exclusion, so a blank cell stays null instead of
+// taking the mapping `default` (which absorbs unrecognized non-blank codes). `null_values` is
+// rejected at load time (loader.ts superRefine); a sentinel belongs in `lookup` as null.
 function resolveStatus(mapping: FieldMap, row: Row, source: string): string | null {
   const fm = mapping['status'];
   if (!fm) return null;
@@ -1067,7 +998,6 @@ interface PartyFields {
   country: string | null;
 }
 
-// owner/operator/legal_owner are all the same four sub-fields, keyed by prefix.
 function partyFields(mapping: FieldMap, row: Row, prefix: string, source: string): PartyFields {
   return {
     name: scalarField(mapping, row, `${prefix}.name`, source),
@@ -1087,10 +1017,9 @@ function buildRecord(config: SourceConfig, row: Row, sourceId: string): unknown 
   const operationalClasses = arrField(m, row, 'operational_classes', s);
   const operationalClassesSourceText = arrField(m, row, 'operational_classes_source_text', s);
 
-  // A *_source_text field mirrors its primary, except where the config already renders the primary
-  // in English at parse time (deterministic transform, e.g. es-aesa's `clase` -> es_aesa_class_en);
-  // that source declares an explicit `<field>_source_text` mapping back to the raw cell, which wins
-  // or the untranslated original is lost.
+  // *_source_text mirrors its primary, except where parse-time config already renders English (e.g.
+  // es-aesa `clase`): that source declares an explicit mapping back to the raw cell or the original
+  // is lost.
   const sourceText = (field: string, mirrored: string | null): string | null =>
     scalarField(m, row, `${field}_source_text`, s) ?? mirrored;
 
@@ -1100,9 +1029,8 @@ function buildRecord(config: SourceConfig, row: Row, sourceId: string): unknown 
     registration: scalarField(m, row, 'registration', s),
     icao_hex: scalarField(m, row, 'icao_hex', s),
     icao_type_code: scalarField(m, row, 'icao_type_code', s),
-    // resolveStatus, not scalarField — status is the one nullable canonical field, and its own
-    // mapping-level `default` (AU/FAA/NL/TC use one for unrecognized codes) must not also catch a
-    // blank cell, which states nothing at all rather than an unrecognized-but-stated code.
+    // resolveStatus, not scalarField: a mapping-level `default` must not catch a blank cell, which
+    // states nothing.
     status: resolveStatus(m, row, s),
     status_source_text: scalarField(m, row, 'status_source_text', s) ?? statusCell(m, row),
     country: scalarField(m, row, 'country', s) ?? config.country,

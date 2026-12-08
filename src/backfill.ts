@@ -10,12 +10,9 @@ import { R2ArtifactWriter } from './writer.js';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-/**
- * Replays an accumulating register's publications, oldest first, through the same merge a live
- * run uses, so the result is the history those runs would have recorded on each publication date.
- * A publication with failed rows (a double-loaded or self-contradicting load) is skipped: its
- * rows cannot be told apart, so it dates nothing.
- */
+// Replays publications oldest first through the live merge. A publication with failed rows
+// (double-loaded or self-contradicting) is skipped: its rows can't be told apart, so it dates
+// nothing.
 export const replayHistory = (
   source: string,
   snapshots: Snapshot[]
@@ -38,10 +35,7 @@ export const replayHistory = (
   return { rows, skipped };
 };
 
-/**
- * Seeds a source's artifact with history replayed from its own accumulated publications.
- * @throws when the source keeps no snapshots, is manual, or its artifact already carries history.
- */
+/** @throws when the source keeps no snapshots, is manual, or its artifact already carries history. */
 export async function backfillHistory(sourceId: string, dryRun: boolean): Promise<number> {
   validateSourceId(sourceId);
   const config = loadSourceConfig(resolve('sources', `${sourceId}.yaml`));

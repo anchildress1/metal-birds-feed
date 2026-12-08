@@ -14,11 +14,8 @@ import {
 import { translateBatch, isGeminiAuthError, DEFAULT_REQUESTS_PER_MINUTE } from './gemini-client.js';
 import { log, errorMessage } from '../logger.js';
 
-// Scalar (single-string) translatable fields. operational_classes is translated too, but as an
-// array — handled separately below since each element gets its own cache entry.
-//
-// idera_authorised_party is excluded for every source: it's always a party's NAME, not descriptive
-// text — see sources/mv-caa.yaml's own field comment.
+// operational_classes is translated too, as an array with one cache entry per element.
+// idera_authorised_party is excluded for every source: it is a party NAME.
 const TRANSLATABLE_SCALAR_FIELDS = [
   'cancellation_reason',
   'airworthiness_class',
@@ -37,9 +34,8 @@ const FIELD_EXCLUDED_FOR_SOURCE = new Map<string, ReadonlySet<TranslatableField>
 // than as the model rejecting individual strings — so no item is charged an attempt.
 const MIN_CHUNK_RETURN_RATIO = 0.5;
 
-// Share of existing cache entries that must still be candidates before pruning is allowed to run.
-// Mirrors writer.ts's MIN_RETAIN_RATIO: registries turn over their descriptive text gradually, so
-// losing half of it in one refresh is a defect somewhere, not a publication.
+// Share of existing cache entries that must still be candidates before pruning runs; losing half
+// in one refresh is a defect, not a publication.
 const MIN_RETAIN_RATIO = 0.5;
 
 const isFieldExcluded = (sourceId: string, field: TranslatableField): boolean =>
@@ -76,18 +72,9 @@ const collectCandidates = (
   return candidates;
 };
 
-// Folds this run's results into the prior cache and drops anything upstream no longer publishes.
-//
-// A hash that succeeded clears its failure count — counting consecutive failures, not lifetime
-// ones, so one bad run never accumulates toward the give-up threshold. A hash that was offered and
-// did not come back increments.
-//
-// Pruning to `live` matters because cardinality is not bounded by a label vocabulary: br-anac's
-// cancellation reasons are per-record free text carrying dates and protocol numbers, so entries
-// accrue roughly per cancelled aircraft and the whole object is re-uploaded every translating run.
-// The cost of over-pruning is re-translation, never wrong data — a truncated upstream would shrink
-// `live` and re-bill those entries next run, which is why the record-count and retain-ratio guards
-// exist upstream of this.
+// A success clears the failure count, which counts consecutive failures only.
+// Pruning to `live` is needed because free-text cardinality is unbounded (br-anac's per-record
+// cancellation reasons). Over-pruning costs re-billing, never wrong data.
 const buildCache = (
   prior: TranslationCache,
   translated: TranslationEntries,
@@ -131,15 +118,10 @@ interface ResolvedTranslations {
   stats: { cache_hits: number; translated: number; failed: number };
 }
 
-// Reads the prior cache, sends only the delta to Gemini, and persists whatever came back —
-// gated on any success, not `failed === 0`, since a partial batch's successes are already
-// id-filtered and confirmed-good and shouldn't be re-billed to Gemini next run for siblings that
-// failed. Never throws except via requireEnv('GEMINI_API_KEY'): a missing key is a setup bug and
-// deliberately aborts the run; every other failure here (Gemini or cache, any status) degrades.
-// Degrades to an empty cache and reports whether the read worked. The caller needs the
-// distinction: "nothing cached yet" and "could not read" look identical afterwards, but only one
-// may be translated against — an empty cache from a failed read would make the delta the whole
-// source and bill for it.
+// Persists on any success, not `failed === 0`: a partial batch's successes must not be re-billed.
+// Throws only via requireEnv('GEMINI_API_KEY'); every other failure degrades.
+// Reports whether the cache read worked: an empty cache from a failed read would make the delta the
+// whole source and bill for it.
 const readCache = async (
   writer: R2ArtifactWriter,
   sourceId: string
@@ -178,22 +160,12 @@ const resolveTranslations = async (
 ): Promise<ResolvedTranslations> => {
   const { cache, ok: cacheReadSucceeded } = await readCache(writer, sourceId);
 
-  // Skip both what is already translated and what has failed enough times to look like a property
-  // of the text rather than a bad run — otherwise a string the model reliably mangles is re-sent,
-  // and re-billed, on every refresh forever.
-  // null disables pruning for this run. Two independent gates, because they fail differently.
-  //
-  // `allowPrune` is the caller's record-count judgement: localizeRecords runs before writer.write
-  // applies the retain-ratio guard, so a truncated upstream would otherwise prune the cache to its
-  // short candidate set, fail the artifact write, and leave the next healthy run to re-buy every
-  // dropped string — for br-anac, most of what has ever been paid for.
-  //
-  // The second gate measures the thing actually being destroyed. A record count can be perfectly
-  // stable while the candidate set collapses: a mapping typo or an upstream column rename that
-  // nulls cancellation_reason on most rows leaves records.size untouched, so the caller says prune
-  // and the cache sheds those entries anyway. Reverting the mapping would then re-buy all of them.
-  // Comparing survivors against the existing cache catches that, and covers the case where a
-  // corrupt _state self-heals to null and the record-count gate has nothing to compare against.
+  // Skip entries that failed enough times to look like a property of the text, or a string the
+  // model reliably mangles is re-billed every refresh. Pruning has two independent gates:
+  // `allowPrune` is the caller's record-count judgement (localizeRecords runs before writer.write's
+  // retain-ratio guard, so a truncated upstream would prune the cache and re-bill next run). The
+  // survivor ratio catches a collapsed candidate set with a stable record count (a mapping typo
+  // nulling cancellation_reason) and a corrupt _state that self-healed to null.
   const candidateHashes = new Set(candidates.keys());
   const priorEntryCount = Object.keys(cache.entries).length;
   const retained = Object.keys(cache.entries).filter((hash) => candidateHashes.has(hash)).length;
@@ -317,13 +289,9 @@ const resolveTranslations = async (
     }
   }
 
-  // Counted from actual entries, not `candidates - delta`: an exhausted hash leaves the delta while
-  // still having no translation, so the subtraction would book it as a hit and drive `failed` to
-  // zero — silencing pipeline.ts's localize_partial_failure while the artifact carries source text.
-  //
-  // Restricted to hashes the delta never offered. One that was offered and dropped is already in
-  // `failed`; counting it again because the drop crossed the attempt limit made `failed` exceed
-  // `candidates` and the stats stop summing.
+  // Counted from entries, not `candidates - delta`: an exhausted hash leaves the delta untranslated,
+  // and the subtraction would zero `failed`, silencing localize_partial_failure. Only hashes never
+  // offered: an offered one is already in `failed`, and double counting breaks the stats sum.
   const exhausted = [...candidates.keys()].filter(
     (hash) =>
       !deltaIds.has(hash) && !(hash in updatedCache.entries) && isExhausted(cache.failures, hash)

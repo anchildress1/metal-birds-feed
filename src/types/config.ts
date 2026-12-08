@@ -91,35 +91,30 @@ export interface FieldMapping {
   transform?: ScalarTransformName;
   array_transform?: ArrayTransformName;
   compound_transform?: CompoundTransformName;
-  // A null value means "this code is recognized, but the schema has no value for it" — distinct
-  // from an absent key, which is unrecognized and fails the row (or takes `default`, loudly).
-  // Without it, a source enumerating every upstream code would have to route its known-but-
-  // unrepresentable codes through `default` and log a drift warning on each one.
+  // null means "recognized, but the schema has no value for it": distinct from an absent key, which
+  // is unrecognized and fails the row (or takes `default`, loudly).
   lookup?: Record<string, string | null>;
-  // Raw cell values the register uses to state absence rather than to name something ("NĖRA" in
-  // TKA Lithuania's home-base column). Matched verbatim against the cell before any transform or
-  // lookup runs, and resolved exactly like a blank cell. Distinct from `lookup: {X: null}`, which
-  // requires enumerating every other value in the column — unusable for free-text columns holding
-  // hundreds of proper nouns, where the sentinel is the only value that is not data.
+  // Raw cell values stating absence rather than naming something ("NĖRA" in TKA Lithuania's
+  // home-base column), matched verbatim before any transform or lookup and resolved like a blank.
+  // Unlike `lookup: {X: null}`, which needs every other value enumerated: unusable for free-text
+  // columns of proper nouns.
   null_values?: string[];
   default?: string | null;
 }
 
-// Collapses a join file that emits one row per party into a single row per key. Distinct from the
-// primary's MergeDuplicatesConfig: this names raw upstream columns, not canonical paths, and runs
-// before row mapping, so the mapping's own lookups still convert whatever the merge produces.
+// Collapses a join file with one row per party into one row per key. Unlike the primary's
+// MergeDuplicatesConfig, it names raw upstream columns and runs before row mapping, so the mapping's
+// lookups still convert the result.
 export interface JoinMergeConfig {
-  // Upstream columns whose distinct values are concatenated in file order (blanks skipped,
-  // duplicates collapsed). Every column the mapping reads from this join must appear here or in
-  // `set_on_merge`; the loader enforces that, so an unlisted one cannot silently take row one's
-  // value.
+  // Columns whose distinct values concatenate in file order (blanks skipped, duplicates collapsed).
+  // The loader requires every column the mapping reads from this join to appear here or in
+  // `set_on_merge`, so none silently takes row one's value.
   fields: string[];
   // Joiner between concatenated values; defaults to ", ".
   separator?: string;
-  // Upstream columns overwritten with a fixed value whenever a key actually merges — Transport
-  // Canada's owner type, which reads "Individual" per party and must become the register's
-  // co-owner vocabulary once several parties share a mark. Unconditional, unlike the primary's
-  // `set_on_merge`: a differing value here is the very thing that signals co-ownership.
+  // Columns overwritten with a fixed value whenever a key merges (TC owner type: "Individual" per
+  // party becomes the co-owner vocabulary). Unconditional, unlike the primary's `set_on_merge`: a
+  // differing value here is what signals co-ownership.
   set_on_merge?: Record<string, string>;
 }
 
@@ -132,24 +127,19 @@ export interface JoinConfig {
   merge_duplicates?: JoinMergeConfig;
 }
 
-// Collapses rows that share a source_id but differ only in the listed canonical fields into one
-// record, concatenating those fields instead of failing on the collision. Chile's register emits
-// one row per co-registered party (same tail, differing NOMBRE DEL OPERADOR); merging preserves
-// every party (no silent upstream loss) rather than dropping all but one. `fields` and any
-// `set_on_merge` keys are the ONLY paths allowed to differ — a row differing anywhere else is a
-// real collision and still falls through to recency resolution / failure.
+// Collapses rows sharing a source_id that differ only in the listed canonical fields,
+// concatenating them instead of failing (Chile emits one row per co-registered party). `fields` and
+// `set_on_merge` keys are the ONLY paths allowed to differ; a difference elsewhere is a real
+// collision and falls to recency resolution / failure.
 export interface MergeDuplicatesConfig {
   // Canonical dotted paths (e.g. "operator.name") whose differing values are joined with `separator`.
   fields: string[];
   // Joiner between concatenated values; defaults to ", ". Chile uses " Y " to match its own
   // in-cell multi-party convention.
   separator?: string;
-  // Canonical dotted paths stamped to a fixed value whenever a merge fires (e.g. operator.kind ->
-  // co-owner). Applied after concatenation. A stamped path is exempt from the collision guard only
-  // when neither row carries a conflicting value there (each null/empty or already the stamped
-  // value); real, differing upstream data on either side fails loud instead of being silently
-  // overwritten. Both sides matter because the stamp is written over the incumbent — guarding only
-  // the candidate would let row order decide whether upstream data survives.
+  // Canonical paths stamped to a fixed value after a merge fires (e.g. operator.kind -> co-owner).
+  // Exempt from the collision guard only when neither row carries a conflicting value there
+  // (null/empty or already stamped); differing upstream data fails loud instead of being overwritten.
   set_on_merge?: Record<string, string | null>;
 }
 
@@ -162,19 +152,18 @@ export interface DownloadConfig {
   format: DownloadFormat;
   // Defaults to GET in the loader; absent on hand-built literals means GET.
   method?: DownloadMethod;
-  // JSON request body, sent only when method is POST (e.g. the FOCA register's search endpoint
-  // returns the full register for an empty-query POST). Serialized verbatim with JSON.stringify.
+  // JSON request body, sent only for POST (the FOCA search endpoint returns the full register for an
+  // empty-query POST).
   body?: unknown;
   entries: Record<string, string>;
   headers?: Record<string, string>;
-  // Bot-protection edges (CAA NZ sits behind Imperva) answer a cold, cookie-less request with a
-  // 200 and a challenge page instead of the file — a success status carrying the wrong bytes.
-  // Fetching this URL first and replaying the cookies it sets on the real request clears them.
+  // Bot-protection edges (CAA NZ's Imperva) answer a cold request with a 200 and a challenge page
+  // instead of the file. Fetching this URL first and replaying its cookies on the real request
+  // clears them.
   prime_url?: string;
-  // The register sits behind a challenge no request can pass without defeating it (a JS or CAPTCHA
-  // wall). The operator downloads `url` in a browser and `make ingest` stores those bytes in R2;
-  // every refresh, CI included, maps that stored copy instead of fetching. Keeping it in R2 rather
-  // than pausing the source is what lets a schema bump regenerate the slice with nobody present.
+  // The register sits behind a JS/CAPTCHA wall no request can pass without defeating it. The operator
+  // downloads `url` in a browser and `make ingest` stores the bytes in R2; every refresh maps that
+  // copy. Storing rather than pausing lets a schema bump regenerate the slice unattended.
   manual?: boolean;
   ca_file?: string;
   discover_url?: string;
@@ -189,22 +178,18 @@ export interface AllowedMissingSourceIdRowsConfig {
 
 export type SourceFormat = 'csv' | 'ods' | 'xlsx' | 'xls' | 'json' | 'pdf' | 'html';
 
-// Source-published fleet total used to catch silent structural drift. `pattern` is a regex with one
-// capture group, matched against the decoded primary file; the engine asserts the mapped record
-// count equals that integer and fails the run on mismatch (e.g. a dropped row or a preamble-count
-// shift that would otherwise publish a short fleet silently).
+// Source-published fleet total to catch silent structural drift. `pattern` is a regex with one
+// capture group matched against the decoded primary file; the run fails when the mapped count
+// differs.
 export interface RecordCountCheck {
   pattern: string;
-  // Endpoint publishing the total, for a register that states it somewhere other than in the file
-  // itself (data.gov.lt answers `?count()` over the same dataset). Fetched per run and matched
-  // instead of the primary. Its cost is one extra request; its value is that nothing else can
-  // detect a partially truncated response — a short page carries no marker distinguishing it from
-  // a complete one, and the writer's retain-ratio floor only catches a loss of more than half.
+  // Endpoint publishing the total, for a register stating it outside the file (data.gov.lt answers
+  // `?count()`). Nothing else detects a partially truncated response: a short page carries no
+  // marker, and the writer's retain-ratio floor only catches a loss of more than half.
   url?: string;
-  // Which count the published total describes. `mapped` (the default) is the record set the
-  // artifact receives. `parsed` is every row the parser read, before `latest_snapshot_by` drops
-  // prior publications — required where the total counts the accumulated history rather than the
-  // current fleet, and the only count an accumulating register publishes about itself.
+  // Which count the total describes. `mapped` (default) is the artifact's record set; `parsed` is
+  // every row read, before `latest_snapshot_by` drops prior publications: required where the total
+  // counts accumulated history.
   against?: 'parsed' | 'mapped';
   // Count the pattern's matches in the `url` response instead of capturing a stated total, for a
   // register that publishes no total but lists one entry per aircraft elsewhere (JCAA's sitemap).
@@ -229,22 +214,21 @@ export interface SourceConfig {
   // asking a translator to render English as English rewords curated values and mangles bare codes.
   language: string;
   encoding: 'utf8' | 'latin1';
-  // Excludes the source from the scheduled refresh while its upstream is unreachable for reasons no
-  // config change can fix (a WAF block on the whole publisher domain). Feed assembly still includes
-  // it, so the last good slice keeps serving; naming it in REFRESH_SOURCE runs it anyway.
+  // Excluded from the scheduled refresh while upstream is unreachable for reasons no config change
+  // can fix (a WAF block on the whole publisher domain). Feed assembly still includes it; naming it
+  // in REFRESH_SOURCE runs it anyway.
   paused?: boolean;
-  // How a duplicate source_id with no recency signal resolves. Default (omitted) fails the run —
-  // the collision usually means the source_id assumption is wrong. `last-wins` keeps the later row
-  // and logs map_duplicate_id_last_wins; declare it only where the register genuinely contradicts
-  // itself on a field nothing can arbitrate, since file position is not a recency signal.
+  // How a duplicate source_id with no recency signal resolves. Omitted fails the run (the source_id
+  // assumption is likely wrong); `last-wins` keeps the later row and logs map_duplicate_id_last_wins,
+  // only where the register contradicts itself on a field nothing can arbitrate.
   duplicate_conflict?: 'last-wins';
   download: DownloadConfig;
   primary: string;
   delimiter: string;
   trim_all: boolean;
   format: SourceFormat;
-  // Dot-path to the record array within a JSON response (e.g. "data.items"). Empty/omitted means
-  // the response is itself the array. Only used when format is "json".
+  // Dot-path to the record array in a JSON response (e.g. "data.items"); empty means the response is
+  // the array. Only for format "json".
   record_path?: string;
   pdf?: PdfConfig;
   record_count?: RecordCountCheck;
@@ -254,18 +238,15 @@ export interface SourceConfig {
   // Expected text of the primary's discarded header row (the last non-empty row `skip_rows` drops),
   // index-paired with `columns[primary]`. Compared after whitespace collapse, case-sensitively.
   header_text?: string[];
-  // Per parsed-file budget, keyed by the same aliases as `columns`: known non-tabular rows in
-  // that CSV (e.g. a "N rows selected." trailer) whose cell count differs from the header. Any
-  // ragged row beyond a file's budget fails the parse: a short row silently nulls trailing
-  // fields and a long row silently drops cells. Defaults to 0 for every unlisted file.
+  // Per parsed-file budget, keyed by `columns` aliases: known non-tabular rows (a "N rows selected."
+  // trailer) whose cell count differs from the header. A ragged row beyond it fails the parse, since
+  // a short row nulls trailing fields and a long one drops cells. Defaults to 0.
   allowed_ragged_rows?: Record<string, number>;
   allowed_missing_source_id_rows?: AllowedMissingSourceIdRowsConfig;
-  // Column naming the publication a row belongs to, for registers published as an accumulating
-  // history rather than a current snapshot: every row not in the newest publication is dropped
-  // before row mapping. Values compare as strings, so the format must sort lexicographically
-  // (ISO-8601 dates do). Without it such a register serves stale rows — an aircraft deregistered in
-  // the newest publication still has an active row in an older one, and the feed drops the
-  // cancelled row and keeps the stale active one, answering a lookup with a wrong record.
+  // Column naming the publication a row belongs to, for registers accumulating history: every row
+  // not in the newest publication is dropped before mapping. Values compare as strings, so the
+  // format must sort lexicographically (ISO-8601 does). Without it a deregistered aircraft's stale
+  // active row in an older publication outranks the cancelled one.
   latest_snapshot_by?: string;
   joins: JoinConfig[];
   // A list joins its columns into one id, for a register with no single stable key. The first

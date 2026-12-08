@@ -37,9 +37,8 @@ describe('parseCSV', () => {
   });
 
   it('strips a leading UTF-8 BOM so the first header cell is not renamed (FAA ACFTREF drift)', async () => {
-    // FAA added a UTF-8 BOM (EF BB BF) to its releases. Under latin1 those bytes would decode to
-    // `ï»¿CODE`, so `key: CODE` finds no column and the ACFTREF join matches 0 rows. The strip must
-    // leave the header clean.
+    // Under latin1 the BOM decodes to `ï»¿CODE`, so `key: CODE` finds no column and the ACFTREF join
+    // matches nothing.
     const bom = Buffer.from([0xef, 0xbb, 0xbf]);
     const rows = await parseCSV(Buffer.concat([bom, buf('CODE,MFR\n001,CESSNA\n')]), opts());
     expect(rows).toEqual([{ CODE: '001', MFR: 'CESSNA' }]);
@@ -506,9 +505,8 @@ describe('parseSpreadsheet — ods', () => {
   });
 
   it('discards the configured number of leading rows (skip_rows)', async () => {
-    // Mirrors the NL ILT case where `columns:` overrides the messy bracket-annotated
-    // header but the file's own header row still occupies index 0 and would otherwise
-    // be treated as data.
+    // Mirrors NL ILT: `columns:` overrides the header, but the file's own header row still occupies
+    // index 0.
     const buf = await sheetBuf('ods', [
       {
         name: 'Sheet1',

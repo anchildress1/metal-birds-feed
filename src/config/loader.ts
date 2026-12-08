@@ -25,8 +25,8 @@ const isIso639_1 = (code: string): boolean => {
 
 const isValidRegex = (pattern: string): boolean => {
   try {
-    // Pattern source is `sources/<id>.yaml`, a repo-controlled config — not runtime input.
-    // The constructed RegExp is discarded immediately; this is a syntax-validity probe only.
+    // Pattern source is `sources/<id>.yaml`, repo-controlled, not runtime input; the RegExp is a
+    // syntax probe and is discarded.
     // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
     new RegExp(pattern);
     return true;
@@ -35,11 +35,10 @@ const isValidRegex = (pattern: string): boolean => {
   }
 };
 
-// record_count.pattern is read positionally (`.exec(text)?.[1]`), so a pattern with zero capture
-// groups would silently produce `undefined` and surface as a misleading "matched no count" runtime
-// error instead of a config-time one. Matching against '' with a trailing empty alternative forces
-// every group in the pattern to appear (as undefined) in the result array without requiring the
-// pattern itself to match anything, so the array length reports the true group count.
+// record_count.pattern is read positionally (`.exec(text)?.[1]`), so zero capture groups would
+// surface as a misleading runtime "matched no count" error. Matching '' with a trailing empty
+// alternative makes every group appear (as undefined), so the array length reports the true group
+// count without the pattern matching anything.
 const hasOneCaptureGroup = (pattern: string): boolean => {
   try {
     // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
@@ -102,11 +101,9 @@ const SourceConfigSchema = z
     id: z.string().min(1),
     label: z.string().min(1),
     country: z.string().min(1),
-    // Required, not defaulted: silently assuming a language decides whether a source is billed to
-    // Gemini and whether its curated values get reworded. That must be a stated choice per source.
-    // Shape alone is not enough — `em` is a well-formed typo for `en` that loads cleanly, misses
-    // the exact `language === 'en'` gate, and quietly ships curated English labels to a translator
-    // to be reworded over. The membership check is what makes that typo a load-time failure.
+    // Required, not defaulted: the language decides whether a source is billed to Gemini and whether
+    // curated values get reworded. Membership is checked, not just shape: `em` is a well-formed typo
+    // for `en` that would miss the `language === 'en'` gate and ship curated English to a translator.
     language: z
       .string()
       .regex(/^[a-z]{2}$/, 'language must be a lowercase two-letter code')
@@ -278,9 +275,8 @@ const SourceConfigSchema = z
         separator: z.string().min(1).optional(),
         set_on_merge: z.record(z.string().min(1), z.string().nullable()).optional(),
       })
-      // Both key sets are written into the canonical record by the merge, so a path the schema
-      // doesn't define is stripped by re-validation and disappears silently — the merge still
-      // "succeeds" while the intended field stays unset. Reject it at load instead.
+      // Both key sets are written into the canonical record by the merge; a path the schema doesn't
+      // define is stripped by re-validation and the merge "succeeds" with the field unset.
       .superRefine((m, ctx) => {
         const stamped = Object.keys(m.set_on_merge ?? {});
         for (const path of [...m.fields, ...stamped])
@@ -289,9 +285,8 @@ const SourceConfigSchema = z
               code: 'custom',
               message: `merge_duplicates path "${path}" is not a canonical schema path`,
             });
-        // Stamping runs after concatenation, so a path in both lists has its concatenated upstream
-        // values overwritten by the fixed stamp — every merged party silently lost, run reporting
-        // success. The two intents are contradictory; make the config state one of them.
+        // Stamping runs after concatenation, so a path in both lists loses every merged party to the fixed
+        // stamp while the run reports success. Make the config state one intent.
         for (const path of m.fields.filter((f) => stamped.includes(f)))
           ctx.addIssue({
             code: 'custom',
@@ -299,12 +294,10 @@ const SourceConfigSchema = z
           });
       })
       .optional(),
-    // A key the schema doesn't define is written into the record and stripped by re-validation, so
-    // the mapping "succeeds" while the intended field stays unset. That is worst for the
-    // `<field>_source_text` companions: `engine.ts` falls back to mirroring the primary field when
-    // the key is absent, so a typo in AESA's `airworthiness_class_source_text` would store the
-    // English transform output as the untranslated original — silently defeating the provenance the
-    // licence requires. Reject at load.
+    // A key the schema doesn't define is stripped by re-validation, so the mapping "succeeds" with the
+    // field unset. Worst for `<field>_source_text`: engine.ts mirrors the primary when the key is
+    // absent, so a typo in AESA's `airworthiness_class_source_text` would store the English transform
+    // output as the untranslated original, defeating licence-required provenance.
     mapping: z.record(z.string(), FieldMappingSchema).superRefine((m, ctx) => {
       for (const path of Object.keys(m))
         if (!CANONICAL_PATHS.has(path))
@@ -312,10 +305,9 @@ const SourceConfigSchema = z
             code: 'custom',
             message: `mapping key "${path}" is not a canonical schema path`,
           });
-      // `status` resolves through resolveStatus, which never consults null_values — a declared one
-      // would be ignored and the sentinel would fall through to the lookup as if it were a real
-      // code, failing the run or, with a default, entering the feed as a status the register never
-      // stated. Enumerate the sentinel as a null lookup value instead.
+      // `status` resolves through resolveStatus, which never consults null_values: a declared one is
+      // ignored and the sentinel falls to the lookup as a real code (failing the run, or entering the
+      // feed via a default). Enumerate it as a null lookup value.
       if (m['status']?.null_values !== undefined)
         ctx.addIssue({
           code: 'custom',
@@ -337,9 +329,8 @@ const SourceConfigSchema = z
   .refine((c) => !Array.isArray(c.source_id) || c.source_id_transform === undefined, {
     message: 'source_id_transform is not supported on a list-valued source_id',
   })
-  // A merging join reduces each key's rows to one, taking row one's value for every column the
-  // merge does not name. That is fine for columns nothing reads, and silent data loss for a mapped
-  // one — the first party's province would stand in for all of them, with nothing to notice it.
+  // A merging join takes row one's value for every column the merge doesn't name: fine for unread
+  // columns, silent data loss for a mapped one (the first party's province would stand in for all).
   .refine(
     (c) =>
       c.joins.every((j) => {
@@ -368,10 +359,8 @@ const SourceConfigSchema = z
   .refine((c) => c.pdf === undefined || (c.columns?.[c.primary] ?? []).includes(c.pdf.mark_field), {
     message: 'pdf.mark_field must name a column in columns[primary]',
   })
-  // primary/joins[].file resolve into the downloaded-files Map by alias (engine.ts's
-  // `files.get(config.primary)`), which is keyed by download.entries' own keys — a mismatched
-  // alias here only surfaces as a runtime "not found in downloaded files" error after a full
-  // download, instead of a config-time one.
+  // primary/joins[].file resolve by alias against download.entries' keys; a mismatch otherwise
+  // surfaces only as a runtime "not found" after a full download.
   .refine(
     (c) => {
       const aliases = new Set(Object.keys(c.download.entries));
@@ -403,9 +392,8 @@ const SourceConfigSchema = z
       c.format === 'json',
     { message: 'columns[primary] with skip_rows >= 1 requires header_text' }
   )
-  // columns and allowed_ragged_rows are both keyed by parsed-file alias (?.[config.primary],
-  // ?.[join.file]) — an unmatched key is never read, so it silently degrades to the default
-  // (header-inferred parsing / a zero ragged budget) instead of erroring.
+  // columns and allowed_ragged_rows are keyed by parsed-file alias; an unmatched key is never read
+  // and silently degrades to the default (header-inferred parsing / zero ragged budget).
   .refine(
     (c) => {
       const aliases = new Set([c.primary, ...c.joins.map((j) => j.file)]);
@@ -419,9 +407,8 @@ const SourceConfigSchema = z
   .refine((c) => c.allowed_ragged_rows?.[c.primary] === undefined || c.format === 'csv', {
     message: 'allowed_ragged_rows[primary] only applies to format "csv"',
   })
-  // buildJoinMaps builds `new Map([join.name, index])` entries — a duplicated name silently
-  // collapses to whichever join was resolved last, and mergeJoins then merges that one join's
-  // data under both declared names with no error at any point.
+  // buildJoinMaps keys by join name; a duplicate silently collapses to the last-resolved join,
+  // merging its data under both names.
   .refine((c) => new Set(c.joins.map((j) => j.name)).size === c.joins.length, {
     message: 'joins[].name values must be unique',
   })

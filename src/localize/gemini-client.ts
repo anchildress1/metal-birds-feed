@@ -16,12 +16,9 @@ export interface GeminiClientConfig {
   retryOptions?: RetryOptions;
   requestsPerMinute?: number;
   rateLimitSleep?: (ms: number) => Promise<void>;
-  // Called for each chunk that comes back, with what it returned and what was asked of it. Lets the
-  // caller persist progress mid-batch: a cold source can run past the job timeout, and without this
-  // every chunk already paid for is lost and re-billed identically next run, never converging.
-  // `requested` is what makes a per-item drop distinguishable from a whole-chunk error — this fires
-  // only for chunks that succeeded, so an id missing from `translations` was dropped by the model,
-  // not lost to an outage. Failures are the caller's to swallow.
+  // Persists progress mid-batch: a cold source can pass the job timeout, and every paid chunk would
+  // be re-billed forever. Fires only for succeeded chunks, so an id missing from `translations` was
+  // dropped by the model, not lost to an outage. The caller swallows its own failures.
   onChunkTranslated?: (
     translations: Map<string, string>,
     requested: TranslationItem[]
@@ -65,10 +62,8 @@ const RESPONSE_SCHEMA = {
 
 const TranslationItemSchema = z.object({ id: z.string(), text: z.string().trim().min(1) });
 
-// Per item, not per array. An all-or-nothing parse lets one blank or duplicated item discard up to
-// MAX_BATCH_ITEMS good translations, which are then re-billed on every subsequent run — potentially
-// forever, if the model reliably returns the same bad item. A wrong-shaped response as a whole is
-// still an error, so it keeps the retry path.
+// Per item: one blank or duplicated item must not discard a batch of good translations. A
+// wrong-shaped response as a whole is still an error and retries.
 const parseTranslations = (raw: unknown): Map<string, string> => {
   if (!Array.isArray(raw)) throw new Error('Gemini response was not a JSON array');
   const translated = new Map<string, string>();
@@ -97,11 +92,8 @@ export const isRetryableGeminiError = (error: unknown): boolean => {
   return status === undefined || (typeof status === 'number' && RETRYABLE_STATUS.has(status));
 };
 
-// A revoked, wrong-project, or billing-disabled key returns 401/403. That is the same class of
-// setup bug as a missing key, not a runtime blip: it fails identically on every subsequent run, so
-// degrading to a warn would ship untranslated data indefinitely behind a green pipeline. Nothing
-// else catches it either — staleness keys off upstream_hash, which keeps advancing normally while
-// the register publishes and the translator stays broken.
+// 401/403 is a setup bug like a missing key: degrading would ship untranslated data behind a green
+// pipeline, and staleness keys off upstream_hash, which keeps advancing.
 export const isGeminiAuthError = (error: unknown): boolean => {
   const status = (error as { status?: unknown } | null)?.status;
   return status === 401 || status === 403;
@@ -167,10 +159,8 @@ const translateAtRate = async (
     requestStarted = true;
   };
 
-  // Every request attempt shares the RPM gate; each paid chunk must finish its checkpoint
-  // before the next request so concurrent cache writes cannot discard completed translations.
-  // A rejected key fails every later chunk identically; each would only burn a rate interval
-  // before localize throws on it.
+  // Each paid chunk finishes its checkpoint before the next request, or concurrent cache writes
+  // discard completed translations. A rejected key fails every later chunk identically.
   let keyRejected = false;
   let pending = Promise.resolve();
   for (const items of chunks) {
@@ -190,10 +180,8 @@ const translateAtRate = async (
         keyRejected = isGeminiAuthError(reason);
         results.push({ status: 'rejected', reason });
       }
-      // Outside the result try/catch so a throwing callback cannot record the same chunk as both
-      // fulfilled and rejected — but wrapped in its own, because letting it propagate would abort the
-      // whole batch and discard every other chunk's already-paid results. The contract says the
-      // caller swallows its failures; this makes that structural instead of documented.
+      // Outside the result try/catch so a throwing callback cannot record a chunk as both fulfilled
+      // and rejected; wrapped in its own so it cannot abort the batch and discard paid results.
       if (value) {
         try {
           await config.onChunkTranslated?.(value, items);

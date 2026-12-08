@@ -25,10 +25,8 @@ describe('attributionFor', () => {
     expect(line).toContain('zz-new');
   });
 
-  // DATA_LICENSES.md is the authority for mandated wording (AGENTS.md), but nothing checked that
-  // the served string still matches it — the two could drift silently, and the licence conditions
-  // are the half that matters. Every recorded mandate is a substring the served notice must carry;
-  // losing one (Canada's notices, Taiwan's credit) is a licence breach, not a cosmetic drift.
+  // Each recorded DATA_LICENSES.md mandate must be a substring of the served notice; losing one is a
+  // licence breach, and nothing else catches the drift.
   const RECORDED = /^- ([a-zA-Z0-9_-]+): "([^"]+)"$/;
 
   const noticeSection = (): string => {
@@ -37,9 +35,8 @@ describe('attributionFor', () => {
     return doc.slice(start, doc.indexOf('\n## ', start + 1));
   };
 
-  // Throws rather than skips: a mandate that loses its source ID or a quote would match nothing,
-  // and the remaining notices keep `required.length` nonzero, so the check below would pass while
-  // that licence condition went unguarded.
+  // Throws rather than skips: a malformed mandate would match nothing while the rest keep
+  // `required.length` nonzero.
   const recordedWording = (): Array<{ id: string; text: string }> =>
     noticeSection()
       .split('\n')
@@ -51,9 +48,7 @@ describe('attributionFor', () => {
       });
 
   it('carries every mandated notice inside the served notice', () => {
-    // The source ID is part of the recorded syntax so the pairing is asserted, not just the set of
-    // strings: two notices swapped between their keys would leave both consumers displaying
-    // someone else's licence condition while a set-membership check still passed.
+    // The source ID is part of the recorded syntax so swapped notices fail; set membership would pass.
     const required = recordedWording();
     expect(required.length).toBeGreaterThan(0);
     for (const { id, text } of required) expect(`${id}: ${attributionFor(id)}`).toContain(text);

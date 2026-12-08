@@ -69,10 +69,8 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile --ignore-scripts
 
-      # Keyed on `force` — the release caller is the only forced one — rather than on the version
-      # being non-empty. Skipping when the string is blank makes the check disable itself the moment
-      # the upstream output stops arriving, which is the one failure it exists to catch; keyed this
-      # way an absent version fails the release instead of waving it through.
+      # Keyed on `force` (only the release caller sets it), not on the version being non-empty: a blank
+      # string would disable the check exactly when the upstream output stops arriving.
       - name: Verify released version
         if: ${{ inputs.force }}
         env:
@@ -88,8 +86,6 @@ jobs:
           test "$package_version" = "$RELEASE_VERSION"
           test "$RELEASE_TAG" = "v$RELEASE_VERSION"
 
-      # Assembles only: slices in R2 come from earlier refreshes. Emits `changed` and `hash` to
-      # $GITHUB_OUTPUT.
       - name: Assemble feed
         id: feed
         env:
@@ -99,10 +95,8 @@ jobs:
           MBF_R2_BUCKET_NAME: ${{ secrets.MBF_R2_BUCKET_NAME }}
         run: make assemble-feed
 
-      # Assembly is the step that fails closed when a source has no slice at the current
-      # FEED_SLICE_VERSION. publishFeed names the sources but prescribes a local `make refresh`,
-      # which is not the recovery from inside a release run — this explains it. Scoped to the
-      # assemble step's own outcome so a failed version check does not print refresh instructions.
+      # publishFeed prescribes a local `make refresh`, which is not the recovery from inside a release run.
+      # Scoped to the assemble step's outcome so a failed version check does not print refresh instructions.
       - name: Explain the assembly failure
         if: ${{ failure() && steps.feed.outcome == 'failure' }}
         env:

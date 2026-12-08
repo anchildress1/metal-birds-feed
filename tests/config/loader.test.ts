@@ -6,8 +6,8 @@ import { loadSourceConfig } from '../../src/config/loader.js';
 const REPO_ROOT = resolve(import.meta.dirname, '..', '..');
 
 // Throwaway configs stay out of sources/: `resolveAllSources()` and the runtime-attribution guard
-// both enumerate that directory, so one file left behind by an interrupted run becomes a phantom
-// source for the pipeline and every later test run. Still inside the repo root the loader sandboxes to.
+// enumerate it, so a file left by an interrupted run becomes a phantom source. Still inside the repo
+// root the loader sandboxes to.
 const TMP_CONFIG_DIR = resolve(import.meta.dirname, '..', '..', '.tmp-test-configs');
 const tmpConfig = (name: string): string => {
   mkdirSync(TMP_CONFIG_DIR, { recursive: true });
@@ -150,9 +150,7 @@ describe('loadSourceConfig', () => {
     }
   });
 
-  // resolveStatus never consults null_values, so a declared one was silently ignored and the
-  // sentinel reached the lookup as if it were a real code — failing the run, or with a default,
-  // entering the feed as a status the register never stated.
+  // resolveStatus never consults null_values, so the sentinel would reach the lookup as a real code.
   it('rejects null_values on status, which resolves outside resolveScalar', () => {
     const tmp = tmpConfig('_test_status_null_values.yaml');
     writeFileSync(
@@ -224,9 +222,7 @@ describe('loadSourceConfig', () => {
     }
   });
 
-  // Stamping runs after concatenation, so a path in both lists loses every concatenated party to
-  // the stamp while the run still reports success — the exact silent loss merge_duplicates exists
-  // to prevent.
+  // Stamping runs after concatenation, so a path in both lists loses every concatenated party silently.
   it('rejects a merge_duplicates path declared in both fields and set_on_merge', () => {
     const tmp = tmpConfig('_test_merge_overlap.yaml');
     writeFileSync(
@@ -757,9 +753,8 @@ describe('loadSourceConfig', () => {
 
   it('rejects a mapping key that is not a canonical schema path', () => {
     const tmp = tmpConfig('_test_mapping_key.yaml');
-    // A one-character slip in a `_source_text` companion is the case that matters: engine.ts
-    // mirrors the primary field when the key is absent, so this would silently store the
-    // English transform output as the untranslated original.
+    // engine.ts mirrors the primary field when a `_source_text` key is absent, so a one-character slip
+    // would store the English output as the untranslated original.
     writeFileSync(
       tmp,
       `id: t\nlabel: t\ncountry: ES\nlanguage: es\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nsource_id: ID\nregistration: ID\nmapping:\n  registration: { field: ID }\n  airworthiness_class_source_txt: { field: CLASE }\n`

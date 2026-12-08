@@ -10,13 +10,9 @@ import { attributionFor } from './attributions.js';
 // FeedRow is the single typed description of a returned row.
 export type { FeedRow };
 
-// Carries the extra fields so the consumer renders directly and never joins columns or keeps its own
-// source→notice map: `type`/`engine` are the display-ready maker+model strings, `attribution` the
-// credit line from the attributions module. The rest is the FeedRow minus the hex map key.
-// `registration_key` is always dropped — it is an internal normalization, and `registration` is the
-// published form a consumer displays. `icao_hex` is present only on registration lookups, where the
-// caller keyed by something else and the hex is new information; on /feed it stays the map key and
-// is absent from the value, exactly as before.
+// `type`/`engine` are display-ready maker+model strings. `registration_key` is an internal
+// normalization, always dropped. `icao_hex` appears only on registration lookups; on /feed it is the
+// map key.
 export type FeedResponseRow = Omit<FeedRow, 'icao_hex' | 'registration_key'> & {
   // Present only on /feed/registration, and null there where the register publishes no Mode S
   // address — the caller learns the hex is unavailable rather than that the field is missing.
@@ -67,13 +63,9 @@ export const authorize = (header: string | null, token: string | undefined): voi
     throw new HttpError(401, 'unauthorized');
 };
 
-// Case is not information in a Mode S address: "A004B3" and "a004b3" are the same aircraft, and
-// rejecting one of them made the two routes disagree — /feed/registration normalizes its input
-// while this rejected the equivalent. Lowercased to match the stored column, which is what the
-// registers publish and what feed.ts writes. Dedups after normalization so mixed-case repeats count
-// once against the cap and the IN-list stays minimal. Anything that still is not a 6-character hex
-// string fails the whole request rather than being dropped: a caller sending garbage should learn,
-// not get a quietly-partial map.
+// Lowercased to match the stored column, like /feed/registration's normalization. Dedups after
+// normalization so repeats count once against the cap. A non-hex entry fails the whole request:
+// a quietly-partial map would hide caller garbage.
 export const parseHexes = (body: unknown): string[] => {
   const raw = (body as { hexes?: unknown } | null)?.hexes;
   if (!Array.isArray(raw)) throw new HttpError(400, 'hexes must be an array');
