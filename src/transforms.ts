@@ -943,7 +943,7 @@ const tcAirframe = (values: string[]): string | null => {
 };
 
 // Engines holds an integer for powered records and "-"/empty otherwise, so a non-positive count
-// returns null. Drones and unrecognized groups also return null rather than a guess.
+// returns null, as do unrecognized groups. Drones carry a real count and ignore it.
 const nlIltAirframe = (values: string[]): string | null => {
   const group = values[0]?.trim() ?? '';
   const enginesRaw = values[1]?.trim() ?? '';
@@ -951,7 +951,7 @@ const nlIltAirframe = (values: string[]): string | null => {
   if (group === 'Sailplane') return 'glider';
   if (group === 'Balloon') return 'balloon';
   if (group === 'Rotorcraft') return 'rotorcraft';
-  if (group === 'Drones') return null;
+  if (group === 'Drones') return 'uav';
 
   if (group === 'Small aeroplane' || group === 'Large aeroplane' || group === 'MLA, MLH') {
     const n = Number.parseInt(enginesRaw, 10);
@@ -963,8 +963,8 @@ const nlIltAirframe = (values: string[]): string | null => {
 };
 
 // A motor-glider types as glider (structurally a glider with auxiliary power); Airship -> blimp is
-// the closest enum match. A non-numeric or zero engnum returns null rather than a guess, as do
-// "RPA - *" rows.
+// the closest enum match. A non-numeric or zero engnum returns null rather than a guess. The
+// "RPA - *" configuration suffix is not structural for the canonical enum.
 const casaAirframe = (values: string[]): string | null => {
   const airframe = values[0]?.trim() ?? '';
   const engnumRaw = values[1]?.trim() ?? '';
@@ -973,6 +973,7 @@ const casaAirframe = (values: string[]): string | null => {
   if (airframe === 'Manned Free Balloon') return 'balloon';
   if (airframe === 'Airship') return 'blimp';
   if (airframe === 'Rotorcraft') return 'rotorcraft';
+  if (airframe.startsWith('RPA - ')) return 'uav';
   if (airframe === 'Power Driven Aeroplane') {
     const n = Number.parseInt(engnumRaw, 10);
     if (Number.isNaN(n) || n < 1) return null;

@@ -397,8 +397,8 @@ describe('applyCompound', () => {
       ));
     it('maps MLA, MLH single-engine to fixed-wing-single-engine', () =>
       expect(applyCompound('nl_ilt_airframe', ['MLA, MLH', '1'])).toBe('fixed-wing-single-engine'));
-    it('returns null for Drones (no canonical UAV enum)', () =>
-      expect(applyCompound('nl_ilt_airframe', ['Drones', '4'])).toBeNull());
+    it('maps Drones to uav regardless of engine count', () =>
+      expect(applyCompound('nl_ilt_airframe', ['Drones', '4'])).toBe('uav'));
     it('returns null for an unknown group', () =>
       expect(applyCompound('nl_ilt_airframe', ['Spaceship', '1'])).toBeNull());
     it('returns null for an aeroplane with no engine count', () =>
@@ -440,10 +440,14 @@ describe('applyCompound', () => {
       expect(applyCompound('casa_airframe', ['Power Driven Aeroplane', 'abc'])).toBeNull());
     it('returns null for Power Driven Aeroplane with zero engines', () =>
       expect(applyCompound('casa_airframe', ['Power Driven Aeroplane', '0'])).toBeNull());
-    it('returns null for RPA - Rotorcraft (drones not in canonical UAV enum)', () =>
-      expect(applyCompound('casa_airframe', ['RPA - Rotorcraft', '1'])).toBeNull());
-    it('returns null for RPA - Power Driven Aeroplane', () =>
-      expect(applyCompound('casa_airframe', ['RPA - Power Driven Aeroplane', '2'])).toBeNull());
+    it('maps RPA - Rotorcraft to uav', () =>
+      expect(applyCompound('casa_airframe', ['RPA - Rotorcraft', '1'])).toBe('uav'));
+    it('maps RPA - Power Driven Aeroplane to uav regardless of engine count', () =>
+      expect(applyCompound('casa_airframe', ['RPA - Power Driven Aeroplane', '2'])).toBe('uav'));
+    it('maps RPA - Powered Lift to uav', () =>
+      expect(applyCompound('casa_airframe', ['RPA - Powered Lift', '4'])).toBe('uav'));
+    it('does not treat a bare RPA token as a CASA airframe', () =>
+      expect(applyCompound('casa_airframe', ['RPA', '1'])).toBeNull());
     it('returns null for unknown airframe descriptor', () =>
       expect(applyCompound('casa_airframe', ['Spaceship', '1'])).toBeNull());
     it('trims whitespace in airframe and engine count', () =>
