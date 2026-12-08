@@ -7,7 +7,7 @@
 - No commercial operator deployment (PRD §CC.3).
 - No public output distribution. Artifacts are private to Ashley-operated applications; forks self-host.
 - No `..` in path inputs. Resolve to absolute, enforce sandbox-root containment after resolution, default deny.
-- No quick fixes. No backwards-compatibility shims.
+- No quick fixes.
 - No `// @ts-ignore` without a justifying comment. Never weaken `tsconfig.json` strict settings.
 - No inline `eslint-disable*`/`eslint-enable` directives, src or tests. Restructure so the rule passes; a config change is a chat question, never a PR comment.
 - No error handling for impossible scenarios. Validate at system boundaries only.
