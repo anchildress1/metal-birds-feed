@@ -7,14 +7,14 @@
 - No commercial operator deployment (PRD §CC.3).
 - No public output distribution. Artifacts are private to Ashley-operated applications; forks self-host.
 - No `..` in path inputs. Resolve to absolute, enforce sandbox-root containment after resolution, default deny.
-- No quick fixes. No backwards-compatibility shims.
+- No quick fixes.
 - No `// @ts-ignore` without a justifying comment. Never weaken `tsconfig.json` strict settings.
 - No inline `eslint-disable*`/`eslint-enable` directives, src or tests. Restructure so the rule passes; a config change is a chat question, never a PR comment.
 - No error handling for impossible scenarios. Validate at system boundaries only.
 - No `.skip` on tests — fix or delete. Never lower coverage thresholds.
 - No silent loss of upstream information. Extend `src/schema.ts` rather than drop a structurally meaningful field at mapping config. PII is the only allowed drop. A field restating a type-level property derivable from mapped fields is not structurally meaningful.
 - No invented data. Null beats a plausible guess.
-- Human prose only in `README.md`, `docs/*.md`, `PRD.md`, `DATA_LICENSES.md`, `CHANGELOG.md`, commit/PR bodies. Elsewhere — this file, `SKILL.md`, `references/*`, `src/`, `tests/`, `sources/*.yaml`, workflows — no overview/purpose/introduction/summary/transition/status sentence, no paragraph where a bullet states the rule.
+- Write human prose where people are the readers, e.g. `README.md`, `docs/*.md`, `.github/SECURITY.md`, commit/PR bodies. In files written for agents or machines, e.g. this file, `SKILL.md`, `src/`, `sources/*.yaml`, workflows: no overview/purpose/introduction/summary/transition/status sentence, no paragraph where a bullet states the rule.
 - Comments: WHY only — a constraint, an invariant, or a failure mode a reader would reintroduce. Never WHAT. Never narrate a change, ticket, or PR.
 
 ## Code style
