@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.2.0](https://github.com/anchildress1/metal-birds-feed/compare/v3.1.0...v3.2.0) (2026-12-08)
+
+
+### Features
+
+* onboard CAASL Sri Lanka and give every source a staleness alarm ([#257](https://github.com/anchildress1/metal-birds-feed/issues/257)) ([c2fb421](https://github.com/anchildress1/metal-birds-feed/commit/c2fb421cf656a1d4bc64729beb18fa16d08cb85d))
+
+
+### Bug Fixes
+
+* map NL ILT Drones and CASA RPA rows to the uav airframe ([#277](https://github.com/anchildress1/metal-birds-feed/issues/277)) ([1d4f963](https://github.com/anchildress1/metal-birds-feed/commit/1d4f9635e8f04ef52f8739686788d196a046f407))
+
 ## [3.1.0](https://github.com/anchildress1/metal-birds-feed/compare/v3.0.0...v3.1.0) (2026-11-15)
 
 
