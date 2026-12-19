@@ -111,7 +111,7 @@ Active sources, alphabetical by country; ID is the `sources/<id>.yaml` stem. Cle
 | `lt-tka` | TKA | Lithuania | ⏸️ Paused — VPN-only upstream, manual refresh; last slice still served |
 | `mv-caa` | CAA Maldives | Maldives | ✅ Live |
 | `nl-ilt` | ILT | Netherlands | ✅ Live |
-| `nz-caa` | CAA NZ | New Zealand | ✅ Live |
+| `nz-caa` | CAA NZ | New Zealand | ✅ Live — manual browser drop (`make ingest`) |
 | `no-caa` | Luftfartstilsynet | Norway | ✅ Live |
 | `sg-caas` | CAAS | Singapore | ✅ Live |
 | `es-aesa` | AESA | Spain | ✅ Live |

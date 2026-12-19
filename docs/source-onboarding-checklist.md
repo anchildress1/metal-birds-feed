@@ -27,7 +27,7 @@ Triage worklist for national aircraft registers, derived from the [avcodes.co.uk
 | `mv-caa`   | Maldives      |                                        |
 | `nl-ilt`   | Netherlands   |                                        |
 | `no-caa`   | Norway        |                                        |
-| `nz-caa`   | New Zealand   |                                        |
+| `nz-caa`   | New Zealand   | Manual: browser drop via `make ingest` |
 | `sg-caas`  | Singapore     |                                        |
 | `tc-ca`    | Canada        |                                        |
 | `th-caat`  | Thailand      | Manual: browser drop via `make ingest` |

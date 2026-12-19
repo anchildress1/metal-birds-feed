@@ -228,7 +228,7 @@ Clearance basis, conditions, residual exposure, and coverage cost per active sou
 - mv-caa: attribution is welcomed, not required ("Attribution - would be nice"); the error statement is the stated condition: "We feel it would be important to include a statement on errors similar to the one on our register". Gemini receives owner, lessor, mortgagee, and IDERA authorised-party names and addresses.
 - nl-ilt: CC-0 (public domain) per data.overheid.nl, Open under CC.1. No permission email required; credit is courtesy.
 - no-caa: no license specified by the agency ("Ikke oppgitt"), Private-use under CC.1; the posture must be stated rather than implied.
-- nz-caa: terms grant reproduction **for personal use**, conditioned on "the material being reproduced accurately and not being used in a misleading context" and acknowledgement ("In all cases, the CAA must be acknowledged as the source."). No storage or caching prohibition, so the §CC.5 gate passes; the open question is whether a private operator pipeline counts as "personal use". Shipped on the §CC.2 fallback, the weakest fallback clearance held: the agency directs non-personal reuse to a permission request. NZGOAL is not adopted on the CAA site. Revisit on any reply.
+- nz-caa: terms grant reproduction **for personal use**, conditioned on "the material being reproduced accurately and not being used in a misleading context" and acknowledgement ("In all cases, the CAA must be acknowledged as the source."). No storage or caching prohibition, so the §CC.5 gate passes; the open question is whether a private operator pipeline counts as "personal use". Shipped on the §CC.2 fallback, the weakest fallback clearance held: the agency directs non-personal reuse to a permission request. NZGOAL is not adopted on the CAA site. The host's Imperva edge now answers automated requests with a challenge page, so the CSV is downloaded in a browser and stored through `make ingest`. Revisit on any reply.
 - sg-caas: free to use with attribution to CAAS and a link to its register page, confirmed by CAAS. No wording prescribed.
 - tc-ca: the Government of Canada open licence mandates both the reproduction notice and the value-added notice; both must reach the consumer together.
 - th-caat: use and sharing permitted for a non-commercial project, on condition CAAT is credited with a reference to its official website. No wording prescribed. The host serves automated requests a Cloudflare managed challenge, so the PDF is downloaded in a browser and stored through `make ingest`. Coverage cost: no ICAO 24-bit hex (tail-number lookups only). Gemini receives table chunks only; CAAT prints private operators as "PRIVATE AIRCRAFT" and publishes no owners or addresses.
@@ -240,7 +240,7 @@ The refresh runs at the more frequent of declared and observed rhythm (AGENTS.md
 
 - FAA (United States): declared daily; observed daily.
 - Transport Canada: declared none; observed daily.
-- CAA New Zealand: declared none; observed unknown (one observation point); polled daily.
+- CAA New Zealand: declared none; observed unknown (one observation point); manual drop.
 - Közlekedési Hatóság Hungary: declared none; observed weekly.
 - CAAT Thailand: declared twice a year (January, June); observed twice a year, up to weeks late.
 - Transpordiamet Estonia: declared none; observed monthly; a 7-day cadence opened a staleness issue on an ordinary gap.

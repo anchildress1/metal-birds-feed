@@ -4,20 +4,16 @@ country: NZ
 language: en
 encoding: utf8
 trim_all: true
-# No published rhythm, and content_hash gates the PUT — so one small daily bulk download catches a
-# mid-week publish that a weekly cadence would hide for up to seven days.
-cadence_days: 1
+# No published rhythm. A manual source only changes when the operator drops a file, so the alarm is the
+# reminder to do it: the staleness issue opens at 45 days without a new publication.
+cadence_days: 30
 
 download:
-  # aviation.govt.nz is behind Imperva: a cold request for the CSV returns 200 with a challenge page
-  # instead of the file. Priming the site root first yields the cookies that let the real request
-  # through.
-  prime_url: https://www.aviation.govt.nz/
-  # The asset filename lost its trailing dash on 2026-08-17 and 404'd until this was updated.
-  # Not discovered from the register page: priming clears the challenge for /assets/ but not for
-  # the HTML page, which still answers 200 with a 212-byte Incapsula stub, so discover_pattern has
-  # nothing to match. A rolled filename shows up as a hard 404, which fails the run loudly.
+  # aviation.govt.nz is behind Imperva, which answers the CSV with a challenge page even after the
+  # site root is primed, so an automated fetch parses to zero rows. The operator saves the file in a
+  # browser and runs `make ingest`.
   url: https://www.aviation.govt.nz/assets/aircraft/aircraft-register/Aircraft-Register-for-website.csv
+  manual: true
   format: file
   entries:
     register: register.csv
