@@ -1,5 +1,15 @@
 import { describe, it, expect, mock, spyOn, beforeEach, afterEach } from 'bun:test';
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import type { SourceConfig } from '../src/types/config.js';
@@ -611,26 +621,6 @@ describe('run', () => {
     expect(mockWriteState).toHaveBeenCalledTimes(1);
   });
 
-  it('does not skip cadence-gated sources when prior state has no content hash', async () => {
-    process.env['DRY_RUN'] = 'false';
-    const recentTimestamp = new Date(Date.now() - 5 * 86_400_000).toISOString();
-    mockLoadSourceConfig.mockReturnValueOnce({
-      ...CONFIG,
-      cadence_days: 30,
-    });
-    mockReadState.mockResolvedValueOnce({
-      last_run: recentTimestamp,
-      last_content_change: recentTimestamp,
-    });
-
-    const result = await run('faa');
-
-    expect(result.skipped).toBe(false);
-    expect(mockDownload).toHaveBeenCalledTimes(1);
-    expect(mockR2Write).toHaveBeenCalledTimes(1);
-    expect(mockWriteState).toHaveBeenCalledTimes(1);
-  });
-
   it('does not skip cadence-gated sources in dry-run mode', async () => {
     const recentTimestamp = new Date(Date.now() - 5 * 86_400_000).toISOString();
     mockLoadSourceConfig.mockReturnValueOnce({
@@ -764,12 +754,15 @@ describe('run', () => {
 describe('feed publication', () => {
   const outputPath = join('tests', `.feed-${process.pid}.sqlite`);
 
+  // Publish stages through a `.feed-XXXXXX` directory beside the output; none may outlive a run.
+  const strayStaging = (): string[] =>
+    readdirSync('tests').filter(
+      (name) => name.startsWith('.feed-') && !name.startsWith(`.feed-${process.pid}`)
+    );
+
   afterEach(() => {
-    rmSync(outputPath, { force: true });
-    for (const file of readdirSync('tests').filter((name) =>
-      name.startsWith(`.feed-${process.pid}`)
-    ))
-      rmSync(join('tests', file), { force: true });
+    for (const file of readdirSync('tests').filter((name) => name.startsWith('.feed-')))
+      rmSync(join('tests', file), { recursive: true, force: true });
   });
 
   it('resolves relative and in-root absolute output paths inside the sandbox', () => {
@@ -785,6 +778,17 @@ describe('feed publication', () => {
       expect(() => resolveFeedOutputPath(path, resolve('tests'))).toThrow(/path/i);
     }
   );
+
+  it('rejects an output parent linked outside the repository', () => {
+    const link = `${outputPath}.link`;
+    symlinkSync(tmpdir(), link);
+    expect(() => resolveFeedOutputPath(join(link, 'feed.sqlite'))).toThrow(/path escape/i);
+  });
+
+  it('rejects a symlink at the output path', () => {
+    symlinkSync('/dev/null', outputPath);
+    expect(() => resolveFeedOutputPath(outputPath)).toThrow(/symbolic link/i);
+  });
 
   it('refuses to publish when any configured source slice is missing', async () => {
     process.env['DRY_RUN'] = 'false';
@@ -824,9 +828,35 @@ describe('feed publication', () => {
 
     expect(mockReadFeedRows.mock.calls.map((call) => String(call[0]))).toEqual(['faa', 'tc-ca']);
     expect(readFileSync(outputPath).subarray(0, 6).toString()).toBe('SQLite');
-    expect(
-      readdirSync('tests').some((name) => name.includes(`.feed-${process.pid}.sqlite.tmp-`))
-    ).toBe(false);
+    expect(strayStaging()).toEqual([]);
+  });
+
+  it('leaves the prior target and no staging directory when the final rename fails', async () => {
+    process.env['DRY_RUN'] = 'false';
+    process.env['MBF_FEED_DB_OUT'] = outputPath;
+    mockReadFeedRows.mockResolvedValue(EMPTY_SLICE);
+    mkdirSync(outputPath);
+
+    await expect(publishFeed(['faa'], false)).rejects.toThrow();
+
+    expect(strayStaging()).toEqual([]);
+    expect(statSync(outputPath).isDirectory()).toBe(true);
+  });
+
+  it('rejects an output whose parent directory does not exist', () => {
+    expect(() => resolveFeedOutputPath('tests/no-such-dir/feed.sqlite')).toThrow(/ENOENT/);
+  });
+
+  it('resolves an in-root symlinked parent to its canonical in-root path', () => {
+    const root = resolve('tests');
+    const real = join(root, `.feed-${process.pid}.real`);
+    const link = join(root, `.feed-${process.pid}.link`);
+    mkdirSync(real);
+    symlinkSync(real, link);
+
+    expect(resolveFeedOutputPath(join(link, 'feed.sqlite'), root)).toBe(
+      join(realpathSync(real), 'feed.sqlite')
+    );
   });
 
   it('returns the feed content hash on publish, and null when no output is configured', async () => {

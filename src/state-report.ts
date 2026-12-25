@@ -2,7 +2,7 @@ import { resolve } from 'node:path';
 import { daysSinceChange, isOverdue, stalenessThresholdDays, type SourceState } from './cadence.js';
 import { loadSourceConfig } from './config/loader.js';
 import { log } from './logger.js';
-import { r2ConfigFromEnv, validateSourceId } from './pipeline.js';
+import { r2ConfigFromEnv, validateSourceId } from './env.js';
 import type { SourceConfig } from './types/config.js';
 import { R2ArtifactWriter } from './writer.js';
 

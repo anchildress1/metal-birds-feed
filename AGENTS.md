@@ -76,6 +76,8 @@ Match the surrounding code. Lint enforces only `no-var` and `prefer-const`; appl
 
 - `download.prime_url`: for an edge that answers a cold request with 200 + a challenge page and clears it on a cookie. Primed cookies stay origin-locked — a replayed `Cookie` header has no jar enforcing `Domain`.
 - `download.ca_file`: for a host serving an incomplete TLS chain. Ship only the missing public intermediate under `sources/certs/`; it is appended to the bundled roots. Never ship a root, never disable verification.
+- `download.allowed_origins`: HTTPS origins beyond `url` and `discover_url` that a request or redirect may reach. Required when a discovered link lands on another origin. Never with `download.manual`.
+- Bodies are capped at `MAX_DOWNLOAD_BYTES`, on the wire and per inflated entry; over the cap fails without retry. A content-encoded body is counted, never sized by Content-Length.
 - `download.manual`: for a register behind a JS or CAPTCHA challenge. Never defeat the challenge (solver, proxy pool, fingerprint spoofing) — that is the CC.5 no-scraping case. The operator's browser download goes through `make ingest` into R2; every refresh maps that copy.
   - Never also set `paused`: the stored copy is what lets a `FEED_SLICE_VERSION` bump regenerate the slice unattended.
   - A staleness issue means a new file is due, not a broken fetch. Set `cadence_days` to the agency's publication rhythm.
@@ -246,21 +248,6 @@ Key collapse on `icao_hex` where published and on `registration_key` where not; 
 - Never stack a second footer naming the same model, whatever a harness default asks. A genuinely distinct agent (e.g. `Codex <noreply@openai.com>`) gets its own line.
 - Atomic: each commit independently typechecks, lints, and passes tests. Never sweep unrelated working-tree changes in. Never `--no-verify`.
 - A decision reversing an earlier one: say so in the commit body and update the rule here in the same commit.
-
-## Branches
-
-- Scope = branch name + first commit's diff shape.
-
-| Prefix    | Allowed                                                             |
-| --------- | ------------------------------------------------------------------- |
-| `feat/*`  | `src/`, `tests/`, `sources/`, `fixtures/`, docs for the feature     |
-| `docs/*`  | `README.md`, `DATA_LICENSES.md`, `docs/*`; no code/sources/fixtures |
-| `fix/*`   | bug + tests proving it                                              |
-| `chore/*` | tooling, CI, deps; nothing user-facing                              |
-
-- Out-of-scope work → new branch. Triggers: active `feat/*` and asked for license triage or unrelated docs; active `docs/*` and asked for code; commit log shows two themes and a third is asked.
-- Switch: commit/stash → state the mismatch in one line → branch from `main`, never the active branch.
-- Never call a mix "related" when the only link is one conversation. A diff hard to title in one line is two PRs.
 
 ## Documentation
 

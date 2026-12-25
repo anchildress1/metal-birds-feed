@@ -1,30 +1,23 @@
-import { resolve, sep } from 'node:path';
-import { readdirSync } from 'node:fs';
-import { appendFile, rename, rm, writeFile } from 'node:fs/promises';
+import { basename, dirname, join, resolve, sep } from 'node:path';
+import { lstatSync, readdirSync, realpathSync } from 'node:fs';
+import { appendFile, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { loadSourceConfig } from './config/loader.js';
 import { download, fetchPublishedTotal } from './downloader.js';
 import { mapRows } from './engine.js';
 import { localizeRecords } from './localize/localize.js';
-import { MIN_RETAIN_RATIO, R2ArtifactWriter, isArtifactCaughtUp, type R2Config } from './writer.js';
+import { MIN_RETAIN_RATIO, R2ArtifactWriter, isArtifactCaughtUp } from './writer.js';
 import { toFeedRows, mergeFeedRows, buildFeedDb, hashFeedRows, type FeedSlice } from './feed.js';
 import { hashRecords } from './db.js';
 import { log, errorMessage } from './logger.js';
-import { requireEnv } from './env.js';
+import { r2ConfigFromEnv, requireEnv, validateSourceId } from './env.js';
 import { shouldSkip, buildStalenessEntry, buildSummaryMarkdown } from './cadence.js';
 import type { AlarmConfig, SourceState, StalenessEntry } from './cadence.js';
 
-export const r2ConfigFromEnv = (): R2Config => ({
-  accountId: requireEnv('MBF_R2_ACCOUNT_ID'),
-  accessKeyId: requireEnv('MBF_R2_ACCESS_KEY_ID'),
-  secretAccessKey: requireEnv('MBF_R2_SECRET_ACCESS_KEY'),
-  bucketName: requireEnv('MBF_R2_BUCKET_NAME'),
+const githubHeaders = (token: string): Record<string, string> => ({
+  Authorization: `Bearer ${token}`,
+  Accept: 'application/vnd.github+json',
 });
-
-export function validateSourceId(sourceId: string): void {
-  if (sourceId.includes('..') || sourceId.includes('/') || sourceId.includes('\\'))
-    throw new Error(`Path traversal rejected: ${sourceId}`);
-}
 
 async function readDropFiles(
   writer: R2ArtifactWriter,
@@ -62,9 +55,8 @@ export async function run(sourceId: string): Promise<RunResult> {
   const writer = new R2ArtifactWriter(r2ConfigFromEnv(), dryRun);
 
   const priorState = await writer.readState(sourceId);
-  const hasCurrentArtifactState = priorState?.content_hash !== undefined;
   if (
-    hasCurrentArtifactState &&
+    priorState !== null &&
     !dryRun &&
     !force &&
     shouldSkip(priorState, config, new Date()) &&
@@ -182,7 +174,7 @@ const createStalenessIssue = async (
       : `[staleness] ${entry.source} has not updated in ${silence} days`;
 
   const listRes = await fetch(`${apiBase}/issues?labels=data-staleness&state=open&per_page=100`, {
-    headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' },
+    headers: githubHeaders(token),
   });
   if (!listRes.ok) {
     log('error', 'staleness_issue_list_failed', { source: entry.source, status: listRes.status });
@@ -219,11 +211,7 @@ const createStalenessIssue = async (
 
   const createRes = await fetch(`${apiBase}/issues`, {
     method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token}`,
-      Accept: 'application/vnd.github+json',
-      'Content-Type': 'application/json',
-    },
+    headers: { ...githubHeaders(token), 'Content-Type': 'application/json' },
     body: JSON.stringify({ title, body, labels: ['data-staleness'] }),
   });
   if (!createRes.ok) {
@@ -237,7 +225,7 @@ const createStalenessIssue = async (
 const closeStalenessIssues = async (source: string, token: string, repo: string): Promise<void> => {
   const apiBase = `https://api.github.com/repos/${repo}`;
   const listRes = await fetch(`${apiBase}/issues?labels=data-staleness&state=open&per_page=100`, {
-    headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' },
+    headers: githubHeaders(token),
   });
   if (!listRes.ok) {
     log('error', 'staleness_close_list_failed', { source, status: listRes.status });
@@ -249,11 +237,7 @@ const closeStalenessIssues = async (source: string, token: string, repo: string)
     matching.map((i) =>
       fetch(`${apiBase}/issues/${i.number}`, {
         method: 'PATCH',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          Accept: 'application/vnd.github+json',
-          'Content-Type': 'application/json',
-        },
+        headers: { ...githubHeaders(token), 'Content-Type': 'application/json' },
         body: JSON.stringify({ state: 'closed', state_reason: 'completed' }),
       })
     )
@@ -386,7 +370,7 @@ const processResults = async (
 
   for (const [i, result] of results.entries()) {
     if (result.status === 'rejected') {
-      const source = sources[i] ?? 'unknown';
+      const source = sources[i];
       const msg = errorMessage(result.reason);
       log('error', 'pipeline_failed', { source, msg });
       failures.push({ source, msg });
@@ -419,7 +403,7 @@ const emitFailures = async (failures: Failure[]): Promise<void> => {
     '| --- | --- |',
     ...rows,
   ].join('\n');
-  await writeFile(summaryPath, `\n${markdown}\n`, { flag: 'a' });
+  await appendFile(summaryPath, `\n${markdown}\n`);
 };
 
 const emitStaleness = async (
@@ -431,7 +415,7 @@ const emitStaleness = async (
 
   const markdown = buildSummaryMarkdown(stalenessEntries);
   const summaryPath = process.env['GITHUB_STEP_SUMMARY'];
-  if (summaryPath) await writeFile(summaryPath, `\n${markdown}\n`, { flag: 'a' });
+  if (summaryPath) await appendFile(summaryPath, `\n${markdown}\n`);
 
   const { token, repo } = gh;
   if (dryRun || !token || !repo) return;
@@ -450,21 +434,28 @@ export const resolveFeedOutputPath = (input: string, root = resolve('.')): strin
   const outputPath = resolve(sandboxRoot, input);
   if (outputPath === sandboxRoot || !outputPath.startsWith(`${sandboxRoot}${sep}`))
     throw new Error('Path escape rejected: MBF_FEED_DB_OUT');
-  return outputPath;
+  const parent = realpathSync(dirname(outputPath));
+  const canonicalRoot = realpathSync(sandboxRoot);
+  if (parent !== canonicalRoot && !parent.startsWith(canonicalRoot + sep))
+    throw new Error('Path escape rejected: MBF_FEED_DB_OUT');
+  const canonicalPath = join(parent, basename(outputPath));
+  if (lstatSync(canonicalPath, { throwIfNoEntry: false })?.isSymbolicLink())
+    throw new Error('Symbolic link rejected: MBF_FEED_DB_OUT');
+  return canonicalPath;
 };
 
 const writeFeedAtomically = async (path: string, bytes: Uint8Array): Promise<void> => {
-  const temporaryPath = `${path}.tmp-${process.pid}`;
+  const temporaryDir = await mkdtemp(join(dirname(path), '.feed-'));
+  const temporaryPath = join(temporaryDir, 'feed.sqlite');
   try {
-    await writeFile(temporaryPath, bytes);
+    await writeFile(temporaryPath, bytes, { flag: 'wx' });
     await rename(temporaryPath, path);
-  } catch (err) {
+  } finally {
     try {
-      await rm(temporaryPath, { force: true });
+      await rm(temporaryDir, { recursive: true, force: true });
     } catch (cleanupErr) {
       log('warn', 'feed_publish_cleanup_failed', { msg: errorMessage(cleanupErr) });
     }
-    throw err;
   }
 };
 
@@ -474,7 +465,9 @@ export const publishFeed = async (sources: string[], dryRun: boolean): Promise<s
   const outputInput = process.env['MBF_FEED_DB_OUT']?.trim();
   if (!outputInput || dryRun) return null;
   try {
-    const outputPath = resolveFeedOutputPath(outputInput);
+    // Rejects a bad output path before any R2 read; the write re-resolves it, since a symlink can
+    // appear while the slices download.
+    resolveFeedOutputPath(outputInput);
     const writer = new R2ArtifactWriter(r2ConfigFromEnv(), false);
     const loaded = await Promise.all(sources.map((source) => writer.readFeedRows(source)));
     const missing = sources.filter((_, index) => loaded[index] === null);
@@ -487,6 +480,7 @@ export const publishFeed = async (sources: string[], dryRun: boolean): Promise<s
     const groups = loaded.filter((group): group is FeedSlice => group !== null);
     const rows = mergeFeedRows(groups);
     const hash = hashFeedRows(rows);
+    const outputPath = resolveFeedOutputPath(outputInput);
     await writeFeedAtomically(outputPath, buildFeedDb(rows));
     log('info', 'feed_published', {
       rows: rows.length,

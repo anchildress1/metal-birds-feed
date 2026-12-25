@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'bun:test';
 import { resolve } from 'node:path';
-import { writeFileSync, unlinkSync, mkdirSync, readdirSync } from 'node:fs';
+import { writeFileSync, unlinkSync, mkdirSync, readdirSync, symlinkSync } from 'node:fs';
 import { loadSourceConfig } from '../../src/config/loader.js';
 
 const REPO_ROOT = resolve(import.meta.dirname, '..', '..');
@@ -28,6 +28,16 @@ const BASE = (country: string, extra: string, mapping = '  registration: { field
   `id: t\nlabel: t\ncountry: ${country}\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { register: register.csv }\nprimary: register\ndelimiter: ','\n${extra}source_id: ID\nregistration: ID\nmapping:\n${mapping}`;
 
 describe('loadSourceConfig', () => {
+  it('rejects an in-root link whose source config resolves outside the repository', () => {
+    const link = tmpConfig('outside-source.yaml');
+    symlinkSync('/dev/null', link);
+    try {
+      expect(() => loadSourceConfig(link)).toThrow(/outside sandbox/i);
+    } finally {
+      unlinkSync(link);
+    }
+  });
+
   it('loads a multi-file config with joins, a non-utf8 encoding and request headers', () => {
     const config = loadInline(
       '_test_multi_file.yaml',
@@ -538,7 +548,7 @@ describe('loadSourceConfig', () => {
     );
     try {
       expect(() => loadSourceConfig(tmp)).toThrow(
-        /constant cannot be combined with transform, array_transform, lookup, or default/
+        /constant cannot be combined with transform, array_transform, lookup, null_values, or default/
       );
     } finally {
       unlinkSync(tmp);
@@ -1174,5 +1184,81 @@ describe('loadSourceConfig — download.manual', () => {
       )
     );
     expect(config.record_count?.pattern).toBe('(\\d+)');
+  });
+});
+
+describe('loadSourceConfig — download.allowed_origins', () => {
+  const yaml = (download: string, extra = ''): string =>
+    `id: t\nlabel: t\ncountry: SG\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/page\n  format: file\n  entries: { register: r }\n${download}primary: register\ndelimiter: ','\nformat: csv\n${extra}source_id: ID\nregistration: ID\nmapping:\n  registration: { field: ID }\n`;
+  const load = (body: string): ReturnType<typeof loadSourceConfig> => {
+    const tmp = tmpConfig('_test_origins.yaml');
+    writeFileSync(tmp, body);
+    try {
+      return loadSourceConfig(tmp);
+    } finally {
+      unlinkSync(tmp);
+    }
+  };
+
+  it('accepts HTTPS origins', () => {
+    const config = load(yaml('  allowed_origins: [https://cdn.example.com]\n'));
+    expect(config.download.allowed_origins).toEqual(['https://cdn.example.com']);
+  });
+
+  it.each([
+    ['plain http', 'http://cdn.example.com'],
+    ['a path', 'https://cdn.example.com/files'],
+    ['a trailing slash', 'https://cdn.example.com/'],
+    ['userinfo', 'https://user:pw@cdn.example.com'],
+    ['a non-URL', 'cdn.example.com'],
+  ])('rejects %s', (_label, origin) => {
+    expect(() => load(yaml(`  allowed_origins: ['${origin}']\n`))).toThrow(
+      /allowed_origins|origin|url/i
+    );
+  });
+
+  it('rejects an empty list', () => {
+    expect(() => load(yaml('  allowed_origins: []\n'))).toThrow();
+  });
+
+  it('rejects allowed_origins on a download.manual source', () => {
+    expect(() =>
+      load(yaml('  manual: true\n  allowed_origins: [https://cdn.example.com]\n'))
+    ).toThrow(/download\.manual requires/);
+  });
+
+  it('rejects download.manual combined with paused', () => {
+    expect(() => load(yaml('  manual: true\n', 'paused: true\n'))).toThrow(
+      /manual cannot be combined with paused/
+    );
+  });
+});
+
+describe('loadSourceConfig — mapping and join merge guards', () => {
+  const load = (body: string): ReturnType<typeof loadSourceConfig> => {
+    const tmp = tmpConfig('_test_guards.yaml');
+    writeFileSync(tmp, body);
+    try {
+      return loadSourceConfig(tmp);
+    } finally {
+      unlinkSync(tmp);
+    }
+  };
+  const head = `id: t\nlabel: t\ncountry: CL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt, j: j.txt }\nprimary: f\ndelimiter: ','\nsource_id: ID\nregistration: ID\n`;
+
+  it('rejects null_values on a constant mapping', () => {
+    expect(() =>
+      load(
+        `${head}mapping:\n  registration: { field: ID }\n  owner.country: { constant: CL, null_values: [none] }\n`
+      )
+    ).toThrow(/constant cannot be combined/);
+  });
+
+  it('rejects a join merge path declared in both fields and set_on_merge', () => {
+    expect(() =>
+      load(
+        `${head}joins:\n  - name: j\n    file: j\n    key: K\n    on: ID\n    merge_duplicates:\n      fields: [NAME]\n      set_on_merge: { NAME: STAMPED }\nmapping:\n  registration: { field: ID }\n`
+      )
+    ).toThrow(/both fields and set_on_merge/);
   });
 });

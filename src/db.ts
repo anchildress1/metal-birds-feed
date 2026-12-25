@@ -15,11 +15,10 @@ const bySourceId = (a: Aircraft, b: Aircraft): number => {
 };
 
 // Fingerprint over the sorted records, independent of SQLite's byte layout (unstable run to run).
-// upstream_hash (pipeline.ts) must not salt: a schema bump would read as a new publication and
-// reset the staleness clock. Only writer.ts salts, for content_hash.
-export const hashRecords = (records: Map<string, Aircraft>, salt = ''): string => {
+// Unsalted: upstream_hash must not move on a schema bump, or it would read as a new publication
+// and reset the staleness clock. content_hash is the salted one (hashArtifact).
+export const hashRecords = (records: Map<string, Aircraft>): string => {
   const hash = createHash('sha256');
-  if (salt !== '') hash.update(`${salt}\0`);
   for (const record of [...records.values()].sort(bySourceId)) {
     hash.update(`${record.source_id}\0${JSON.stringify(record)}\n`);
   }

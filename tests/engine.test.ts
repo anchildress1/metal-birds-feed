@@ -967,6 +967,36 @@ describe('engine — negative and edge cases', () => {
     }
   });
 
+  it('maps a blank cell to null before the lookup, not to its default', async () => {
+    const config: SourceConfig = {
+      id: 'synthetic-blank-lookup',
+      label: 'synthetic',
+      country: 'US',
+      language: 'en',
+      encoding: 'utf8',
+      download: { url: 'https://example.com/x.zip', format: 'zip', entries: { primary: 'p.csv' } },
+      primary: 'primary',
+      delimiter: ',',
+      trim_all: true,
+      format: 'csv',
+      joins: [],
+      source_id: 'ID',
+      registration: 'REG',
+      mapping: {
+        registration: { field: 'REG' },
+        'owner.kind': {
+          field: 'KIND',
+          lookup: { individual: 'individual' },
+          default: 'corporation',
+        },
+      },
+    };
+    const files = new Map([['primary', Buffer.from('ID,REG,KIND\n1,N1,\n2,N2,mystery\n', 'utf8')]]);
+    const { records } = await mapRows(config, files);
+    expect(records.get('1')?.owner.kind).toBeNull();
+    expect(records.get('2')?.owner.kind).toBe('corporation');
+  });
+
   it('fails the run when a declared join matches zero rows', async () => {
     const config: SourceConfig = {
       id: 'synthetic-join-miss',

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { resolve, isAbsolute, relative } from 'node:path';
 import { load } from 'js-yaml';
 import { z } from 'zod';
@@ -83,8 +83,12 @@ const FieldMappingSchema = z
       (v.transform === undefined &&
         v.array_transform === undefined &&
         v.lookup === undefined &&
+        v.null_values === undefined &&
         v.default === undefined),
-    { message: 'constant cannot be combined with transform, array_transform, lookup, or default' }
+    {
+      message:
+        'constant cannot be combined with transform, array_transform, lookup, null_values, or default',
+    }
   )
   .refine((v) => v.transform === undefined || v.field !== undefined, {
     message: 'transform requires field',
@@ -125,6 +129,20 @@ const SourceConfigSchema = z
         ca_file: z
           .string()
           .regex(/^[a-z0-9-]+\.pem$/, 'download.ca_file must be a bare .pem filename')
+          .optional(),
+        allowed_origins: z
+          .array(
+            z
+              .url()
+              .refine(
+                (url) =>
+                  url.startsWith('https://') && URL.canParse(url) && new URL(url).origin === url,
+                {
+                  message: 'download.allowed_origins entries must be HTTPS origins',
+                }
+              )
+          )
+          .min(1)
           .optional(),
         discover_url: z.url().optional(),
         discover_pattern: z
@@ -172,10 +190,11 @@ const SourceConfigSchema = z
             d.prime_url === undefined &&
             d.discover_url === undefined &&
             d.ca_file === undefined &&
+            d.allowed_origins === undefined &&
             d.headers === undefined),
         {
           message:
-            'download.manual requires format "file" and no method, headers, prime_url, ca_file, or discover_url',
+            'download.manual requires format "file" and no method, headers, prime_url, ca_file, allowed_origins, or discover_url',
         }
       ),
     primary: z.string().min(1),
@@ -258,6 +277,14 @@ const SourceConfigSchema = z
               fields: z.array(z.string().min(1)).min(1),
               separator: z.string().min(1).optional(),
               set_on_merge: z.record(z.string().min(1), z.string().min(1)).optional(),
+            })
+            // Same overlap as the primary's merge: the stamp would overwrite the concatenation.
+            .superRefine((m, ctx) => {
+              for (const column of m.fields.filter((f) => f in (m.set_on_merge ?? {})))
+                ctx.addIssue({
+                  code: 'custom',
+                  message: `joins[].merge_duplicates column "${column}" is in both fields and set_on_merge; the stamp would overwrite the concatenated values`,
+                });
             })
             .optional(),
         })
@@ -412,6 +439,11 @@ const SourceConfigSchema = z
   .refine((c) => new Set(c.joins.map((j) => j.name)).size === c.joins.length, {
     message: 'joins[].name values must be unique',
   })
+  // Pausing leaves the scheduled refresh; a manual source's stored copy is what lets a slice
+  // version bump regenerate it unattended, and a paused source cannot.
+  .refine((c) => c.download.manual !== true || c.paused !== true, {
+    message: 'download.manual cannot be combined with paused',
+  })
   // The count endpoint is a live request to the same walled host the drop exists to avoid, and its
   // total would describe today's register rather than the dropped file's.
   .refine((c) => c.download.manual !== true || c.record_count?.url === undefined, {
@@ -436,7 +468,12 @@ function safePath(rel: string): string {
   if (relFromRoot.startsWith('..') || isAbsolute(relFromRoot)) {
     throw new Error(`Path outside sandbox: ${abs}`);
   }
-  return abs;
+  const canonical = realpathSync(abs);
+  const canonicalRel = relative(realpathSync(ROOT), canonical);
+  if (canonicalRel.startsWith('..') || isAbsolute(canonicalRel)) {
+    throw new Error(`Path outside sandbox: ${abs}`);
+  }
+  return canonical;
 }
 
 export function loadSourceConfig(relPath: string): SourceConfig {

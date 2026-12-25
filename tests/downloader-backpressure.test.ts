@@ -18,14 +18,12 @@ const createParser = () =>
     },
     final(callback) {
       finalize();
-      parser.emit(
-        'entry',
-        Object.assign(new PassThrough(), {
-          path: 'MASTER.txt',
-          vars: { flags: 0, crc32: crc32(entryBytes) },
-          buffer: () => Promise.resolve(entryBytes),
-        })
-      );
+      const entry = Object.assign(new PassThrough(), {
+        path: 'MASTER.txt',
+        vars: { flags: 0, crc32: crc32(entryBytes) },
+      });
+      entry.end(entryBytes);
+      parser.emit('entry', entry);
       // unzipper ends its readable side only on the end-of-central-directory record.
       parser.push(null);
       callback();

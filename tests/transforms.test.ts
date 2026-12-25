@@ -91,6 +91,8 @@ describe('applyScalar', () => {
     it('returns null for zero speed', () =>
       expect(applyScalar('mph_to_ktas_or_null', '0')).toBeNull());
     it('returns null for empty', () => expect(applyScalar('mph_to_ktas_or_null', '')).toBeNull());
+    it('returns null for a unit-suffixed cell rather than reading its prefix', () =>
+      expect(applyScalar('mph_to_ktas_or_null', '180 mph')).toBeNull());
     it('returns null for negative', () =>
       expect(applyScalar('mph_to_ktas_or_null', '-10')).toBeNull());
     it('rounds to one decimal', () =>
@@ -352,6 +354,8 @@ describe('applyCompound', () => {
   describe('tc_airframe', () => {
     it('maps Aeroplane + 1 engine to fixed-wing-single-engine', () =>
       expect(applyCompound('tc_airframe', ['Aeroplane', '1'])).toBe('fixed-wing-single-engine'));
+    it('returns null for an engine count with trailing text', () =>
+      expect(applyCompound('tc_airframe', ['Aeroplane', '2x'])).toBeNull());
     it('maps Aeroplane + 2 engines to fixed-wing-multi-engine', () =>
       expect(applyCompound('tc_airframe', ['Aeroplane', '2'])).toBe('fixed-wing-multi-engine'));
     it('maps Aeroplane + 4 engines to fixed-wing-multi-engine', () =>
@@ -1131,6 +1135,11 @@ describe('hr_ccaa_registration', () => {
 
 describe('hr_ccaa_owner_country', () => {
   const run = (v: string): string | null => applyScalar('hr_ccaa_owner_country', v);
+
+  it.each(['constructor', 'toString', '__proto__'])(
+    'returns null for the Object.prototype member %s',
+    (v) => expect(run(`Zagreb, ${v}`)).toBeNull()
+  );
 
   it.each([
     ['Ireland', 'IE'],

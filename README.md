@@ -35,7 +35,7 @@ Two guides cover the whole path — accounts, credentials, first pull, local fee
 
 ## Working with AI agents
 
-- [AGENTS.md](AGENTS.md) holds the rules every coding agent follows here: source posture, engine invariants, commit and branch conventions. `CLAUDE.md` just points at it.
+- [AGENTS.md](AGENTS.md) holds the rules every coding agent follows here: source posture, engine invariants, commit conventions. `CLAUDE.md` just points at it.
 - [`.agents/skills/setup-metal-birds-feed/`](.agents/skills/setup-metal-birds-feed/SKILL.md) is the setup skill behind [docs/getting-started-with-ai.md](docs/getting-started-with-ai.md). Codex reads it from `.agents/`; `.claude/skills/` holds a symlink so Claude Code finds the same file.
 
 ## How it works

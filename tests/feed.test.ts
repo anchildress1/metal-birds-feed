@@ -1,10 +1,10 @@
 import { describe, it, expect, spyOn } from 'bun:test';
 import { Database } from 'bun:sqlite';
 import type { Aircraft } from '../src/schema.js';
+import { registrationKey } from '../src/registration.js';
 import {
   toFeedRows,
   mergeFeedRows,
-  registrationKey,
   buildFeedDb,
   hashFeedRows,
   FeedSliceSchema,
@@ -13,6 +13,7 @@ import {
   type FeedRow,
   type FeedSlice,
   type SliceRow,
+  FEED_DB_VERSION,
 } from '../src/feed.js';
 import type { HistorySummary } from '../src/history.js';
 
@@ -666,6 +667,7 @@ describe('buildFeedDb', () => {
     const db = Database.deserialize(buildFeedDb([]));
     try {
       expect(db.query('PRAGMA user_version').get()).toEqual({ user_version: 11 });
+      expect(FEED_DB_VERSION).toBe(11);
     } finally {
       db.close();
     }

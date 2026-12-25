@@ -166,6 +166,7 @@ export interface DownloadConfig {
   // copy. Storing rather than pausing lets a schema bump regenerate the slice unattended.
   manual?: boolean;
   ca_file?: string;
+  allowed_origins?: string[];
   discover_url?: string;
   discover_pattern?: string;
 }

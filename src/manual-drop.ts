@@ -5,7 +5,7 @@ import { loadSourceConfig } from './config/loader.js';
 import { mapRows } from './engine.js';
 import { assertRecordCountForWrite, R2ArtifactWriter } from './writer.js';
 import { log } from './logger.js';
-import { requireEnv } from './env.js';
+import { r2ConfigFromEnv, validateSourceId } from './env.js';
 
 // Register files carry owner addresses before mapping drops them; confining drops to one ignored
 // directory keeps them out of anything git might stage.
@@ -30,23 +30,14 @@ export const resolveDropPath = (input: string, root = resolve('.')): string => {
 
 /** @returns the number of records the file maps to. */
 export async function ingest(sourceId: string, file: string, dryRun: boolean): Promise<number> {
-  if (sourceId.includes('..') || sourceId.includes('/') || sourceId.includes('\\'))
-    throw new Error(`Path traversal rejected: ${sourceId}`);
+  validateSourceId(sourceId);
   const config = loadSourceConfig(resolve('sources', `${sourceId}.yaml`));
   if (config.download.manual !== true)
     throw new Error(`${sourceId} is not a download.manual source; \`make refresh\` fetches it`);
 
   const bytes = await readFile(resolveDropPath(file));
   const [alias] = Object.keys(config.download.entries);
-  const writer = new R2ArtifactWriter(
-    {
-      accountId: requireEnv('MBF_R2_ACCOUNT_ID'),
-      accessKeyId: requireEnv('MBF_R2_ACCESS_KEY_ID'),
-      secretAccessKey: requireEnv('MBF_R2_SECRET_ACCESS_KEY'),
-      bucketName: requireEnv('MBF_R2_BUCKET_NAME'),
-    },
-    dryRun
-  );
+  const writer = new R2ArtifactWriter(r2ConfigFromEnv(), dryRun);
   // The forced refresh after a store maps the same bytes; the shared cache bills them once.
   const { records, stats } = await mapRows(
     config,

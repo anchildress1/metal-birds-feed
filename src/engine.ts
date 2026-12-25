@@ -920,6 +920,8 @@ function resolveScalar(row: Row, mapping: FieldMapping, source: string): string 
   if (transformed === null) return mapping.default ?? null;
 
   if (mapping.lookup) {
+    // A blank cell is absence, not an unmatched code: it must not take `default` either.
+    if (transformed === '') return null;
     return resolveLookup(transformed, mapping.lookup, mapping.default, field, source);
   }
 

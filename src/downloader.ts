@@ -9,11 +9,14 @@ import type { DownloadConfig } from './types/config.js';
 import { log } from './logger.js';
 import { retry, type RetryOptions } from './retry.js';
 
-export type { RetryOptions };
-
 // At or above this size (or with no Content-Length) the ZIP streams from the response instead of
 // buffering, capping memory at the wanted entries.
 export const STREAM_THRESHOLD_BYTES = 256 * 1024 * 1024;
+
+// Hard ceiling on bytes read off the wire and on each inflated entry. A register that outgrows it
+// fails the run, not the worker: raise it deliberately rather than let a hostile or broken
+// upstream exhaust memory.
+export const MAX_DOWNLOAD_BYTES = 1024 * 1024 * 1024;
 
 // Most 4xx (e.g. 404 moved file) are permanent — retrying wastes the daily run. Only statuses
 // that can heal on their own (timeouts 408/425, rate limit 429, server-side 5xx) earn a retry.
@@ -30,6 +33,59 @@ class RetryableResponse extends Error {
 // wrong entry path fails fast instead of re-downloading the archive per attempt.
 class TerminalError extends Error {}
 
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+const MAX_REDIRECTS = 20;
+// One deadline per attempt, body read included: a stalled origin must fail and retry rather than
+// hold the job until its timeout.
+const REQUEST_TIMEOUT_MS = 15 * 60 * 1000;
+
+function approvedUrl(url: string, origins: string[]): URL {
+  // A malformed Location or captured URL is deterministic: retrying it only repeats the failure.
+  const target = URL.parse(url);
+  if (
+    target === null ||
+    target.protocol !== 'https:' ||
+    target.username ||
+    target.password ||
+    !origins.includes(target.origin)
+  )
+    throw new TerminalError('Registry request destination is not an approved HTTPS origin');
+  return target;
+}
+
+async function fetchApproved(
+  url: string,
+  init: BunFetchRequestInit,
+  origins: string[]
+): Promise<Response> {
+  let target = approvedUrl(url, origins);
+  let request: BunFetchRequestInit = {
+    ...init,
+    redirect: 'manual',
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  };
+  // Each Location depends on the preceding response and must be checked before the next request.
+  for (let hops = 0; ; hops++) {
+    const response = await fetch(target.href, request);
+    const location = REDIRECT_STATUSES.has(response.status)
+      ? response.headers.get('location')
+      : null;
+    if (location === null) return response;
+    await response.body?.cancel();
+    if (hops === MAX_REDIRECTS) throw new TerminalError('Too many registry redirects');
+
+    const next = approvedUrl(URL.parse(location, target.href)?.href ?? location, origins);
+    const headers = new Headers(request.headers);
+    if (next.origin !== target.origin && (headers.has('Cookie') || headers.has('Authorization')))
+      throw new TerminalError('Refusing to redirect registry credentials across origins');
+    if (request.method === 'POST' && [301, 302, 303].includes(response.status)) {
+      headers.delete('Content-Type');
+      request = { ...request, method: 'GET', body: undefined, headers };
+    }
+    target = next;
+  }
+}
+
 // Retries headers AND body read: a connection dropping mid-stream after a 200 is retried, not just
 // the handshake. Composes a caller's onRetry rather than clobbering it.
 const readWithRetry = async <T>(
@@ -37,13 +93,15 @@ const readWithRetry = async <T>(
   init: BunFetchRequestInit,
   label: string,
   read: (res: Response) => Promise<T>,
-  opts: RetryOptions
+  opts: RetryOptions,
+  origins: string[] = [new URL(url).origin]
 ): Promise<T> => {
   try {
     return await retry(
       async () => {
-        const res = await fetch(url, init);
+        const res = await fetchApproved(url, init, origins);
         if (!res.ok) {
+          await res.body?.cancel();
           if (RETRYABLE_STATUS.has(res.status)) throw new RetryableResponse(res);
           throw new TerminalError(`${label}: ${res.status} ${res.statusText}`);
         }
@@ -99,33 +157,42 @@ export async function fetchPublishedTotal(
 
 export async function download(
   config: DownloadConfig,
-  opts: RetryOptions = {}
+  opts: RetryOptions = {},
+  maxBytes = MAX_DOWNLOAD_BYTES
 ): Promise<Map<string, Buffer>> {
   const start = Date.now();
   const cookie = await primeCookies(config, opts);
   const url = await resolveDownloadUrl(config, opts, cookie);
+  const init = buildRequestInit(config, url, cookie);
+  const origins = [new URL(config.url).origin, ...(config.allowed_origins ?? [])];
+  if (config.discover_url) origins.push(new URL(config.discover_url).origin);
   log('info', 'download_start', { url });
 
   // Extraction happens inside the retry so a body stream that drops mid-download is retried as
   // a whole request, in stream mode as much as in buffer mode.
   const files = await readWithRetry(
     url,
-    buildRequestInit(config, url, cookie),
+    init,
     'Download failed',
     async (res) => {
-      if (config.format === 'file') {
-        return extractFile(Buffer.from(await res.arrayBuffer()), config.entries);
-      }
       const contentLength = contentLengthOf(res);
+      if (config.format === 'file') {
+        return extractFile(await readBounded(res, contentLength, maxBytes), config.entries);
+      }
       const mode =
         contentLength !== null && contentLength < STREAM_THRESHOLD_BYTES ? 'buffer' : 'stream';
       log('info', 'download_mode', { url, mode, content_length: contentLength });
       if (mode === 'buffer') {
-        return extractZip(Buffer.from(await res.arrayBuffer()), config.entries);
+        return extractZip(
+          await readBounded(res, contentLength, maxBytes),
+          config.entries,
+          maxBytes
+        );
       }
-      return extractZipStream(res, config.entries);
+      return extractZipStream(res, config.entries, maxBytes);
     },
-    opts
+    opts,
+    origins
   );
   log('info', 'download_complete', {
     url,
@@ -135,12 +202,63 @@ export async function download(
   return files;
 }
 
-// Absent or unparseable Content-Length reads as unknown size → the caller streams to stay safe.
+// Absent or unparseable Content-Length reads as unknown size → the caller streams to stay safe. So
+// does a content-encoded body: its length is the compressed size, and the runtime inflates it
+// past any cap derived from that header.
 const contentLengthOf = (res: Response): number | null => {
+  const encoding = res.headers.get('content-encoding');
+  if (encoding !== null && encoding.toLowerCase() !== 'identity') return null;
   const raw = res.headers.get('content-length');
   const bytes = raw === null ? Number.NaN : Number(raw);
   return Number.isFinite(bytes) ? bytes : null;
 };
+
+const overLimit = (what: string, max: number): TerminalError =>
+  new TerminalError(`${what} exceeds the ${max}-byte download limit`);
+
+// A declared size within the limit is trusted: HTTP framing stops the body at Content-Length, so
+// one arrayBuffer() read cannot overshoot it. An undeclared or oversized body is counted chunk by
+// chunk and aborted at the limit.
+const readBounded = async (
+  res: Response,
+  contentLength: number | null,
+  max: number
+): Promise<Buffer> => {
+  if (contentLength !== null && contentLength <= max) return Buffer.from(await res.arrayBuffer());
+  if (!res.body) throw new TerminalError('Download failed: response has no body to read');
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  // Inherently sequential: each chunk must be counted before the next is pulled.
+  for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
+    const bytes: unknown = chunk.value;
+    if (!(bytes instanceof Uint8Array))
+      throw new TerminalError('Download failed: response body yielded a non-byte chunk');
+    total += bytes.byteLength;
+    if (total > max) {
+      // A dead socket can reject cancellation; the limit error is the one worth reporting.
+      await reader.cancel().catch(() => {});
+      throw overLimit('Response body', max);
+    }
+    chunks.push(bytes);
+  }
+  return Buffer.concat(chunks);
+};
+
+// Counts inflated bytes, not compressed ones: a small archive can expand far past the wire size.
+const collectBounded = (stream: Readable, path: string, max: number): Promise<Buffer> =>
+  new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let total = 0;
+    stream
+      .on('data', (chunk: Buffer) => {
+        total += chunk.length;
+        if (total > max) stream.destroy(overLimit(`ZIP entry "${path}"`, max));
+        else chunks.push(chunk);
+      })
+      .on('end', () => resolve(Buffer.concat(chunks)))
+      .on('error', reject);
+  });
 
 const buildRequestInit = (
   config: DownloadConfig,
@@ -214,7 +332,7 @@ const resolveDownloadUrl = async (
   // Matching happens inside the retry: a 200 bot-challenge page, a stale CDN variant, or an
   // unhydrated fragment is retryable like a dropped connection. Only a matched-but-uncaptured pattern
   // (a config bug) stays terminal.
-  const resolved = await readWithRetry<string>(
+  return readWithRetry(
     discoverUrl,
     {
       headers: withCookie(config.headers, cookie, discoverUrl, config.prime_url),
@@ -235,12 +353,11 @@ const resolveDownloadUrl = async (
           `Discovery pattern matched on ${discoverUrl} but captured no URL (pattern needs a capture group)`
         );
       }
-      return new URL(captured, discoverUrl).toString();
+      return new URL(captured, res.url || discoverUrl).toString();
     },
-    opts
+    opts,
+    [new URL(discoverUrl).origin, ...(config.allowed_origins ?? [])]
   );
-  log('info', 'discover_complete', { resolved });
-  return resolved;
 };
 
 const extractFile = (buf: Buffer, entries: Record<string, string>): Map<string, Buffer> => {
@@ -252,7 +369,8 @@ const extractFile = (buf: Buffer, entries: Record<string, string>): Map<string, 
 
 async function extractZip(
   buf: Buffer,
-  entries: Record<string, string>
+  entries: Record<string, string>,
+  maxBytes: number
 ): Promise<Map<string, Buffer>> {
   const wanted = new Map(Object.entries(entries).map(([alias, path]) => [path, alias]));
   const result = new Map<string, Buffer>();
@@ -261,28 +379,13 @@ async function extractZip(
   await Promise.all(
     dir.files
       .filter((f) => wanted.has(f.path))
-      .map(
-        (f) =>
-          new Promise<void>((resolve, reject) => {
-            const chunks: Buffer[] = [];
-            f.stream()
-              .on('data', (c: Buffer) => chunks.push(c))
-              .on('end', () => {
-                try {
-                  const alias = wanted.get(f.path);
-                  if (alias) {
-                    const buf = Buffer.concat(chunks);
-                    assertEntryCrc(buf, f.crc32, f.path);
-                    result.set(alias, buf);
-                  }
-                  resolve();
-                } catch (err) {
-                  reject(err instanceof Error ? err : new Error(String(err)));
-                }
-              })
-              .on('error', reject);
-          })
-      )
+      .map(async (f) => {
+        const alias = wanted.get(f.path);
+        if (!alias) return;
+        const entry = await collectBounded(f.stream(), f.path, maxBytes);
+        assertEntryCrc(entry, f.crc32, f.path);
+        result.set(alias, entry);
+      })
   );
 
   assertAllEntries(
@@ -296,7 +399,8 @@ async function extractZip(
 
 async function extractZipStream(
   res: Response,
-  entries: Record<string, string>
+  entries: Record<string, string>,
+  maxBytes: number
 ): Promise<Map<string, Buffer>> {
   if (!res.body) throw new TerminalError('Download failed: response has no body to stream');
 
@@ -317,7 +421,7 @@ async function extractZipStream(
     seen.push(entry.path);
     const alias = wanted.get(entry.path);
     if (alias) {
-      pending.push(bufferEntry(entry, alias, result));
+      pending.push(bufferEntry(entry, alias, result, maxBytes));
     } else {
       entry.autodrain();
     }
@@ -326,11 +430,16 @@ async function extractZipStream(
   // Bun's fromWeb adapter can lose source errors. Keep explicit reader ownership so a
   // parser failure cancels even a pending network read and releases the response lock.
   const reader = res.body.getReader();
+  let received = 0;
   const source = new Readable({
     highWaterMark: 0,
     read() {
       void reader.read().then(
-        ({ done, value }) => this.push(done ? null : value),
+        ({ done, value }) => {
+          received += value instanceof Uint8Array ? value.byteLength : 0;
+          if (received > maxBytes) this.destroy(overLimit('Response body', maxBytes));
+          else this.push(done ? null : value);
+        },
         (err: unknown) => this.destroy(err instanceof Error ? err : new Error(String(err)))
       );
     },
@@ -388,9 +497,10 @@ async function extractZipStream(
 const bufferEntry = async (
   entry: Entry,
   alias: string,
-  result: Map<string, Buffer>
+  result: Map<string, Buffer>,
+  maxBytes: number
 ): Promise<void> => {
-  const buf = await entry.buffer();
+  const buf = await collectBounded(entry, entry.path, maxBytes);
   if (!(entry.vars.flags & 0x08)) assertEntryCrc(buf, entry.vars.crc32, entry.path);
   result.set(alias, buf);
 };

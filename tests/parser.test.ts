@@ -932,6 +932,24 @@ describe('shapeRows discarded-header width guard (html/xls/ods/xlsx shared path)
   });
 });
 
+describe('parseHtml — row wider than the declared columns', () => {
+  const opts = { encoding: 'utf8' as const, trim: true, columns: ['reg', 'owner'] };
+  const html = (cells: string[]): Buffer =>
+    Buffer.from(`<table><tr>${cells.map((c) => `<td>${c}</td>`).join('')}</tr></table>`, 'utf8');
+
+  it('rejects a populated cell past the last declared column', async () => {
+    await expect(parseHtml(html(['N1', 'Alice', 'extra']), opts)).rejects.toThrow(
+      /3 cells but only 2 columns/
+    );
+  });
+
+  it('accepts blank trailing cells past the last declared column', async () => {
+    expect(await parseHtml(html(['N1', 'Alice', '']), opts)).toEqual([
+      { reg: 'N1', owner: 'Alice' },
+    ]);
+  });
+});
+
 describe('parseHtml', () => {
   it('keeps cell text verbatim instead of coercing it to numbers or dates', async () => {
     const rows = await parseHtml(

@@ -12,6 +12,10 @@ download:
   # matches either. The register page lists exactly one such link.
   url: https://www.caas.gov.sg/industry/aircraft-operators/certificate-of-registration/
   format: file
+  # The register file is hosted on the isomer CDN, not the page's origin; without this the
+  # download fails the origin check.
+  allowed_origins:
+    - https://isomer-user-content.by.gov.sg
   discover_url: https://www.caas.gov.sg/industry/aircraft-operators/certificate-of-registration/
   discover_pattern: 'href="(https://isomer-user-content\.by\.gov\.sg/[^"]+Aircraft[-_]Register[^"]+\.xlsx)"'
   headers:

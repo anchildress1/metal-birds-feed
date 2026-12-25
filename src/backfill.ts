@@ -5,7 +5,7 @@ import { toRow } from './db.js';
 import { mapSnapshots, type Snapshot } from './engine.js';
 import { mergeHistory, type ArtifactRow } from './history.js';
 import { log } from './logger.js';
-import { r2ConfigFromEnv, validateSourceId } from './pipeline.js';
+import { r2ConfigFromEnv, validateSourceId } from './env.js';
 import { R2ArtifactWriter } from './writer.js';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;

@@ -79,7 +79,7 @@ export interface R2Config {
 
 // Caught up only when the schema version matches and lastModified is not after state's last_run: a
 // newer object is a partial run (write() succeeded, writeFeedRows/writeState failed) or an external
-// replacement, which a hash match cannot tell apart. Shared with pipeline.ts's cadence gate.
+// replacement, which a hash match cannot tell apart.
 export function isArtifactCaughtUp(
   header: { schemaVersion: number; lastModified: Date } | null,
   referenceState: SourceState | null
