@@ -1262,3 +1262,40 @@ describe('loadSourceConfig — mapping and join merge guards', () => {
     ).toThrow(/both fields and set_on_merge/);
   });
 });
+
+describe('loadSourceConfig — untranslated_fields', () => {
+  const load = (extra: string): ReturnType<typeof loadSourceConfig> => {
+    const tmp = tmpConfig('_test_untranslated.yaml');
+    writeFileSync(
+      tmp,
+      `id: t\nlabel: t\ncountry: CL\nlanguage: es\n${extra}encoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nsource_id: ID\nregistration: ID\nmapping:\n  registration: { field: ID }\n`
+    );
+    try {
+      return loadSourceConfig(tmp);
+    } finally {
+      unlinkSync(tmp);
+    }
+  };
+
+  it('accepts translatable field names', () => {
+    expect(load('untranslated_fields: [operational_classes]\n').untranslated_fields).toEqual([
+      'operational_classes',
+    ]);
+  });
+
+  it('rejects a name that is not a translatable field', () => {
+    expect(() => load('untranslated_fields: [owner_name]\n')).toThrow();
+  });
+
+  it('rejects an empty list', () => {
+    expect(() => load('untranslated_fields: []\n')).toThrow();
+  });
+
+  it.each([
+    ['cl-dgac', 'operational_classes'],
+    ['es-aesa', 'airworthiness_class'],
+    ['no-caa', 'operational_classes'],
+  ] as const)('keeps %s from re-translating what its mapping renders in English', (id, field) => {
+    expect(loadSourceConfig(`sources/${id}.yaml`).untranslated_fields).toEqual([field]);
+  });
+});

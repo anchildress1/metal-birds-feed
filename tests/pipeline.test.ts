@@ -390,8 +390,7 @@ describe('run', () => {
 
     expect(mockLocalizeRecords).toHaveBeenCalledWith(
       expect.anything(),
-      'faa',
-      'en',
+      expect.objectContaining({ id: 'faa', language: 'en' }),
       expect.anything(),
       expect.any(Boolean),
       allow
@@ -415,8 +414,7 @@ describe('run', () => {
 
     expect(mockLocalizeRecords).toHaveBeenCalledWith(
       mapped,
-      'faa',
-      'en',
+      expect.objectContaining({ id: 'faa', language: 'en' }),
       expect.anything(),
       false,
       // allowPrune: no prior state in this fixture, so there is no truncation to guard against

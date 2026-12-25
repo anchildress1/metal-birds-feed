@@ -137,7 +137,11 @@ describe('localizeRecords', () => {
     const records = new Map([['1', make('1')]]);
     const { writer, readTranslationCache } = fakeWriter();
 
-    const { records: result, stats } = await localizeRecords(records, 'br-anac', 'pt', writer);
+    const { records: result, stats } = await localizeRecords(
+      records,
+      { id: 'br-anac', language: 'pt' },
+      writer
+    );
 
     expect(stats).toEqual({ candidates: 0, cache_hits: 0, translated: 0, failed: 0 });
     expect(readTranslationCache).not.toHaveBeenCalled();
@@ -151,7 +155,11 @@ describe('localizeRecords', () => {
     translateBatch.mockImplementation(ok([[hash, 'Aircraft exported']]));
     const { writer, writeTranslationCache } = fakeWriter();
 
-    const { records: result, stats } = await localizeRecords(records, 'br-anac', 'pt', writer);
+    const { records: result, stats } = await localizeRecords(
+      records,
+      { id: 'br-anac', language: 'pt' },
+      writer
+    );
 
     expect(stats).toEqual({ candidates: 1, cache_hits: 0, translated: 1, failed: 0 });
     expect(result.get('1')!.cancellation_reason).toBe('Aircraft exported');
@@ -175,7 +183,11 @@ describe('localizeRecords', () => {
     translateBatch.mockImplementation(ok([[hash, 'Aircraft exported']]));
     const { writer } = fakeWriter();
 
-    const { records: success } = await localizeRecords(records, 'br-anac', 'pt', writer);
+    const { records: success } = await localizeRecords(
+      records,
+      { id: 'br-anac', language: 'pt' },
+      writer
+    );
     expect(success.get('1')!.cancellation_reason).toBe('Aircraft exported');
     expect(success.get('1')!.cancellation_reason_source_text).toBe('AERONAVE EXPORTADA');
 
@@ -183,7 +195,11 @@ describe('localizeRecords', () => {
       Promise.resolve({ translated: new Map(), errors: [new Error('x')] })
     );
     const { writer: writer2 } = fakeWriter();
-    const { records: failure } = await localizeRecords(records, 'br-anac', 'pt', writer2);
+    const { records: failure } = await localizeRecords(
+      records,
+      { id: 'br-anac', language: 'pt' },
+      writer2
+    );
     expect(failure.get('1')!.cancellation_reason).toBe('AERONAVE EXPORTADA');
     expect(failure.get('1')!.cancellation_reason_source_text).toBe('AERONAVE EXPORTADA');
   });
@@ -208,7 +224,11 @@ describe('localizeRecords', () => {
     );
     const { writer, writeTranslationCache } = fakeWriter();
 
-    const { records: result, stats } = await localizeRecords(records, 'br-anac', 'pt', writer);
+    const { records: result, stats } = await localizeRecords(
+      records,
+      { id: 'br-anac', language: 'pt' },
+      writer
+    );
 
     // Pre-flight write, then the landed chunk.
     expect(writeTranslationCache).toHaveBeenCalledTimes(2);
@@ -228,7 +248,7 @@ describe('localizeRecords', () => {
     translateBatch.mockImplementation(ok([[hash, 'Aircraft exported']]));
     const { writer, writeTranslationCache } = fakeWriter();
 
-    await localizeRecords(records, 'br-anac', 'pt', writer);
+    await localizeRecords(records, { id: 'br-anac', language: 'pt' }, writer);
 
     // The pre-flight write and the chunk's — the end-of-run write is what must not fire.
     expect(writeTranslationCache).toHaveBeenCalledTimes(2);
@@ -245,7 +265,7 @@ describe('localizeRecords', () => {
     translateBatch.mockImplementation(ok([[kept, 'Aircraft exported']]));
     const { writer, writeTranslationCache } = fakeWriter();
 
-    await localizeRecords(records, 'br-anac', 'pt', writer);
+    await localizeRecords(records, { id: 'br-anac', language: 'pt' }, writer);
 
     expect(writeTranslationCache).toHaveBeenLastCalledWith(
       'br-anac',
@@ -260,7 +280,7 @@ describe('localizeRecords', () => {
     translateBatch.mockImplementation(ok([]));
     const { writer, writeTranslationCache } = fakeWriter();
 
-    await localizeRecords(records, 'br-anac', 'pt', writer);
+    await localizeRecords(records, { id: 'br-anac', language: 'pt' }, writer);
 
     // Only the pre-flight write, carrying the cache exactly as read — no failure count recorded.
     expect(writeTranslationCache).toHaveBeenCalledTimes(1);
@@ -272,7 +292,7 @@ describe('localizeRecords', () => {
     const records = new Map([['1', make('1', { cancellation_reason: 'AERONAVE EXPORTADA' })]]);
     const { writer } = fakeWriter({}, { [hash]: MAX_TRANSLATION_ATTEMPTS });
 
-    const { stats } = await localizeRecords(records, 'br-anac', 'pt', writer);
+    const { stats } = await localizeRecords(records, { id: 'br-anac', language: 'pt' }, writer);
 
     // Booking it as a hit would drive failed to 0 and silence localize_partial_failure while the
     // artifact still carries source text.
@@ -284,7 +304,11 @@ describe('localizeRecords', () => {
     const records = new Map([['1', make('1', { cancellation_reason: 'AERONAVE EXPORTADA' })]]);
     const { writer } = fakeWriter({}, { [hash]: MAX_TRANSLATION_ATTEMPTS });
 
-    const { records: result, stats } = await localizeRecords(records, 'br-anac', 'pt', writer);
+    const { records: result, stats } = await localizeRecords(
+      records,
+      { id: 'br-anac', language: 'pt' },
+      writer
+    );
 
     expect(translateBatch).not.toHaveBeenCalled();
     expect(stats.translated).toBe(0);
@@ -301,7 +325,7 @@ describe('localizeRecords', () => {
       { [hash]: MAX_TRANSLATION_ATTEMPTS - 1 }
     );
 
-    await localizeRecords(records, 'br-anac', 'pt', writer);
+    await localizeRecords(records, { id: 'br-anac', language: 'pt' }, writer);
 
     expect(writeTranslationCache).toHaveBeenLastCalledWith(
       'br-anac',
@@ -319,7 +343,7 @@ describe('localizeRecords', () => {
       { [staleFailure]: 2 }
     );
 
-    await localizeRecords(records, 'br-anac', 'pt', writer, false, true);
+    await localizeRecords(records, { id: 'br-anac', language: 'pt' }, writer, false, true);
 
     expect(translateBatch).not.toHaveBeenCalled();
     expect(writeTranslationCache).toHaveBeenCalledWith(
@@ -340,7 +364,7 @@ describe('localizeRecords', () => {
       [hashTranslatable('cancellation_reason', 'MOTIVO C')]: 'Reason C',
     });
 
-    await localizeRecords(records, 'br-anac', 'pt', writer, false, true);
+    await localizeRecords(records, { id: 'br-anac', language: 'pt' }, writer, false, true);
 
     expect(writeTranslationCache).not.toHaveBeenCalled();
   });
@@ -356,7 +380,7 @@ describe('localizeRecords', () => {
 
     // allowPrune defaults false: a truncated upstream reaches here before writer.write can reject
     // it, and pruning against its short candidate set would discard paid translations for good.
-    await localizeRecords(records, 'br-anac', 'pt', writer);
+    await localizeRecords(records, { id: 'br-anac', language: 'pt' }, writer);
 
     expect(writeTranslationCache).not.toHaveBeenCalled();
   });
@@ -366,7 +390,7 @@ describe('localizeRecords', () => {
     const records = new Map([['1', make('1', { cancellation_reason: 'AERONAVE EXPORTADA' })]]);
     const { writer, writeTranslationCache } = fakeWriter({ [stale]: 'Old reason' });
 
-    await localizeRecords(records, 'br-anac', 'pt', writer, true, true);
+    await localizeRecords(records, { id: 'br-anac', language: 'pt' }, writer, true, true);
 
     expect(writeTranslationCache).not.toHaveBeenCalled();
   });
@@ -376,7 +400,11 @@ describe('localizeRecords', () => {
     const records = new Map([['1', make('1', { airworthiness_class: 'CA PADRAO' })]]);
     const { writer } = fakeWriter({ [hash]: 'Standard (cached)' });
 
-    const { records: result, stats } = await localizeRecords(records, 'br-anac', 'pt', writer);
+    const { records: result, stats } = await localizeRecords(
+      records,
+      { id: 'br-anac', language: 'pt' },
+      writer
+    );
 
     expect(stats).toEqual({ candidates: 1, cache_hits: 1, translated: 0, failed: 0 });
     expect(result.get('1')!.airworthiness_class).toBe('Standard (cached)');
@@ -392,7 +420,11 @@ describe('localizeRecords', () => {
     translateBatch.mockImplementation(ok([[hash, 'Aircraft exported']]));
     const { writer } = fakeWriter();
 
-    const { records: result, stats } = await localizeRecords(records, 'br-anac', 'pt', writer);
+    const { records: result, stats } = await localizeRecords(
+      records,
+      { id: 'br-anac', language: 'pt' },
+      writer
+    );
 
     expect(stats.candidates).toBe(1);
     expect(translateBatch).toHaveBeenCalledTimes(1);
@@ -410,7 +442,11 @@ describe('localizeRecords', () => {
     );
     const { writer, writeTranslationCache } = fakeWriter();
 
-    const { records: result, stats } = await localizeRecords(records, 'br-anac', 'pt', writer);
+    const { records: result, stats } = await localizeRecords(
+      records,
+      { id: 'br-anac', language: 'pt' },
+      writer
+    );
 
     expect(stats).toEqual({ candidates: 1, cache_hits: 0, translated: 0, failed: 1 });
     expect(result.get('1')!.cancellation_reason).toBe('AERONAVE EXPORTADA');
@@ -432,7 +468,11 @@ describe('localizeRecords', () => {
     translateBatch.mockImplementation(ok([[hashA, 'Aircraft exported']]));
     const { writer, writeTranslationCache } = fakeWriter();
 
-    const { records: result, stats } = await localizeRecords(records, 'br-anac', 'pt', writer);
+    const { records: result, stats } = await localizeRecords(
+      records,
+      { id: 'br-anac', language: 'pt' },
+      writer
+    );
 
     expect(stats).toEqual({ candidates: 2, cache_hits: 0, translated: 1, failed: 1 });
     expect(result.get('1')!.cancellation_reason).toBe('Aircraft exported');
@@ -456,7 +496,7 @@ describe('localizeRecords', () => {
     );
     const { writer, writeTranslationCache } = fakeWriter();
 
-    await localizeRecords(records, 'br-anac', 'pt', writer);
+    await localizeRecords(records, { id: 'br-anac', language: 'pt' }, writer);
 
     expect(writeTranslationCache).toHaveBeenCalledWith(
       'br-anac',
@@ -475,7 +515,11 @@ describe('localizeRecords', () => {
       new Error('R2 down')
     );
 
-    const { records: result, stats } = await localizeRecords(records, 'br-anac', 'pt', writer);
+    const { records: result, stats } = await localizeRecords(
+      records,
+      { id: 'br-anac', language: 'pt' },
+      writer
+    );
 
     expect(translateBatch).not.toHaveBeenCalled();
     expect(writeTranslationCache).not.toHaveBeenCalled();
@@ -496,7 +540,11 @@ describe('localizeRecords', () => {
     const logSpy = spyOn(console, 'log').mockImplementation(() => {});
 
     try {
-      const { records: result, stats } = await localizeRecords(records, 'br-anac', 'pt', writer);
+      const { records: result, stats } = await localizeRecords(
+        records,
+        { id: 'br-anac', language: 'pt' },
+        writer
+      );
 
       expect(translateBatch).not.toHaveBeenCalled();
       // One attempt, which failed — the gate must not retry into the batch it just refused.
@@ -519,7 +567,7 @@ describe('localizeRecords', () => {
     // reset — and re-bought — next run.
     const { writer, writeTranslationCache } = fakeWriter();
 
-    await localizeRecords(records, 'br-anac', 'pt', writer);
+    await localizeRecords(records, { id: 'br-anac', language: 'pt' }, writer);
 
     expect(writeTranslationCache.mock.calls[0]).toEqual(['br-anac', cacheEnvelope({})]);
   });
@@ -531,7 +579,11 @@ describe('localizeRecords', () => {
     const { writer } = fakeWriter();
     failWritesAfterPreflight(writer, new Error('R2 down'));
 
-    const { records: result } = await localizeRecords(records, 'br-anac', 'pt', writer);
+    const { records: result } = await localizeRecords(
+      records,
+      { id: 'br-anac', language: 'pt' },
+      writer
+    );
 
     expect(result.get('1')!.cancellation_reason).toBe('Aircraft exported');
   });
@@ -546,7 +598,11 @@ describe('localizeRecords', () => {
     const { writer } = fakeWriter();
     failWritesAfterPreflight(writer, error);
 
-    const { records: result } = await localizeRecords(records, 'br-anac', 'pt', writer);
+    const { records: result } = await localizeRecords(
+      records,
+      { id: 'br-anac', language: 'pt' },
+      writer
+    );
 
     expect(result.get('1')!.cancellation_reason).toBe('Aircraft exported');
   });
@@ -560,7 +616,11 @@ describe('localizeRecords', () => {
     translateBatch.mockImplementation(ok([[hash, 'Aircraft exported']]));
     const { writer } = fakeWriter();
 
-    const { records: result } = await localizeRecords(records, 'br-anac', 'pt', writer);
+    const { records: result } = await localizeRecords(
+      records,
+      { id: 'br-anac', language: 'pt' },
+      writer
+    );
 
     expect(result.get('1')!.cancellation_reason).toBe('Aircraft exported');
     expect(translateBatch).toHaveBeenCalledWith(
@@ -576,9 +636,9 @@ describe('localizeRecords', () => {
     const records = new Map([['1', make('1', { cancellation_reason: 'AERONAVE EXPORTADA' })]]);
     const { writer } = fakeWriter();
 
-    await expect(localizeRecords(records, 'br-anac', 'pt', writer)).rejects.toThrow(
-      'Missing required environment variable: GEMINI_API_KEY'
-    );
+    await expect(
+      localizeRecords(records, { id: 'br-anac', language: 'pt' }, writer)
+    ).rejects.toThrow('Missing required environment variable: GEMINI_API_KEY');
     expect(translateBatch).not.toHaveBeenCalled();
   });
 
@@ -594,9 +654,9 @@ describe('localizeRecords', () => {
 
     // A rejected key is a setup bug, not a runtime blip: it recurs identically every run, and
     // staleness cannot catch it because upstream_hash keeps advancing while the register publishes.
-    await expect(localizeRecords(records, 'br-anac', 'pt', writer)).rejects.toThrow(
-      /GEMINI_API_KEY rejected by Gemini/
-    );
+    await expect(
+      localizeRecords(records, { id: 'br-anac', language: 'pt' }, writer)
+    ).rejects.toThrow(/GEMINI_API_KEY rejected by Gemini/);
     // The pre-flight write precedes the Gemini call, so it still happens — but carries no results.
     expect(writeTranslationCache).toHaveBeenCalledTimes(1);
     expect(writeTranslationCache).toHaveBeenCalledWith('br-anac', cacheEnvelope({}));
@@ -608,8 +668,7 @@ describe('localizeRecords', () => {
 
     const { records: result, stats } = await localizeRecords(
       records,
-      'br-anac',
-      'pt',
+      { id: 'br-anac', language: 'pt' },
       writer,
       true
     );
@@ -626,7 +685,11 @@ describe('localizeRecords', () => {
     translateBatch.mockImplementation(ok([[hash, 'Aircraft exported']]));
     const { writer } = fakeWriter();
 
-    const { records: result } = await localizeRecords(records, 'br-anac', 'pt', writer);
+    const { records: result } = await localizeRecords(
+      records,
+      { id: 'br-anac', language: 'pt' },
+      writer
+    );
 
     expect(result.get('1')!.airworthiness_class).toBeNull();
   });
@@ -637,7 +700,11 @@ describe('localizeRecords', () => {
     translateBatch.mockImplementation(ok([[hash, 'Fiduciary lien']]));
     const { writer } = fakeWriter();
 
-    const { records: result, stats } = await localizeRecords(records, 'br-anac', 'pt', writer);
+    const { records: result, stats } = await localizeRecords(
+      records,
+      { id: 'br-anac', language: 'pt' },
+      writer
+    );
 
     expect(stats.candidates).toBe(1);
     expect(result.get('1')!.lien_status).toBe('Fiduciary lien');
@@ -651,7 +718,11 @@ describe('localizeRecords', () => {
     ]);
     const { writer } = fakeWriter();
 
-    const { records: result, stats } = await localizeRecords(records, 'mv-caa', 'en', writer);
+    const { records: result, stats } = await localizeRecords(
+      records,
+      { id: 'mv-caa', language: 'en' },
+      writer
+    );
 
     expect(stats.candidates).toBe(0);
     expect(translateBatch).not.toHaveBeenCalled();
@@ -677,7 +748,11 @@ describe('localizeRecords', () => {
     ]);
     const { writer } = fakeWriter({ [stale]: 'comercial (stale)', [live]: 'Cancelled' });
 
-    const { records: result, stats } = await localizeRecords(records, 'cl-dgac', 'es', writer);
+    const { records: result, stats } = await localizeRecords(
+      records,
+      { id: 'cl-dgac', language: 'es', untranslated_fields: ['operational_classes'] },
+      writer
+    );
 
     expect(stats.candidates).toBe(1);
     expect(result.get('1')!.cancellation_reason).toBe('Cancelled');
@@ -699,7 +774,11 @@ describe('localizeRecords', () => {
     translateBatch.mockImplementation(ok([[hash, 'Cancelled']]));
     const { writer } = fakeWriter();
 
-    const { records: result, stats } = await localizeRecords(records, 'cl-dgac', 'es', writer);
+    const { records: result, stats } = await localizeRecords(
+      records,
+      { id: 'cl-dgac', language: 'es', untranslated_fields: ['operational_classes'] },
+      writer
+    );
 
     expect(stats.candidates).toBe(1);
     expect(result.get('1')!.cancellation_reason).toBe('Cancelled');
@@ -723,7 +802,11 @@ describe('localizeRecords', () => {
     translateBatch.mockImplementation(ok([[reasonHash, 'Permanent deregistration']]));
     const { writer } = fakeWriter({ [classHash]: 'light sport aircraft' });
 
-    const { records: result, stats } = await localizeRecords(records, 'es-aesa', 'es', writer);
+    const { records: result, stats } = await localizeRecords(
+      records,
+      { id: 'es-aesa', language: 'es', untranslated_fields: ['airworthiness_class'] },
+      writer
+    );
 
     expect(stats.candidates).toBe(1);
     expect(translateBatch).toHaveBeenCalledWith(
@@ -746,7 +829,11 @@ describe('localizeRecords', () => {
     );
     const { writer } = fakeWriter();
 
-    const { records: result, stats } = await localizeRecords(records, 'br-anac', 'pt', writer);
+    const { records: result, stats } = await localizeRecords(
+      records,
+      { id: 'br-anac', language: 'pt' },
+      writer
+    );
 
     expect(stats.candidates).toBe(2);
     expect(result.get('1')!.operational_classes).toEqual(['Instruction', 'Agricultural']);
@@ -758,7 +845,11 @@ describe('localizeRecords', () => {
     translateBatch.mockImplementation(ok([[hashA, 'Instruction']]));
     const { writer } = fakeWriter();
 
-    const { records: result } = await localizeRecords(records, 'br-anac', 'pt', writer);
+    const { records: result } = await localizeRecords(
+      records,
+      { id: 'br-anac', language: 'pt' },
+      writer
+    );
 
     expect(result.get('1')!.operational_classes).toEqual(['Instruction', 'AGRICOLA']);
   });

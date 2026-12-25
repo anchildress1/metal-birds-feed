@@ -1,3 +1,4 @@
+import { TRANSLATABLE_FIELDS } from '../localize/cache.js';
 import { readFileSync, realpathSync } from 'node:fs';
 import { resolve, isAbsolute, relative } from 'node:path';
 import { load } from 'js-yaml';
@@ -112,6 +113,7 @@ const SourceConfigSchema = z
       .string()
       .regex(/^[a-z]{2}$/, 'language must be a lowercase two-letter code')
       .refine(isIso639_1, { message: 'language must be an assigned ISO 639-1 code' }),
+    untranslated_fields: z.array(z.enum(TRANSLATABLE_FIELDS)).min(1).optional(),
     encoding: z.enum(['utf8', 'latin1']),
     paused: z.boolean().optional(),
     duplicate_conflict: z.literal('last-wins').optional(),

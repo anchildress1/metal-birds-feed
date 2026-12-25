@@ -2,6 +2,8 @@ id: cl-dgac
 label: DGAC Registro Nacional de Aeronaves
 country: CL
 language: es
+# Rendered in English by the mapping; a translator pass would paraphrase it.
+untranslated_fields: [operational_classes]
 encoding: utf8
 trim_all: true
 cadence_days: 30

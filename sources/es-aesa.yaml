@@ -2,6 +2,8 @@ id: es-aesa
 label: AESA Registro de Matrícula de Aeronaves Civiles
 country: ES
 language: es
+# Rendered in English by the mapping; a translator pass would paraphrase it.
+untranslated_fields: [airworthiness_class]
 encoding: utf8
 trim_all: true
 cadence_days: 30

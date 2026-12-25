@@ -108,8 +108,7 @@ export async function run(sourceId: string): Promise<RunResult> {
 
   const { records: localized, stats: localizeStats } = await localizeRecords(
     records,
-    sourceId,
-    config.language,
+    config,
     writer,
     dryRun,
     allowPrune

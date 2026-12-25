@@ -194,7 +194,7 @@ Key collapse on `icao_hex` where published and on `registration_key` where not; 
 - `content_hash` covers the written artifact and gates the PUT, so a translation-only improvement still ships. `upstream_hash` covers the pre-localization records and drives `changed`, so a late translation never stamps `last_content_change`.
 - `language:` is required, never defaulted: it decides whether a source is billed to Gemini.
   - `language: en` skips the pass: rendering English as English rewords curated labels and invents meaning for bare codes.
-  - The per-field exclusion guards collection and application alike, so an older cache entry cannot overwrite the mapping.
+  - `untranslated_fields:` in the YAML names fields the mapping already renders in English. The exclusion guards collection and application alike, so an older cache entry cannot overwrite the mapping.
 - Capture `<field>_source_text` at parse time, before any English rendering: licenses forbid distorting source meaning.
   - A field a parse-time transform already renders English must declare its source-text mapping explicitly, or the raw value is lost.
   - A cache miss falls back to source text, never null.

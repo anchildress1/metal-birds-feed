@@ -1,3 +1,5 @@
+import type { TranslatableField } from '../localize/cache.js';
+
 // Single source of truth: the unions derive from these arrays and the loader enums + transform
 // handler maps key off them, so a new name won't compile without a handler.
 export const SCALAR_TRANSFORMS = [
@@ -214,6 +216,9 @@ export interface SourceConfig {
   // ISO 639-1 code of the language the register publishes in. `en` skips the Gemini pass entirely —
   // asking a translator to render English as English rewords curated values and mangles bare codes.
   language: string;
+  // Fields the mapping already renders in English: the translator must neither request nor apply
+  // them, or it overwrites curated values with a paraphrase.
+  untranslated_fields?: TranslatableField[];
   encoding: 'utf8' | 'latin1';
   // Excluded from the scheduled refresh while upstream is unreachable for reasons no config change
   // can fix (a WAF block on the whole publisher domain). Feed assembly still includes it; naming it
