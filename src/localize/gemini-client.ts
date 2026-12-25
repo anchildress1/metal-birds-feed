@@ -1,4 +1,4 @@
-import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
+import { FinishReason, GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import { z } from 'zod';
 import { retry, type RetryOptions } from '../retry.js';
 import { log, errorMessage } from '../logger.js';
@@ -93,6 +93,17 @@ const chunk = <T>(items: T[], size: number): T[][] => {
   return chunks;
 };
 
+// A chunk that ends short of STOP is truncated the same way on every attempt, so retrying only
+// re-bills it.
+class IncompleteResponseError extends Error {}
+
+// A stalled socket would otherwise hold the sequential batch loop, and every later chunk's
+// checkpoint, until the job timeout.
+const REQUEST_TIMEOUT_MS = 120_000;
+
+const isRetryableTranslationError = (error: unknown): boolean =>
+  !(error instanceof IncompleteResponseError) && isRetryableGeminiError(error);
+
 const translateChunk = async (
   items: TranslationItem[],
   ai: GoogleGenAI,
@@ -111,8 +122,14 @@ const translateChunk = async (
           responseSchema: RESPONSE_SCHEMA,
           // no temperature: deprecated and silently ignored on this model generation
           thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          httpOptions: { timeout: REQUEST_TIMEOUT_MS },
         },
       });
+      const finish = response.candidates?.[0]?.finishReason;
+      if (finish !== FinishReason.STOP)
+        throw new IncompleteResponseError(
+          `Gemini translation ended with ${finish ?? 'no finish reason'}, not STOP`
+        );
       const text = response.text;
       if (text === undefined) throw new Error('Gemini response contained no text');
 
@@ -120,7 +137,7 @@ const translateChunk = async (
       // transient malformed response should receive the same bounded recovery as transport errors.
       return parseTranslations(JSON.parse(text));
     },
-    { ...retryOptions, isRetryable: isRetryableGeminiError }
+    { ...retryOptions, isRetryable: isRetryableTranslationError }
   );
 };
 

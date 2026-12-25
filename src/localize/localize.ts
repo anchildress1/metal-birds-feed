@@ -116,8 +116,6 @@ interface ResolvedTranslations {
   stats: { cache_hits: number; translated: number; failed: number };
 }
 
-// Persists on any success, not `failed === 0`: a partial batch's successes must not be re-billed.
-// Throws only via requireEnv('GEMINI_API_KEY'); every other failure degrades.
 // Reports whether the cache read worked: an empty cache from a failed read would make the delta the
 // whole source and bill for it.
 const readCache = async (
@@ -149,6 +147,8 @@ const persistCache = async (
   }
 };
 
+// Persists on any success, not `failed === 0`: a partial batch's successes must not be re-billed.
+// Throws only via requireEnv('GEMINI_API_KEY') and a rejected key; every other failure degrades.
 const resolveTranslations = async (
   candidates: Map<string, Candidate>,
   sourceId: string,

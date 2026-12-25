@@ -665,6 +665,20 @@ describe('extractPdfRows extraction cache', () => {
     expect(write.mock.calls).toEqual([[stored], [stored]]);
   });
 
+  it('skips the end-of-run rewrite when a later write repaired the failed one', async () => {
+    const stored = await storedForMv();
+    const { cache, write } = cacheOf(null);
+    write.mockRejectedValueOnce(new Error('PUT 500'));
+    const logSpy = spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      await extractPdfRows(MV_PDF, { ...options, cache });
+    } finally {
+      logSpy.mockRestore();
+    }
+    expect(write).toHaveBeenCalledTimes(2);
+    expect(write.mock.calls.at(-1)).toEqual([stored]);
+  });
+
   it('lands each cache write after the one before it, the end-of-run rewrite last', async () => {
     const stored = await storedForMv();
     const answered: Promise<unknown>[] = [];

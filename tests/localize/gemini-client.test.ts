@@ -140,6 +140,36 @@ describe('translateBatch', () => {
     expect(translated.has('fails')).toBe(false);
   });
 
+  it('fails a truncated response without retrying it', async () => {
+    gemini.respond.mockImplementation(() => geminiReply('[]', 'MAX_TOKENS'));
+    const { translated, errors } = await translateBatch(
+      [{ id: 'a', field: 'cancellation_reason', text: 'x' }],
+      { apiKey: 'k', retryOptions: FAST_RETRY, rateLimitSleep: async () => {} }
+    );
+    expect(gemini.sent).toHaveLength(1);
+    expect(errors.map(String).join()).toContain('MAX_TOKENS');
+    expect(translated.size).toBe(0);
+  });
+
+  it('fails a response with no candidate', async () => {
+    gemini.respond.mockImplementation(() => geminiReply(undefined, null));
+    const { errors } = await translateBatch(
+      [{ id: 'a', field: 'cancellation_reason', text: 'x' }],
+      {
+        apiKey: 'k',
+        retryOptions: FAST_RETRY,
+        rateLimitSleep: async () => {},
+      }
+    );
+    expect(errors.map(String).join()).toContain('no finish reason');
+  });
+
+  it('bounds each request with a server timeout', async () => {
+    gemini.respond.mockImplementation(() => textResponse([{ id: 'a', text: 'x' }]));
+    await translateBatch([{ id: 'a', field: 'cancellation_reason', text: 'x' }], { apiKey: 'k' });
+    expect(gemini.sent[0]?.headers['x-server-timeout']).toBe('120');
+  });
+
   it('stops sending chunks once the key is rejected', async () => {
     gemini.respond.mockImplementation(() => geminiStatus(401));
     const items: TranslationItem[] = Array.from({ length: 401 }, (_, i) => ({

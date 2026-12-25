@@ -174,7 +174,11 @@ export async function extractPdfRows(pdf: Buffer, options: ExtractPdfOptions): P
   const persist = (): void => {
     const snapshot = { entries: { ...cached, ...validated } };
     writes = writes
-      .then(() => options.cache.write(snapshot))
+      .then(async () => {
+        await options.cache.write(snapshot);
+        // Each snapshot is a superset of the last, so a later success repairs an earlier failure.
+        writeFailed = false;
+      })
       .catch((err: unknown) => {
         writeFailed = true;
         log('error', 'pdf_extract_cache_write_failed', {

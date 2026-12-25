@@ -92,9 +92,9 @@ export const requestTableRows = async (
       });
     },
     {
+      ...retryOptions,
       onRetry: (attempt, err) =>
         log('warn', 'pdf_extract_retry', { ...trace, attempt, error: errorMessage(err) }),
-      ...retryOptions,
       isRetryable: isRetryableGeminiError,
     }
   );
