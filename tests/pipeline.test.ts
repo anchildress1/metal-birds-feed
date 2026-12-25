@@ -1,21 +1,10 @@
 import { describe, it, expect, mock, spyOn, beforeEach, afterEach } from 'bun:test';
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  statSync,
-  symlinkSync,
-  writeFileSync,
-} from 'node:fs';
+import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import type { SourceConfig } from '../src/types/config.js';
 import type { Aircraft } from '../src/schema.js';
 import type { SourceState } from '../src/cadence.js';
-import { hashFeedRows } from '../src/feed.js';
 import { DB_SCHEMA_VERSION } from '../src/db.js';
 import { isArtifactCaughtUp } from '../src/writer.js';
 
@@ -80,16 +69,8 @@ void mock.module('../src/writer.js', () => ({
   isArtifactCaughtUp,
 }));
 
-const {
-  main,
-  evaluatePausedStaleness,
-  publishFeed,
-  publishFeedForDeploy,
-  markFeedDeployed,
-  resolveFeedOutputPath,
-  run,
-  writeDiscoveredSources,
-} = await import('../src/pipeline.js');
+const { main, evaluatePausedStaleness, run, writeDiscoveredSources } =
+  await import('../src/pipeline.js');
 
 const CONFIG: SourceConfig = {
   id: 'faa',
@@ -746,178 +727,6 @@ describe('run', () => {
     ];
     expect(state.last_content_change).toBe(priorChange);
     expect(state.last_run).not.toBe(priorChange);
-  });
-});
-
-describe('feed publication', () => {
-  const outputPath = join('tests', `.feed-${process.pid}.sqlite`);
-
-  // Publish stages through a `.feed-XXXXXX` directory beside the output; none may outlive a run.
-  const strayStaging = (): string[] =>
-    readdirSync('tests').filter(
-      (name) => name.startsWith('.feed-') && !name.startsWith(`.feed-${process.pid}`)
-    );
-
-  afterEach(() => {
-    for (const file of readdirSync('tests').filter((name) => name.startsWith('.feed-')))
-      rmSync(join('tests', file), { recursive: true, force: true });
-  });
-
-  it('resolves relative and in-root absolute output paths inside the sandbox', () => {
-    const root = resolve('tests');
-
-    expect(resolveFeedOutputPath('feed.sqlite', root)).toBe(join(root, 'feed.sqlite'));
-    expect(resolveFeedOutputPath(join(root, 'feed.sqlite'), root)).toBe(join(root, 'feed.sqlite'));
-  });
-
-  it.each(['../feed.sqlite', '/tmp/feed.sqlite', '.'])(
-    'rejects output path outside the sandbox: %s',
-    (path) => {
-      expect(() => resolveFeedOutputPath(path, resolve('tests'))).toThrow(/path/i);
-    }
-  );
-
-  it('rejects an output parent linked outside the repository', () => {
-    const link = `${outputPath}.link`;
-    symlinkSync(tmpdir(), link);
-    expect(() => resolveFeedOutputPath(join(link, 'feed.sqlite'))).toThrow(/path escape/i);
-  });
-
-  it('rejects a symlink at the output path', () => {
-    symlinkSync('/dev/null', outputPath);
-    expect(() => resolveFeedOutputPath(outputPath)).toThrow(/symbolic link/i);
-  });
-
-  it('refuses to publish when any configured source slice is missing', async () => {
-    process.env['DRY_RUN'] = 'false';
-    process.env['MBF_FEED_DB_OUT'] = outputPath;
-    mockReadFeedRows.mockResolvedValueOnce(EMPTY_SLICE).mockResolvedValueOnce(null);
-
-    await expect(publishFeed(['faa', 'tc-ca'], false)).rejects.toThrow(
-      'Missing feed rows for: tc-ca'
-    );
-
-    expect(mockReadFeedRows.mock.calls.map((call) => String(call[0]))).toEqual(['faa', 'tc-ca']);
-    expect(existsSync(outputPath)).toBe(false);
-  });
-
-  it('preserves the prior database and propagates a source read failure', async () => {
-    process.env['DRY_RUN'] = 'false';
-    process.env['MBF_FEED_DB_OUT'] = outputPath;
-    writeFileSync(outputPath, 'prior database');
-    mockReadFeedRows.mockRejectedValueOnce(new Error('R2 unavailable'));
-
-    await expect(publishFeed(['faa'], false)).rejects.toThrow('R2 unavailable');
-
-    expect(readFileSync(outputPath, 'utf8')).toBe('prior database');
-    expect(mockLog).toHaveBeenCalledWith(
-      'error',
-      'feed_publish_failed',
-      expect.objectContaining({ msg: 'R2 unavailable' })
-    );
-  });
-
-  it('publishes all requested source slices atomically', async () => {
-    process.env['DRY_RUN'] = 'false';
-    process.env['MBF_FEED_DB_OUT'] = outputPath;
-    mockReadFeedRows.mockResolvedValue(EMPTY_SLICE);
-
-    await publishFeed(['faa', 'tc-ca'], false);
-
-    expect(mockReadFeedRows.mock.calls.map((call) => String(call[0]))).toEqual(['faa', 'tc-ca']);
-    expect(readFileSync(outputPath).subarray(0, 6).toString()).toBe('SQLite');
-    expect(strayStaging()).toEqual([]);
-  });
-
-  it('leaves the prior target and no staging directory when the final rename fails', async () => {
-    process.env['DRY_RUN'] = 'false';
-    process.env['MBF_FEED_DB_OUT'] = outputPath;
-    mockReadFeedRows.mockResolvedValue(EMPTY_SLICE);
-    mkdirSync(outputPath);
-
-    await expect(publishFeed(['faa'], false)).rejects.toThrow();
-
-    expect(strayStaging()).toEqual([]);
-    expect(statSync(outputPath).isDirectory()).toBe(true);
-  });
-
-  it('rejects an output whose parent directory does not exist', () => {
-    expect(() => resolveFeedOutputPath('tests/no-such-dir/feed.sqlite')).toThrow(/ENOENT/);
-  });
-
-  it('resolves an in-root symlinked parent to its canonical in-root path', () => {
-    const root = resolve('tests');
-    const real = join(root, `.feed-${process.pid}.real`);
-    const link = join(root, `.feed-${process.pid}.link`);
-    mkdirSync(real);
-    symlinkSync(real, link);
-
-    expect(resolveFeedOutputPath(join(link, 'feed.sqlite'), root)).toBe(
-      join(realpathSync(real), 'feed.sqlite')
-    );
-  });
-
-  it('returns the feed content hash on publish, and null when no output is configured', async () => {
-    process.env['DRY_RUN'] = 'false';
-    process.env['MBF_FEED_DB_OUT'] = outputPath;
-    mockReadFeedRows.mockResolvedValue(EMPTY_SLICE);
-
-    expect(await publishFeed(['faa'], false)).toBe(hashFeedRows([]));
-
-    delete process.env['MBF_FEED_DB_OUT'];
-    expect(await publishFeed(['faa'], false)).toBeNull();
-  });
-
-  it('reports the feed changed when it differs from the deployed marker', async () => {
-    process.env['DRY_RUN'] = 'false';
-    process.env['MBF_FEED_DB_OUT'] = outputPath;
-    mockReadFeedRows.mockResolvedValue(EMPTY_SLICE);
-    mockReadDeployedFeedHash.mockResolvedValue('f'.repeat(64));
-
-    expect(await publishFeedForDeploy(['faa'])).toEqual({ changed: true, hash: hashFeedRows([]) });
-  });
-
-  it('reports the feed unchanged when it matches the deployed marker', async () => {
-    process.env['DRY_RUN'] = 'false';
-    process.env['MBF_FEED_DB_OUT'] = outputPath;
-    mockReadFeedRows.mockResolvedValue(EMPTY_SLICE);
-    mockReadDeployedFeedHash.mockResolvedValue(hashFeedRows([]));
-
-    expect(await publishFeedForDeploy(['faa'])).toEqual({ changed: false, hash: hashFeedRows([]) });
-  });
-
-  it('reports unchanged without consulting the marker when nothing is published', async () => {
-    delete process.env['MBF_FEED_DB_OUT'];
-
-    expect(await publishFeedForDeploy(['faa'])).toEqual({ changed: false, hash: null });
-    expect(mockReadDeployedFeedHash).not.toHaveBeenCalled();
-  });
-
-  it('records a deployed hash and rejects an empty one', async () => {
-    mockWriteDeployedFeedHash.mockResolvedValue(undefined);
-
-    await markFeedDeployed(HASH64);
-    expect(mockWriteDeployedFeedHash).toHaveBeenCalledWith(HASH64);
-
-    await expect(markFeedDeployed('   ')).rejects.toThrow('non-empty feed hash');
-    await expect(markFeedDeployed(undefined)).rejects.toThrow('non-empty feed hash');
-  });
-
-  it('publishes every configured source when REFRESH_SOURCE narrows the refresh', async () => {
-    process.env['DRY_RUN'] = 'false';
-    process.env['REFRESH_SOURCE'] = 'faa';
-    process.env['MBF_FEED_DB_OUT'] = outputPath;
-    mockReadFeedRows.mockResolvedValue(EMPTY_SLICE);
-    const expectedSources = readdirSync('sources')
-      .filter((file) => file.endsWith('.yaml'))
-      .map((file) => file.replace(/\.yaml$/, ''))
-      .sort();
-
-    await main();
-
-    expect(mockDownload).toHaveBeenCalledTimes(1);
-    expect(mockReadFeedRows.mock.calls.map((call) => String(call[0]))).toEqual(expectedSources);
-    expect(readFileSync(outputPath).subarray(0, 6).toString()).toBe('SQLite');
   });
 });
 
@@ -1726,6 +1535,28 @@ describe('main', () => {
     expect(fetchMock).not.toHaveBeenCalled();
     expect(mockDownload).toHaveBeenCalledTimes(1);
     expect(mockR2Write).toHaveBeenCalledTimes(1);
+  });
+
+  it('publishes every configured source when REFRESH_SOURCE narrows the refresh', async () => {
+    const outputPath = join('tests', `.feed-${process.pid}.sqlite`);
+    process.env['DRY_RUN'] = 'false';
+    process.env['REFRESH_SOURCE'] = 'faa';
+    process.env['MBF_FEED_DB_OUT'] = outputPath;
+    mockReadFeedRows.mockResolvedValue(EMPTY_SLICE);
+    const expectedSources = readdirSync('sources')
+      .filter((file) => file.endsWith('.yaml'))
+      .map((file) => file.replace(/\.yaml$/, ''))
+      .sort();
+
+    try {
+      await main();
+
+      expect(mockDownload).toHaveBeenCalledTimes(1);
+      expect(mockReadFeedRows.mock.calls.map((call) => String(call[0]))).toEqual(expectedSources);
+      expect(readFileSync(outputPath).subarray(0, 6).toString()).toBe('SQLite');
+    } finally {
+      rmSync(outputPath, { force: true });
+    }
   });
 });
 

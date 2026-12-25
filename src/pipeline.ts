@@ -1,23 +1,20 @@
-import { basename, dirname, join, resolve, sep } from 'node:path';
-import { lstatSync, readdirSync, realpathSync } from 'node:fs';
-import { appendFile, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { readdirSync } from 'node:fs';
+import { appendFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { loadSourceConfig } from './config/loader.js';
 import { download, fetchPublishedTotal } from './downloader.js';
 import { mapRows } from './engine.js';
 import { localizeRecords } from './localize/localize.js';
 import { MIN_RETAIN_RATIO, R2ArtifactWriter, isArtifactCaughtUp } from './writer.js';
-import { toFeedRows, mergeFeedRows, buildFeedDb, hashFeedRows, type FeedSlice } from './feed.js';
+import { toFeedRows } from './feed.js';
+import { publishFeed } from './feed-publish.js';
+import { closeWithLogging, createWithLogging, type GitHubCtx } from './staleness-issues.js';
 import { hashRecords } from './db.js';
 import { log, errorMessage } from './logger.js';
 import { r2ConfigFromEnv, requireEnv, validateSourceId } from './env.js';
 import { shouldSkip, buildStalenessEntry, buildSummaryMarkdown } from './cadence.js';
 import type { AlarmConfig, SourceState, StalenessEntry } from './cadence.js';
-
-const githubHeaders = (token: string): Record<string, string> => ({
-  Authorization: `Bearer ${token}`,
-  Accept: 'application/vnd.github+json',
-});
 
 async function readDropFiles(
   writer: R2ArtifactWriter,
@@ -154,109 +151,6 @@ export async function run(sourceId: string): Promise<RunResult> {
   };
 }
 
-// Match on `[staleness] <source> ` (trailing space) — avoids the `faa` vs `faa-uas` prefix
-// collision while staying robust to the human-readable title wording changing over time.
-const isStalenessIssueFor = (issueTitle: string, source: string): boolean =>
-  issueTitle.startsWith(`[staleness] ${source} `);
-
-const createStalenessIssue = async (
-  entry: StalenessEntry,
-  token: string,
-  repo: string
-): Promise<void> => {
-  const apiBase = `https://api.github.com/repos/${repo}`;
-  const silence =
-    entry.days_since_change === null ? 'an unknown number of' : String(entry.days_since_change);
-  const title =
-    entry.days_since_change === null
-      ? `[staleness] ${entry.source} has no readable last content change`
-      : `[staleness] ${entry.source} has not updated in ${silence} days`;
-
-  const listRes = await fetch(`${apiBase}/issues?labels=data-staleness&state=open&per_page=100`, {
-    headers: githubHeaders(token),
-  });
-  if (!listRes.ok) {
-    log('error', 'staleness_issue_list_failed', { source: entry.source, status: listRes.status });
-    return;
-  }
-  const existing = (await listRes.json()) as Array<{ title: string }>;
-  if (existing.some((i) => isStalenessIssueFor(i.title, entry.source))) return;
-
-  const yaml = `\`sources/${entry.source}.yaml\``;
-  const advice =
-    entry.cadence_days === null
-      ? [`If the register genuinely publishes less often, raise \`stale_after_days\` in ${yaml}.`]
-      : [
-          `While this is open the cadence gate is bypassed: \`${entry.source}\` refreshes on every daily`,
-          `cron tick instead of every ${entry.cadence_days} days. If the register genuinely publishes less`,
-          `often than declared, raise \`cadence_days\` or \`stale_after_days\` in ${yaml} rather than`,
-          'leaving it polling daily.',
-        ];
-  const cadence = entry.cadence_days === null ? 'daily' : `${entry.cadence_days} days`;
-  const body = [
-    '## Source cadence alert',
-    '',
-    `- **Source:** ${entry.source}`,
-    `- **Cadence:** ${cadence}`,
-    `- **Last content change:** ${entry.last_content_change ?? 'never'}`,
-    `- **Days since change:** ${entry.days_since_change ?? 'unknown'}`,
-    '',
-    `The register has been silent for ${silence} days (threshold: ${entry.threshold_days} days).`,
-    '',
-    ...advice,
-    '',
-    '> Auto-opened by the Registry Refresh workflow. Closes automatically on the first run that finds the source back within its threshold.',
-  ].join('\n');
-
-  const createRes = await fetch(`${apiBase}/issues`, {
-    method: 'POST',
-    headers: { ...githubHeaders(token), 'Content-Type': 'application/json' },
-    body: JSON.stringify({ title, body, labels: ['data-staleness'] }),
-  });
-  if (!createRes.ok) {
-    log('error', 'staleness_issue_create_failed', {
-      source: entry.source,
-      status: createRes.status,
-    });
-  }
-};
-
-const closeStalenessIssues = async (source: string, token: string, repo: string): Promise<void> => {
-  const apiBase = `https://api.github.com/repos/${repo}`;
-  const listRes = await fetch(`${apiBase}/issues?labels=data-staleness&state=open&per_page=100`, {
-    headers: githubHeaders(token),
-  });
-  if (!listRes.ok) {
-    log('error', 'staleness_close_list_failed', { source, status: listRes.status });
-    return;
-  }
-  const issues = (await listRes.json()) as Array<{ number: number; title: string }>;
-  const matching = issues.filter((i) => isStalenessIssueFor(i.title, source));
-  const results = await Promise.allSettled(
-    matching.map((i) =>
-      fetch(`${apiBase}/issues/${i.number}`, {
-        method: 'PATCH',
-        headers: { ...githubHeaders(token), 'Content-Type': 'application/json' },
-        body: JSON.stringify({ state: 'closed', state_reason: 'completed' }),
-      })
-    )
-  );
-  for (const r of results) {
-    if (r.status === 'rejected')
-      log('error', 'staleness_close_failed', {
-        source,
-        msg: errorMessage(r.reason),
-      });
-    else if (!r.value.ok)
-      log('error', 'staleness_close_failed', { source, status: r.value.status });
-  }
-};
-
-interface GitHubCtx {
-  token: string | undefined;
-  repo: string | undefined;
-}
-
 export const resolveAllSources = (): string[] =>
   readdirSync('sources')
     .filter((f) => f.endsWith('.yaml'))
@@ -297,34 +191,6 @@ const geminiSources = (ids: string[]): Set<string> =>
       return config.format === 'pdf' || config.language !== 'en';
     })
   );
-
-const closeWithLogging = async (source: string, token: string, repo: string): Promise<void> => {
-  try {
-    await closeStalenessIssues(source, token, repo);
-  } catch (err) {
-    log('error', 'staleness_close_error', {
-      source,
-      msg: errorMessage(err),
-    });
-  }
-};
-
-// A rejected fetch inside emitStaleness's Promise.allSettled batch would vanish into an unread
-// settled result, leaving the "register has gone silent" condition unreported with no log trace.
-const createWithLogging = async (
-  entry: StalenessEntry,
-  token: string,
-  repo: string
-): Promise<void> => {
-  try {
-    await createStalenessIssue(entry, token, repo);
-  } catch (err) {
-    log('error', 'staleness_issue_error', {
-      source: entry.source,
-      msg: errorMessage(err),
-    });
-  }
-};
 
 interface Failure {
   source: string;
@@ -425,96 +291,6 @@ const emitStaleness = async (
       e.overdue ? createWithLogging(e, token, repo) : closeWithLogging(e.source, token, repo)
     )
   );
-};
-
-export const resolveFeedOutputPath = (input: string, root = resolve('.')): string => {
-  if (input.includes('..')) throw new Error('Path traversal rejected: MBF_FEED_DB_OUT');
-  const sandboxRoot = resolve(root);
-  const outputPath = resolve(sandboxRoot, input);
-  if (outputPath === sandboxRoot || !outputPath.startsWith(`${sandboxRoot}${sep}`))
-    throw new Error('Path escape rejected: MBF_FEED_DB_OUT');
-  const parent = realpathSync(dirname(outputPath));
-  const canonicalRoot = realpathSync(sandboxRoot);
-  if (parent !== canonicalRoot && !parent.startsWith(canonicalRoot + sep))
-    throw new Error('Path escape rejected: MBF_FEED_DB_OUT');
-  const canonicalPath = join(parent, basename(outputPath));
-  if (lstatSync(canonicalPath, { throwIfNoEntry: false })?.isSymbolicLink())
-    throw new Error('Symbolic link rejected: MBF_FEED_DB_OUT');
-  return canonicalPath;
-};
-
-const writeFeedAtomically = async (path: string, bytes: Uint8Array): Promise<void> => {
-  const temporaryDir = await mkdtemp(join(dirname(path), '.feed-'));
-  const temporaryPath = join(temporaryDir, 'feed.sqlite');
-  try {
-    await writeFile(temporaryPath, bytes, { flag: 'wx' });
-    await rename(temporaryPath, path);
-  } finally {
-    try {
-      await rm(temporaryDir, { recursive: true, force: true });
-    } catch (cleanupErr) {
-      log('warn', 'feed_publish_cleanup_failed', { msg: errorMessage(cleanupErr) });
-    }
-  }
-};
-
-// Rebuilds from every configured source even when REFRESH_SOURCE narrows the refresh; missing
-// intermediates fail closed so a partial database is never deployable.
-export const publishFeed = async (sources: string[], dryRun: boolean): Promise<string | null> => {
-  const outputInput = process.env['MBF_FEED_DB_OUT']?.trim();
-  if (!outputInput || dryRun) return null;
-  try {
-    // Rejects a bad output path before any R2 read; the write re-resolves it, since a symlink can
-    // appear while the slices download.
-    resolveFeedOutputPath(outputInput);
-    const writer = new R2ArtifactWriter(r2ConfigFromEnv(), false);
-    const loaded = await Promise.all(sources.map((source) => writer.readFeedRows(source)));
-    const missing = sources.filter((_, index) => loaded[index] === null);
-    // Fails closed rather than publishing a partial feed. Names the fix because the cause is
-    // almost always ordering: slices are written by the refresh, and this only assembles them.
-    if (missing.length > 0)
-      throw new Error(
-        `Missing feed rows for: ${missing.join(', ')}. Run \`make refresh\` — these sources have not written a feed slice yet.`
-      );
-    const groups = loaded.filter((group): group is FeedSlice => group !== null);
-    const rows = mergeFeedRows(groups);
-    const hash = hashFeedRows(rows);
-    const outputPath = resolveFeedOutputPath(outputInput);
-    await writeFeedAtomically(outputPath, buildFeedDb(rows));
-    log('info', 'feed_published', {
-      rows: rows.length,
-      sources: groups.length,
-      out: outputPath,
-      hash,
-    });
-    return hash;
-  } catch (err) {
-    log('error', 'feed_publish_failed', { msg: errorMessage(err) });
-    throw err;
-  }
-};
-
-export interface FeedDeployStatus {
-  changed: boolean;
-  hash: string | null;
-}
-
-// Reports whether the feed differs from the one live on Cloud Run (per the R2 marker) so the
-// scheduled deploy runs on a content change, not every cron tick. A failed source keeps its prior
-// slice, so "changed" means a source genuinely published.
-export const publishFeedForDeploy = async (sources: string[]): Promise<FeedDeployStatus> => {
-  const hash = await publishFeed(sources, false);
-  if (hash === null) return { changed: false, hash: null };
-  const deployed = await new R2ArtifactWriter(r2ConfigFromEnv(), false).readDeployedFeedHash();
-  return { changed: hash !== deployed, hash };
-};
-
-// Advances the deployed-feed marker; called only after a successful Cloud Run deploy so a failed
-// deploy never suppresses the next one.
-export const markFeedDeployed = async (hash: string | undefined): Promise<void> => {
-  const value = hash?.trim();
-  if (!value) throw new Error('markFeedDeployed requires a non-empty feed hash');
-  await new R2ArtifactWriter(r2ConfigFromEnv(), false).writeDeployedFeedHash(value);
 };
 
 // A paused source never runs in CI, so its own state is the only reading anything takes of it. A
