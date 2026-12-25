@@ -24,10 +24,13 @@ const naOrNull = (value: string): string | null => {
 const lowercase = (value: string): string => value.trim().toLowerCase();
 
 // Number(), not parseInt/parseFloat: parse* accept a numeric prefix ("1,800" -> 1, "180 HP" -> 180),
-// turning a thousands-separated or unit-suffixed cell into a plausible wrong value.
-// Number(), not parseInt: "2x" must null, not read as 2 engines.
+// turning a thousands-separated or unit-suffixed cell into a plausible wrong value. Gated on decimal
+// notation (exponent allowed) because Number() also reads hex ("0x10") and binary as numbers.
+const DECIMAL = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
+const decimalOrNaN = (value: string): number => (DECIMAL.test(value) ? Number(value) : Number.NaN);
+
 const fixedWingByEngines = (raw: string): string | null => {
-  const n = Number(raw.trim());
+  const n = decimalOrNaN(raw.trim());
   if (!Number.isSafeInteger(n) || n < 1) return null;
   return n === 1 ? 'fixed-wing-single-engine' : 'fixed-wing-multi-engine';
 };
@@ -35,14 +38,14 @@ const fixedWingByEngines = (raw: string): string | null => {
 const intOrNull = (value: string): string | null => {
   const v = value.trim();
   if (v.length === 0) return null;
-  const n = Number(v);
+  const n = decimalOrNaN(v);
   return Number.isSafeInteger(n) ? String(n) : null;
 };
 
 const floatOrNull = (value: string): string | null => {
   const v = value.trim();
   if (v.length === 0) return null;
-  const n = Number(v);
+  const n = decimalOrNaN(v);
   return Number.isFinite(n) ? String(n) : null;
 };
 
@@ -108,6 +111,8 @@ const isoDateOnlyOrNull = (value: string): string | null => {
   if (v.length === 0) return null;
   const head = v.length >= 10 ? v.slice(0, 10) : v;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(head)) return null;
+  // Past the date only a time part may follow: "2016-02-09garbage" is drift, not a date.
+  if (v.length > 10 && !/^[T ]/.test(v.slice(10))) return null;
   return validateAndFormatYMD(head.slice(0, 4), head.slice(5, 7), head.slice(8, 10));
 };
 
@@ -203,7 +208,7 @@ const MS_PER_DAY = 86_400_000;
 const excelSerialYearOrNull = (value: string): string | null => {
   const v = value.trim();
   if (v.length === 0) return null;
-  const serial = Number(v);
+  const serial = decimalOrNaN(v);
   if (!Number.isFinite(serial) || serial <= 0) return null;
   const year = new Date(EXCEL_EPOCH_UTC + Math.trunc(serial) * MS_PER_DAY).getUTCFullYear();
   return year >= 1900 && year <= 2100 ? String(year) : null;
@@ -212,7 +217,7 @@ const excelSerialYearOrNull = (value: string): string | null => {
 const mphToKtasOrNull = (value: string): string | null => {
   const v = value.trim();
   if (v.length === 0) return null;
-  const n = Number(v);
+  const n = decimalOrNaN(v);
   if (!Number.isFinite(n) || n <= 0) return null;
   return String(Math.round(n * KNOTS_PER_MPH * 10) / 10);
 };

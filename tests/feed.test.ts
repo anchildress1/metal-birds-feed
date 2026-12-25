@@ -668,6 +668,7 @@ describe('buildFeedDb', () => {
     try {
       expect(db.query('PRAGMA user_version').get()).toEqual({ user_version: 11 });
       expect(FEED_DB_VERSION).toBe(11);
+      expect(FEED_SLICE_VERSION).toBe(4);
     } finally {
       db.close();
     }
