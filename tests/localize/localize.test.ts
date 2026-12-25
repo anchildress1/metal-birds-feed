@@ -11,15 +11,7 @@ const translateBatch = mock();
 const requireEnv = mock(() => 'test-key');
 const readPositiveIntegerEnv = mock(() => 10);
 
-// Imported before the mock is installed so the auth hard-fail under test runs the real predicate;
-// a stub that always said false would let a regression through.
-const { isGeminiAuthError } = await import('../../src/localize/gemini-client.js');
-
-void mock.module('../../src/localize/gemini-client.js', () => ({
-  translateBatch,
-  DEFAULT_REQUESTS_PER_MINUTE: 10,
-  isGeminiAuthError,
-}));
+void mock.module('../../src/localize/gemini-client.js', () => ({ translateBatch }));
 void mock.module('../../src/env.js', () => ({ readPositiveIntegerEnv, requireEnv }));
 
 const { localizeRecords } = await import('../../src/localize/localize.js');

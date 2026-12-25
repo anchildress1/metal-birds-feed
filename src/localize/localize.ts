@@ -11,7 +11,8 @@ import {
   type TranslationEntries,
   type TranslationFailures,
 } from './cache.js';
-import { translateBatch, isGeminiAuthError, DEFAULT_REQUESTS_PER_MINUTE } from './gemini-client.js';
+import { translateBatch } from './gemini-client.js';
+import { isGeminiAuthError, DEFAULT_REQUESTS_PER_MINUTE } from '../gemini.js';
 import { log, errorMessage } from '../logger.js';
 
 // operational_classes is translated too, as an array with one cache entry per element.

@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { PDFDocument } from 'pdf-lib';
 import { z } from 'zod';
 import { loadSourceConfig } from '../../src/config/loader.js';
-import { DEFAULT_REQUESTS_PER_MINUTE } from '../../src/localize/gemini-client.js';
+import { DEFAULT_REQUESTS_PER_MINUTE } from '../../src/gemini.js';
 import type { PdfExtraction } from '../../src/pdf/extract.js';
 import { recordedTableRows } from './recorded-extraction.js';
 

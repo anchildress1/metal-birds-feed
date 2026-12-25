@@ -3,7 +3,7 @@ import { setTimeout } from 'node:timers/promises';
 import { extractTextItems, getDocumentProxy } from 'unpdf';
 import { z } from 'zod';
 import { readPositiveIntegerEnv } from '../env.js';
-import { DEFAULT_REQUESTS_PER_MINUTE } from '../localize/gemini-client.js';
+import { DEFAULT_REQUESTS_PER_MINUTE } from '../gemini.js';
 import { errorMessage, log } from '../logger.js';
 import type { Row } from '../parser.js';
 import type { RetryOptions } from '../retry.js';
