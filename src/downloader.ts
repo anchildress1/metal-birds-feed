@@ -245,15 +245,23 @@ const readBounded = async (
   return Buffer.concat(chunks);
 };
 
+// One budget per archive, shared by every wanted entry: a per-entry cap would let N entries each
+// inflate to the full limit.
+interface InflateBudget {
+  left: number;
+  readonly max: number;
+}
+
+const newBudget = (max: number): InflateBudget => ({ left: max, max });
+
 // Counts inflated bytes, not compressed ones: a small archive can expand far past the wire size.
-const collectBounded = (stream: Readable, path: string, max: number): Promise<Buffer> =>
+const collectBounded = (stream: Readable, path: string, budget: InflateBudget): Promise<Buffer> =>
   new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
-    let total = 0;
     stream
       .on('data', (chunk: Buffer) => {
-        total += chunk.length;
-        if (total > max) stream.destroy(overLimit(`ZIP entry "${path}"`, max));
+        budget.left -= chunk.length;
+        if (budget.left < 0) stream.destroy(overLimit(`ZIP entry "${path}"`, budget.max));
         else chunks.push(chunk);
       })
       .on('end', () => resolve(Buffer.concat(chunks)))
@@ -376,16 +384,19 @@ async function extractZip(
   const result = new Map<string, Buffer>();
 
   const dir = await Open.buffer(buf);
+  const budget = newBudget(maxBytes);
+  const matched = dir.files.filter((f) => wanted.has(f.path));
+  // Two entries under one name leave no way to tell which is the register.
+  const duplicate = matched.find((f, i) => matched.findIndex((g) => g.path === f.path) !== i);
+  if (duplicate) throw new TerminalError(`ZIP lists "${duplicate.path}" more than once`);
   await Promise.all(
-    dir.files
-      .filter((f) => wanted.has(f.path))
-      .map(async (f) => {
-        const alias = wanted.get(f.path);
-        if (!alias) return;
-        const entry = await collectBounded(f.stream(), f.path, maxBytes);
-        assertEntryCrc(entry, f.crc32, f.path);
-        result.set(alias, entry);
-      })
+    matched.map(async (f) => {
+      const alias = wanted.get(f.path);
+      if (!alias) return;
+      const entry = await collectBounded(f.stream(), f.path, budget);
+      assertEntryCrc(entry, f.crc32, f.path);
+      result.set(alias, entry);
+    })
   );
 
   assertAllEntries(
@@ -414,15 +425,20 @@ async function extractZipStream(
   // them and throwing the bytes away.
   const parser = Parse();
   const pending: Promise<void>[] = [];
+  const budget = newBudget(maxBytes);
+  const claimed = new Set<string>();
+  let duplicate: string | undefined;
   const activeEntries = new Set<Entry>();
   parser.on('entry', (entry: Entry) => {
     activeEntries.add(entry);
     entry.once('close', () => activeEntries.delete(entry));
     seen.push(entry.path);
     const alias = wanted.get(entry.path);
-    if (alias) {
-      pending.push(bufferEntry(entry, alias, result, maxBytes));
+    if (alias && !claimed.has(alias)) {
+      claimed.add(alias);
+      pending.push(bufferEntry(entry, alias, result, budget));
     } else {
+      if (alias) duplicate = entry.path;
       entry.autodrain();
     }
   });
@@ -485,6 +501,7 @@ async function extractZipStream(
   // Entry buffers can settle a tick after the parser finishes; collect (rethrowing any
   // buffer-only failure) before asserting.
   await Promise.all(pending);
+  if (duplicate !== undefined) throw new TerminalError(`ZIP lists "${duplicate}" more than once`);
 
   assertAllEntries(result, entries, seen);
   log('info', 'extract_complete', { files: result.size });
@@ -498,9 +515,9 @@ const bufferEntry = async (
   entry: Entry,
   alias: string,
   result: Map<string, Buffer>,
-  maxBytes: number
+  budget: InflateBudget
 ): Promise<void> => {
-  const buf = await collectBounded(entry, entry.path, maxBytes);
+  const buf = await collectBounded(entry, entry.path, budget);
   if (!(entry.vars.flags & 0x08)) assertEntryCrc(buf, entry.vars.crc32, entry.path);
   result.set(alias, buf);
 };

@@ -1285,6 +1285,45 @@ describe('download — size limits', () => {
     return Buffer.concat([localBlock, centralBlock, eocd]);
   };
 
+  // Stored entries, CRCs correct, so only the size and name rules under test can reject it.
+  const storedZip = (parts: { name: string; data: Buffer }[]): Buffer => {
+    const locals: Buffer[] = [];
+    const centrals: Buffer[] = [];
+    let offset = 0;
+    for (const { name, data } of parts) {
+      const nameBuf = Buffer.from(name);
+      const crc = crc32(data);
+      const local = Buffer.alloc(30);
+      local.writeUInt32LE(0x04034b50, 0);
+      local.writeUInt16LE(20, 4);
+      local.writeUInt32LE(crc, 14);
+      local.writeUInt32LE(data.byteLength, 18);
+      local.writeUInt32LE(data.byteLength, 22);
+      local.writeUInt16LE(nameBuf.byteLength, 26);
+      const block = Buffer.concat([local, nameBuf, data]);
+      const central = Buffer.alloc(46);
+      central.writeUInt32LE(0x02014b50, 0);
+      central.writeUInt16LE(20, 4);
+      central.writeUInt16LE(20, 6);
+      central.writeUInt32LE(crc, 16);
+      central.writeUInt32LE(data.byteLength, 20);
+      central.writeUInt32LE(data.byteLength, 24);
+      central.writeUInt16LE(nameBuf.byteLength, 28);
+      central.writeUInt32LE(offset, 42);
+      locals.push(block);
+      centrals.push(Buffer.concat([central, nameBuf]));
+      offset += block.byteLength;
+    }
+    const centralBlock = Buffer.concat(centrals);
+    const eocd = Buffer.alloc(22);
+    eocd.writeUInt32LE(0x06054b50, 0);
+    eocd.writeUInt16LE(parts.length, 8);
+    eocd.writeUInt16LE(parts.length, 10);
+    eocd.writeUInt32LE(centralBlock.byteLength, 12);
+    eocd.writeUInt32LE(offset, 16);
+    return Buffer.concat([...locals, centralBlock, eocd]);
+  };
+
   const fetchOnce = (res: unknown) => {
     const fn = mock(() => Promise.resolve(res));
     setFetch(fn);
@@ -1391,6 +1430,55 @@ describe('download — size limits', () => {
 
     await expect(download(FILE_CONFIG, FAST_RETRY, LIMIT)).rejects.toThrow(/404/);
     expect(cancel).toHaveBeenCalledTimes(1);
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+
+  const TWO_ENTRIES: DownloadConfig = {
+    ...ZIP_CONFIG,
+    entries: { a: 'a.txt', b: 'b.txt' },
+  };
+  const half = Buffer.alloc(40, 0x61);
+
+  it.each([
+    ['buffer', true],
+    ['stream', false],
+  ])('shares one inflated budget across entries in %s mode', async (_mode, declared) => {
+    const zip = storedZip([
+      { name: 'a.txt', data: half },
+      { name: 'b.txt', data: half },
+    ]);
+    const fn = fetchOnce(response(zip, declared ? zip.byteLength : undefined));
+
+    await expect(download(TWO_ENTRIES, FAST_RETRY, 100)).rejects.toThrow(/download limit/);
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['buffer', true],
+    ['stream', false],
+  ])('accepts entries that fit the shared budget in %s mode', async (_mode, declared) => {
+    const zip = storedZip([
+      { name: 'a.txt', data: half },
+      { name: 'b.txt', data: half },
+    ]);
+    fetchOnce(response(zip, declared ? zip.byteLength : undefined));
+
+    const files = await download(TWO_ENTRIES, FAST_RETRY, 1000);
+
+    expect(files.get('a')!.byteLength + files.get('b')!.byteLength).toBe(80);
+  });
+
+  it.each([
+    ['buffer', true],
+    ['stream', false],
+  ])('rejects an archive listing a wanted name twice in %s mode', async (_mode, declared) => {
+    const zip = storedZip([
+      { name: 'f.txt', data: half },
+      { name: 'f.txt', data: half },
+    ]);
+    const fn = fetchOnce(response(zip, declared ? zip.byteLength : undefined));
+
+    await expect(download(ZIP_CONFIG, FAST_RETRY, 1000)).rejects.toThrow(/more than once/);
     expect(fn).toHaveBeenCalledTimes(1);
   });
 
