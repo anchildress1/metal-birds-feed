@@ -109,7 +109,7 @@ describe('reportSourceState', () => {
 
   it.each([
     ['', 'usage: make state SOURCE=<id>, or set REFRESH_SOURCE in .env'],
-    ['../xx-test', 'Path traversal rejected'],
+    ['../xx-test', 'Invalid source id rejected'],
   ])('rejects source id %p before reading state', async (id, message) => {
     let read = false;
     await expect(

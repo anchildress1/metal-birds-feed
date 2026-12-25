@@ -243,7 +243,7 @@ describe('backfillHistory', () => {
   it.each(['../x', 'a/b', 'a\\b'])(
     'rejects a traversal-bearing source id before touching anything: %s',
     async (id) => {
-      await expect(backfillHistory(id, false)).rejects.toThrow(/Path traversal/);
+      await expect(backfillHistory(id, false)).rejects.toThrow(/Invalid source id/);
       expect(mockDownload).not.toHaveBeenCalled();
     }
   );

@@ -1,6 +1,6 @@
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { lstatSync, realpathSync } from 'node:fs';
-import { mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
+import { appendFile, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
 import { R2ArtifactWriter } from './writer.js';
 import { mergeFeedRows, buildFeedDb, hashFeedRows, type FeedSlice } from './feed.js';
 import { log, errorMessage } from './logger.js';
@@ -82,6 +82,9 @@ export interface FeedDeployStatus {
 // scheduled deploy runs on a content change, not every cron tick. A failed source keeps its prior
 // slice, so "changed" means a source genuinely published.
 export const publishFeedForDeploy = async (sources: string[]): Promise<FeedDeployStatus> => {
+  // Unset would read as "nothing published" and skip every deploy with no sign of the misconfiguration.
+  if (!process.env['MBF_FEED_DB_OUT']?.trim())
+    throw new Error('MBF_FEED_DB_OUT is required to publish the feed for deploy');
   const hash = await publishFeed(sources, false);
   if (hash === null) return { changed: false, hash: null };
   const deployed = await new R2ArtifactWriter(r2ConfigFromEnv(), false).readDeployedFeedHash();
@@ -92,6 +95,15 @@ export const publishFeedForDeploy = async (sources: string[]): Promise<FeedDeplo
 // deploy never suppresses the next one.
 export const markFeedDeployed = async (hash: string | undefined): Promise<void> => {
   const value = hash?.trim();
-  if (!value) throw new Error('markFeedDeployed requires a non-empty feed hash');
+  if (!value || !/^[0-9a-f]{64}$/.test(value))
+    throw new Error('markFeedDeployed requires a 64-character hex feed hash');
   await new R2ArtifactWriter(r2ConfigFromEnv(), false).writeDeployedFeedHash(value);
+};
+
+// Falls back to stdout without $GITHUB_OUTPUT so a local run prints what CI would export.
+export const writeDeployOutput = async (status: FeedDeployStatus): Promise<void> => {
+  const line = `changed=${status.changed}\nhash=${status.hash ?? ''}\n`;
+  const githubOutput = process.env['GITHUB_OUTPUT'];
+  if (githubOutput) await appendFile(githubOutput, line);
+  else process.stdout.write(line);
 };

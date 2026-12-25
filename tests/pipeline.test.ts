@@ -679,9 +679,9 @@ describe('run', () => {
   });
 
   it.each(['../etc/passwd', 'faa/../secret', 'dir/faa'])(
-    'rejects source ID containing path traversal or separator: %s',
+    'rejects source ID containing an invalid shape: %s',
     async (id: string) => {
-      await expect(run(id)).rejects.toThrow(/path traversal/i);
+      await expect(run(id)).rejects.toThrow(/invalid source id/i);
     }
   );
 

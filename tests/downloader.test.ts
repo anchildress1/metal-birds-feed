@@ -123,6 +123,14 @@ describe('fetchPublishedTotal', () => {
     expect(init.headers).toEqual({ 'x-k': 'v' });
   });
 
+  it('rejects an endpoint body over the text cap without buffering it', async () => {
+    setFetch(mock().mockResolvedValue(new Response(Buffer.alloc(5 * 1024 * 1024 + 1, 0x31))));
+
+    await expect(fetchPublishedTotal('https://example.test/count', {}, FAST_RETRY)).rejects.toThrow(
+      /exceeds/
+    );
+  });
+
   // A count that cannot be read is not a reason to accept an unverified download.
   it('fails after retries when the endpoint stays down', async () => {
     const fn = mock().mockResolvedValue(new Response('nope', { status: 500 }));
@@ -1010,7 +1018,7 @@ describe('prime_url cookie priming', () => {
       status: 200,
       statusText: 'OK',
       headers: new Headers(),
-      text: () => Promise.resolve('<a href="https://cdn.example.net/register.csv">download</a>'),
+      body: new Response('<a href="https://cdn.example.net/register.csv">download</a>').body,
     });
     setFetch(fn);
 
@@ -1110,7 +1118,7 @@ describe('ca_file', () => {
       status: 200,
       statusText: 'OK',
       headers: new Headers(),
-      text: () => Promise.resolve('<a href="/register.pdf">register</a>'),
+      body: new Response('<a href="/register.pdf">register</a>').body,
     });
     fn.mockResolvedValueOnce({
       ok: true,
@@ -1548,6 +1556,23 @@ describe('download — redirects', () => {
 
     await expect(download(REG, FAST_RETRY)).rejects.toThrow('Too many registry redirects');
     expect(fn).toHaveBeenCalledTimes(21);
+  });
+
+  it('refuses to carry a custom key header to another origin', async () => {
+    const fn = sequence(move(302, 'https://cdn.example/a'));
+
+    await expect(download({ ...REG, headers: { 'X-Api-Key': 'k' } }, FAST_RETRY)).rejects.toThrow(
+      'across origins'
+    );
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+
+  it('carries a benign header across origins', async () => {
+    const fn = sequence(move(302, 'https://cdn.example/a'), body());
+
+    await download({ ...REG, headers: { 'User-Agent': 'mbf' } }, FAST_RETRY);
+
+    expect(new Headers(fn.mock.calls[1]?.[1]?.headers).get('user-agent')).toBe('mbf');
   });
 
   it('refuses to carry credentials to another origin', async () => {

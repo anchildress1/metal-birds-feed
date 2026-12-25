@@ -24,6 +24,6 @@ export const r2ConfigFromEnv = (): R2Config => ({
 });
 
 export function validateSourceId(sourceId: string): void {
-  if (sourceId.includes('..') || sourceId.includes('/') || sourceId.includes('\\'))
-    throw new Error(`Path traversal rejected: ${sourceId}`);
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(sourceId))
+    throw new Error(`Invalid source id rejected: ${sourceId}`);
 }

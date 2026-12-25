@@ -17,6 +17,9 @@ export const STREAM_THRESHOLD_BYTES = 256 * 1024 * 1024;
 // fails the run, not the worker: raise it deliberately rather than let a hostile or broken
 // upstream exhaust memory.
 export const MAX_DOWNLOAD_BYTES = 1024 * 1024 * 1024;
+// Count endpoints and discovery pages are small by nature; the full-download cap would let a hostile
+// host hold a gigabyte in memory per retry.
+const MAX_TEXT_BYTES = 5 * 1024 * 1024;
 
 // Most 4xx (e.g. 404 moved file) are permanent — retrying wastes the daily run. Only statuses
 // that can heal on their own (timeouts 408/425, rate limit 429, server-side 5xx) earn a retry.
@@ -37,6 +40,10 @@ const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 const MAX_REDIRECTS = 20;
 // One deadline per attempt, body read included: a stalled origin must fail and retry rather than
 // hold the job until its timeout.
+// Matches the header name, not a fixed pair: a register may carry its key as X-Api-Key, and a
+// cross-origin hop would replay it to every allowed origin.
+const CREDENTIAL_HEADER = /cookie|auth|token|secret|key/i;
+
 const REQUEST_TIMEOUT_MS = 15 * 60 * 1000;
 
 function approvedUrl(url: string, origins: string[]): URL {
@@ -76,7 +83,10 @@ async function fetchApproved(
 
     const next = approvedUrl(URL.parse(location, target.href)?.href ?? location, origins);
     const headers = new Headers(request.headers);
-    if (next.origin !== target.origin && (headers.has('Cookie') || headers.has('Authorization')))
+    if (
+      next.origin !== target.origin &&
+      [...headers.keys()].some((name) => CREDENTIAL_HEADER.test(name))
+    )
       throw new TerminalError('Refusing to redirect registry credentials across origins');
     if (request.method === 'POST' && [301, 302, 303].includes(response.status)) {
       headers.delete('Content-Type');
@@ -150,7 +160,7 @@ export async function fetchPublishedTotal(
     url,
     { headers: config.headers, ...tlsInit(config) },
     'Record count fetch failed',
-    (res) => res.text(),
+    readBoundedText,
     opts
   );
 }
@@ -244,6 +254,9 @@ const readBounded = async (
   }
   return Buffer.concat(chunks);
 };
+
+const readBoundedText = async (res: Response): Promise<string> =>
+  (await readBounded(res, contentLengthOf(res), MAX_TEXT_BYTES)).toString('utf8');
 
 // One budget per archive, shared by every wanted entry: a per-entry cap would let N entries each
 // inflate to the full limit.
@@ -348,7 +361,7 @@ const resolveDownloadUrl = async (
     },
     'Discovery fetch failed',
     async (res) => {
-      const html = await res.text();
+      const html = await readBoundedText(res);
       // Pattern source is `sources/<id>.yaml`, a repo-controlled config, not runtime input.
       // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
       const match = new RegExp(discoverPattern).exec(html);

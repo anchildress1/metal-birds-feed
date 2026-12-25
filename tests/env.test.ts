@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import { readPositiveIntegerEnv, requireEnv } from '../src/env.js';
+import { readPositiveIntegerEnv, requireEnv, validateSourceId } from '../src/env.js';
 
 const ENV_NAME = 'MBF_TEST_POSITIVE_INTEGER';
 const original = process.env[ENV_NAME];
@@ -54,5 +54,15 @@ describe('requireEnv', () => {
     expect(() => requireEnv(ENV_NAME)).toThrow(
       `Missing required environment variable: ${ENV_NAME}`
     );
+  });
+});
+
+describe('validateSourceId', () => {
+  it.each(['faa', 'nl-ilt', 'a1'])('accepts %s', (id) => {
+    expect(() => validateSourceId(id)).not.toThrow();
+  });
+
+  it.each(['', '.', '..', 'a/b', 'a\\b', '-a', 'A', 'a b', 'a\0'])('rejects %j', (id) => {
+    expect(() => validateSourceId(id)).toThrow('Invalid source id rejected');
   });
 });

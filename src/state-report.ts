@@ -41,9 +41,9 @@ export const reportSourceState = async (
   deps: Partial<StateReportDeps> = {}
 ): Promise<StateReport> => {
   const { readState, loadConfig, now } = { ...defaults(), ...deps };
-  validateSourceId(source);
   if (source === '')
     throw new Error('usage: make state SOURCE=<id>, or set REFRESH_SOURCE in .env');
+  validateSourceId(source);
   const config = loadConfig(source);
   const threshold = stalenessThresholdDays(config) ?? null;
   const state = await readState(source);
