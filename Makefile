@@ -30,16 +30,18 @@ CLI_VARS := $(foreach v,$(.VARIABLES),$(if $(filter command line,$(origin $v)),$
 LOAD_ENV = set -a; if [ -f "$(abspath $(ENV_FILE))" ]; then . "$(abspath $(ENV_FILE))"; fi; \
 	$(foreach v,$(CLI_VARS),$v='$(subst ','\'',$($v))';) set +a
 
-# Where Entire already chains to lefthook, `lefthook install` fails or silently drops Entire.
+# `lefthook install` over Entire's hooks fails or silently drops them: never run it there unasked.
 install: ## Install dependencies and git hooks
 	$(PNPM) install --frozen-lockfile
-	@set -e; hooks="$$(git rev-parse --git-path hooks)"; entire=no; \
-		if grep -qs 'Entire CLI' "$$hooks/commit-msg"; then entire=yes; fi; \
-		if [ $$entire = yes ] && grep -qs call_lefthook "$$hooks/commit-msg.pre-entire"; then \
+	@hooks="$$(git rev-parse --git-path hooks)"; \
+		if ! grep -qs 'Entire CLI' "$$hooks/commit-msg"; then \
+			$(PNPM) exec lefthook install; \
+		elif grep -qs call_lefthook "$$hooks/commit-msg.pre-entire"; then \
 			echo "Entire already runs the lefthook hooks: nothing to install."; \
 		else \
-			$(PNPM) exec lefthook install; \
-			if [ $$entire = yes ]; then echo "lefthook replaced Entire's git hooks: run 'entire enable' to restore both."; fi; \
+			echo "❌ Entire's git hooks are installed without lefthook's; left untouched."; \
+			echo "   To run both: pnpm exec lefthook install && entire enable"; \
+			exit 1; \
 		fi
 
 format:
