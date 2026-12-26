@@ -322,31 +322,39 @@ describe('createFeedServer', () => {
   });
 
   // A raw socket: fetch would hide whether the connection survived to the second response.
-  it.each([
-    ['refused without a token', '', 401],
-    ['refused on its declared length', 'Authorization: Bearer secret\r\n', 413],
-  ])('answers the next request after a 2 MB body was %s', async (_label, header, status) => {
-    const { port, close } = await listen();
-    const socket = connect(port);
-    try {
-      const size = 2 * 1024 * 1024;
-      let received = '';
-      const both = new Promise<void>((resolve, reject) => {
-        socket.on('error', reject);
-        socket.on('data', (chunk) => {
-          received += String(chunk);
-          if (received.includes('HTTP/1.1 405')) resolve();
-        });
-      });
-      socket.write(`POST /feed HTTP/1.1\r\nHost: x\r\n${header}Content-Length: ${size}\r\n\r\n`);
-      socket.write('x'.repeat(size));
-      socket.write('GET /feed HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer secret\r\n\r\n');
-      await both;
+  const size = 2 * 1024 * 1024;
+  const body = 'x'.repeat(size);
+  const declared = `Content-Length: ${size}\r\n\r\n${body}`;
+  const chunked = `Transfer-Encoding: chunked\r\n\r\n${size.toString(16)}\r\n${body}\r\n0\r\n\r\n`;
+  const bearer = 'Authorization: Bearer secret\r\n';
 
-      expect(received).toContain(`HTTP/1.1 ${status}`);
-    } finally {
-      socket.destroy();
-      close();
+  it.each([
+    ['refused without a token', '', declared, 401],
+    ['refused on its declared length', bearer, declared, 413],
+    ['cut off at the cap mid-stream', bearer, chunked, 413],
+  ])(
+    'answers the next request after a 2 MB body was %s',
+    async (_label, header, payload, status) => {
+      const { port, close } = await listen();
+      const socket = connect(port);
+      try {
+        let received = '';
+        const both = new Promise<void>((resolve, reject) => {
+          socket.on('error', reject);
+          socket.on('data', (chunk) => {
+            received += String(chunk);
+            if (received.includes('HTTP/1.1 405')) resolve();
+          });
+        });
+        socket.write(`POST /feed HTTP/1.1\r\nHost: x\r\n${header}${payload}`);
+        socket.write('GET /feed HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer secret\r\n\r\n');
+        await both;
+
+        expect(received).toContain(`HTTP/1.1 ${status}`);
+      } finally {
+        socket.destroy();
+        close();
+      }
     }
-  });
+  );
 });

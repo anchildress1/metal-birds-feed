@@ -66,9 +66,11 @@ const readJsonBody = async (request: Request): Promise<unknown> => {
       if (!(chunk instanceof Uint8Array))
         throw new Error('request body stream returned an invalid chunk');
       totalBytes += chunk.byteLength;
-      if (totalBytes > MAX_BODY_BYTES) throw new HttpError(413, 'request body too large');
-      text += decoder.decode(chunk, { stream: true });
+      // An over-cap stream is still read to its end, unretained: the adapter cannot drain one
+      // abandoned part way and resets the connection.
+      if (totalBytes <= MAX_BODY_BYTES) text += decoder.decode(chunk, { stream: true });
     }
+    if (totalBytes > MAX_BODY_BYTES) throw new HttpError(413, 'request body too large');
     text += decoder.decode();
   } finally {
     // Release the stream on every exit — a 413 cap breach or stream error would otherwise leave the
