@@ -38,12 +38,12 @@ class TerminalError extends Error {}
 
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 const MAX_REDIRECTS = 20;
-// One deadline per attempt, body read included: a stalled origin must fail and retry rather than
-// hold the job until its timeout.
 // Matches the header name, not a fixed pair: a register may carry its key as X-Api-Key, and a
 // cross-origin hop would replay it to every allowed origin.
 const CREDENTIAL_HEADER = /cookie|auth|token|secret|key/i;
 
+// One deadline per attempt, body read included: a stalled origin must fail and retry rather than
+// hold the job until its timeout.
 const REQUEST_TIMEOUT_MS = 15 * 60 * 1000;
 
 function approvedUrl(url: string, origins: string[]): URL {
@@ -397,16 +397,19 @@ async function extractZip(
 
   const dir = await Open.buffer(buf);
   const budget = newBudget(maxBytes);
-  const matched = dir.files.filter((f) => wanted.has(f.path));
+  const matched = dir.files.flatMap((file) => {
+    const alias = wanted.get(file.path);
+    return alias === undefined ? [] : [{ file, alias }];
+  });
   // Two entries under one name leave no way to tell which is the register.
-  const duplicate = matched.find((f, i) => matched.findIndex((g) => g.path === f.path) !== i);
-  if (duplicate) throw new TerminalError(`ZIP lists "${duplicate.path}" more than once`);
+  const duplicate = matched.find(
+    (m, i) => matched.findIndex((g) => g.file.path === m.file.path) !== i
+  );
+  if (duplicate) throw new TerminalError(`ZIP lists "${duplicate.file.path}" more than once`);
   await Promise.all(
-    matched.map(async (f) => {
-      const alias = wanted.get(f.path);
-      if (!alias) return;
-      const entry = await collectBounded(f.stream(), f.path, budget);
-      assertEntryCrc(entry, f.crc32, f.path);
+    matched.map(async ({ file, alias }) => {
+      const entry = await collectBounded(file.stream(), file.path, budget);
+      assertEntryCrc(entry, file.crc32, file.path);
       result.set(alias, entry);
     })
   );
