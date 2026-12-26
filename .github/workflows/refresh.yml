@@ -197,8 +197,6 @@ jobs:
               | "| \(.source) | \(.cadence_days // "daily") | \(.threshold_days) | \(.last_content_change // "never") | \(.days_since_change // "unknown") | \(if .overdue then "⚠️ overdue" else "✅ ok" end) |")
           ' state.json >> "$GITHUB_STEP_SUMMARY"
 
-      # Judged on level, not on what this run changed: a local refresh moves state with no token to
-      # close the issue. The trailing space in the title match keeps `faa` from matching `faa-uas`.
       - name: Sync staleness issues
         if: ${{ !cancelled() && steps.state.outcome != 'skipped' && (inputs.dry_run || 'false') != 'true' }}
         env:
@@ -208,41 +206,9 @@ jobs:
           set -euo pipefail
           gh issue list --label data-staleness --state open --limit 1000 --json number,title > issues.json
 
-          jq -c --slurpfile issues issues.json '
-            .[] | select(.overdue) | . as $s
-            | select($issues[0] | any(.[]; .title | startswith("[staleness] \($s.source) ")) | not)
-            | (.days_since_change // "an unknown number of") as $silence
-            | "`sources/\(.source).yaml`" as $yaml
-            | {
-                labels: ["data-staleness"],
-                title: (
-                  if .days_since_change == null
-                  then "[staleness] \(.source) has no readable last content change"
-                  else "[staleness] \(.source) has not updated in \($silence) days" end
-                ),
-                body: ([
-                  "## Source cadence alert",
-                  "",
-                  "- **Source:** \(.source)",
-                  "- **Cadence:** \(if .cadence_days == null then "daily" else "\(.cadence_days) days" end)",
-                  "- **Last content change:** \(.last_content_change // "never")",
-                  "- **Days since change:** \(.days_since_change // "unknown")",
-                  "",
-                  "The register has been silent for \($silence) days (threshold: \(.threshold_days) days).",
-                  "",
-                  (if .cadence_days == null
-                    then "If the register genuinely publishes less often, raise `stale_after_days` in \($yaml)."
-                    else "While this is open the cadence gate is bypassed: `\(.source)` refreshes on every daily cron tick instead of every \(.cadence_days) days. If the register genuinely publishes less often than declared, raise `cadence_days` or `stale_after_days` in \($yaml) rather than leaving it polling daily." end),
-                  "",
-                  "> Auto-opened by the Registry Refresh workflow. Closes automatically on the first run that finds the source back within its threshold."
-                ] | join("\n"))
-              }
-          ' state.json > to-open.jsonl
-
-          jq -r --slurpfile issues issues.json '
-            .[] | select(.threshold_days != null and (.overdue | not)) | . as $s
-            | $issues[0][] | select(.title | startswith("[staleness] \($s.source) ")) | .number
-          ' state.json > to-close.txt
+          jq --slurpfile issues issues.json -f .github/scripts/staleness-issues.jq state.json > sync.json
+          jq -c '.open[]' sync.json > to-open.jsonl
+          jq -r '.close[]' sync.json > to-close.txt
 
           # One refused request must not abandon the other sources.
           failed=0

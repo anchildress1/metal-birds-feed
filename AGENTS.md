@@ -26,7 +26,7 @@ Lint enforces only `no-var` and `prefer-const`.
 
 ## Tests
 
-- `tests/` mirrors `src/`; never colocate — Vitest collects `tests/**` only, so a `src/*.test.ts` never runs.
+- `tests/` mirrors `src/`; never colocate — Vitest collects `tests/**` only, so a `src/*.test.ts` never runs. `tests/workflows/` covers `.github/scripts/`.
 - Fixture assertions: `tests/mapping/sources/<id>.test.ts`. Engine behavior: `tests/mapping/engine.test.ts`. PDF sources map through `tests/mapping/pdf-harness.ts`.
 - Keep Vitest's per-file isolation on: `vi.mock` registrations must not leak across files.
 - Run tests with `make test`. The gate thresholds lines, functions, statements and branches per file (`vitest.config.ts`).
@@ -196,6 +196,7 @@ Key collapse on `icao_hex` where published and on `registration_key` where not; 
 ## GitHub Actions
 
 - No GitHub in `src/`: no `GITHUB_*` variable, API call, token, issue or step summary. A command prints its result as JSON on stdout, logs on stderr, and exits non-zero on failure; the workflow turns that into outputs, issues and summaries.
+  - Workflow logic that decides something (which issue opens or closes) goes in `.github/scripts/*.jq` with a test; inline jq only formats.
 - One deploy job, reached only by `workflow_call`. Never give it its own trigger, never add deploy steps to a caller.
 - Its concurrency group is a constant, queued at maximum, never cancelled.
   - Inside a called workflow `${{ github.workflow }}` resolves to the caller's name: an interpolated group files release and refresh deploys separately and can cancel the caller.

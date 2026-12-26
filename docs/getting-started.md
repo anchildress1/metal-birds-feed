@@ -45,7 +45,7 @@ build commands assume a Unix shell.
 ### Required
 
 ```bash
-# mise — installs the Node.js and pnpm versions this project pins
+# mise — installs the Node.js, pnpm and jq versions this project pins
 curl https://mise.run | sh
 echo 'eval "$(~/.local/bin/mise activate zsh)"' >> ~/.zshrc    # bash: swap zsh for bash in both places
 
@@ -97,7 +97,7 @@ Run every command from inside that folder ("no rule to make target" means you're
 ## Step 3 — Install the Project
 
 ```bash
-mise trust && mise install    # Node.js and pnpm, at the versions in .tool-versions
+mise trust && mise install    # Node.js, pnpm and jq, at the versions in .tool-versions
 make install
 ```
 
