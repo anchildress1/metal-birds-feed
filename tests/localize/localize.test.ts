@@ -14,7 +14,7 @@ const { translateBatch, requireEnv, readPositiveIntegerEnv } = vi.hoisted(() => 
 }));
 
 vi.mock('../../src/localize/gemini-client.js', () => ({ translateBatch }));
-vi.mock('../../src/env.js', () => ({ readPositiveIntegerEnv, requireEnv }));
+vi.mock('../../src/shared/env.js', () => ({ readPositiveIntegerEnv, requireEnv }));
 
 const { localizeRecords } = await import('../../src/localize/localize.js');
 type GeminiClientConfig = {
@@ -86,7 +86,7 @@ const make = (id: string, overrides: Partial<Aircraft> = {}): Aircraft => ({
   ...overrides,
 });
 
-type FakeWriter = import('../../src/writer.js').R2ArtifactWriter;
+type FakeWriter = import('../../src/store/writer.js').R2ArtifactWriter;
 
 // Mocks are returned alongside the writer, not read off it, to avoid
 // @typescript-eslint/unbound-method.

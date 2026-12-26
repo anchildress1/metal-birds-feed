@@ -30,8 +30,9 @@ CLI_VARS := $(foreach v,$(.VARIABLES),$(if $(filter command line,$(origin $v)),$
 LOAD_ENV = set -a; if [ -f "$(abspath $(ENV_FILE))" ]; then . "$(abspath $(ENV_FILE))"; fi; \
 	$(foreach v,$(CLI_VARS),$v='$(subst ','\'',$($v))';) set +a
 
+# --force: without it, a <hook>.old left by an earlier install over another tool's hook is an error.
 install: ## Install dependencies and git hooks
-	$(PNPM) install --frozen-lockfile && $(PNPM) exec lefthook install
+	$(PNPM) install --frozen-lockfile && $(PNPM) exec lefthook install --force
 
 format:
 	$(PNPM) exec prettier --write .
@@ -42,8 +43,7 @@ format-check:
 lint:
 	$(PNPM) exec eslint .
 
-# tsconfig.eslint.json widens the include to tests + *.config.ts; the default tsconfig.json is
-# src-only, so type errors in tests would otherwise never gate CI.
+# tsconfig.eslint.json adds *.config.ts, which the default tsconfig.json leaves unchecked.
 typecheck:
 	$(PNPM) exec tsc --noEmit -p tsconfig.eslint.json
 
@@ -59,22 +59,22 @@ build:
 check: format-check lint typecheck test ## Everything CI gates on, in one command
 
 refresh: build ## Update R2: download, map, and write every source (REFRESH_SOURCE=<id> for one)
-	@$(LOAD_ENV); node dist/pipeline.js
+	@$(LOAD_ENV); node dist/cli/refresh.js
 
 # A dry run stops after the mapping check: a chained refresh would read the previous stored drop.
 ingest: build ## Store a browser-downloaded register file (SOURCE=<id> FILE=drops/<file>) and refresh it
 	@$(LOAD_ENV); \
 		if [ -z "$${SOURCE:-}" ] || [ -z "$${FILE:-}" ]; then echo "usage: make ingest SOURCE=<id> FILE=drops/<file>"; exit 1; fi; \
-		INGEST_SOURCE="$$SOURCE" INGEST_FILE="$$FILE" node dist/ingest.js || exit $$?; \
+		INGEST_SOURCE="$$SOURCE" INGEST_FILE="$$FILE" node dist/cli/ingest.js || exit $$?; \
 		if [ "$${DRY_RUN:-false}" = true ]; then echo "DRY_RUN=true: the file maps cleanly; nothing was stored."; exit 0; fi; \
-		REFRESH_SOURCE="$$SOURCE" FORCE_REFRESH=true node dist/pipeline.js
+		REFRESH_SOURCE="$$SOURCE" FORCE_REFRESH=true node dist/cli/refresh.js
 
 # Billed: one Gemini call per marked chunk. Review `git diff fixtures/` against the PDFs.
 record-extraction: build ## Re-record Gemini's response for a PDF source's fixtures (SOURCE=<id>)
-	@$(LOAD_ENV); node dist/record-extraction.js "$${SOURCE:-}"
+	@$(LOAD_ENV); node dist/cli/record-extraction.js "$${SOURCE:-}"
 
 state: build ## Show a source's stored refresh state against its staleness threshold (SOURCE=<id>, else .env REFRESH_SOURCE)
-	@$(LOAD_ENV); node dist/source-state.js "$${SOURCE:-$${REFRESH_SOURCE:-}}"
+	@$(LOAD_ENV); node dist/cli/source-state.js "$${SOURCE:-$${REFRESH_SOURCE:-}}"
 
 secret-scan: ## Scan staged changes for accidentally committed secrets
 	@if command -v gitleaks > /dev/null; then \
@@ -94,7 +94,7 @@ serve: ## Run the feed service locally against feed.sqlite (MBF_FEED_DB_PATH)
 assemble-feed: build ## Build feed.sqlite from the R2 slices (does not refresh)
 	@set -eu; $(LOAD_ENV); \
 		rm -f feed.sqlite; \
-		MBF_FEED_DB_OUT=feed.sqlite node dist/publish-feed.js; \
+		MBF_FEED_DB_OUT=feed.sqlite node dist/cli/publish-feed.js; \
 		test -s feed.sqlite
 
 # Deploys the feed.sqlite on disk; CI calls it after its own assemble + change check.

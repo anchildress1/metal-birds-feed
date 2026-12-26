@@ -9,7 +9,7 @@ import {
   ARRAY_TRANSFORMS,
   COMPOUND_TRANSFORMS,
   type SourceConfig,
-} from '../types/config.js';
+} from './types.js';
 
 // CLDR, via the runtime's own tables, is the authority on which two-letter subtags are assigned —
 // a hand-kept list would drift and silently reject a legitimate register. `fallback: 'none'`
