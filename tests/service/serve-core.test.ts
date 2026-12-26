@@ -263,6 +263,29 @@ describe('serveRequest', () => {
     expect(await res.json()).toEqual({ error: 'request body too large' });
   });
 
+  it('gives up on an over-cap stream that never ends', async () => {
+    const cancel = vi.fn();
+    const chunk = new Uint8Array(64 * 1024);
+    const req = new Request('https://feed.local/feed', {
+      method: 'POST',
+      headers: { authorization: 'Bearer secret' },
+      // Yields to the event loop so a lost bound times out instead of starving the timer.
+      body: new ReadableStream({
+        pull: async (c) => {
+          await new Promise((resolve) => setImmediate(resolve));
+          c.enqueue(chunk);
+        },
+        cancel,
+      }),
+      duplex: 'half',
+    });
+
+    const res = await withDb(req);
+
+    expect(res.status).toBe(413);
+    expect(cancel).toHaveBeenCalled();
+  });
+
   it('405s a GET', async () => {
     const req = new Request('https://feed.local/feed', {
       method: 'GET',

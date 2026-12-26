@@ -9,6 +9,7 @@ import {
 } from './handler.ts';
 
 const MAX_BODY_BYTES = 16_384;
+const MAX_DISCARD_BYTES = 4 * 1024 * 1024;
 
 // Fixed-window in-process limiter. The endpoint has a single legitimate consumer, so one global
 // window is enough to cap a leaked token; `now` is injected for testability. Per-instance under
@@ -43,6 +44,19 @@ export const makeRunQuery =
         .map((row) => ({ ...row }) as unknown as FeedRow)
     );
 
+const readChunk = async (
+  reader: ReadableStreamDefaultReader<unknown>
+): Promise<Uint8Array | undefined> => {
+  const result: unknown = await reader.read();
+  if (typeof result !== 'object' || result === null)
+    throw new Error('request body stream returned an invalid result');
+  if (Reflect.get(result, 'done') === true) return undefined;
+  const chunk: unknown = Reflect.get(result, 'value');
+  if (!(chunk instanceof Uint8Array))
+    throw new Error('request body stream returned an invalid chunk');
+  return chunk;
+};
+
 const readJsonBody = async (request: Request): Promise<unknown> => {
   const declaredLength = Number(request.headers.get('content-length') ?? 0);
   if (Number.isFinite(declaredLength) && declaredLength > MAX_BODY_BYTES)
@@ -55,20 +69,15 @@ const readJsonBody = async (request: Request): Promise<unknown> => {
   let totalBytes = 0;
   let text = '';
   try {
-    while (true) {
-      // Sequential by design: each stream read depends on the previous chunk and enforces the cap
-      // before retaining more request data.
-      const result: unknown = await reader.read();
-      if (typeof result !== 'object' || result === null)
-        throw new Error('request body stream returned an invalid result');
-      if (Reflect.get(result, 'done') === true) break;
-      const chunk: unknown = Reflect.get(result, 'value');
-      if (!(chunk instanceof Uint8Array))
-        throw new Error('request body stream returned an invalid chunk');
+    // Sequential by design: each stream read depends on the previous chunk and enforces the cap
+    // before retaining more request data.
+    let chunk = await readChunk(reader);
+    // An over-cap stream is read on, unretained: the adapter cannot drain one abandoned part way
+    // and resets the connection. Past the discard bound that reset is the right outcome.
+    while (chunk !== undefined && totalBytes <= MAX_DISCARD_BYTES) {
       totalBytes += chunk.byteLength;
-      // An over-cap stream is still read to its end, unretained: the adapter cannot drain one
-      // abandoned part way and resets the connection.
       if (totalBytes <= MAX_BODY_BYTES) text += decoder.decode(chunk, { stream: true });
+      chunk = await readChunk(reader);
     }
     if (totalBytes > MAX_BODY_BYTES) throw new HttpError(413, 'request body too large');
     text += decoder.decode();
