@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { setImmediate } from 'node:timers/promises';
 import { ApiError } from '@google/genai';
 import { z } from 'zod';
-import type { RetryOptions } from '../../src/retry.js';
+import type { RetryOptions } from '../../src/shared/retry.js';
 import { translateBatch, type TranslationItem } from '../../src/localize/gemini-client.js';
 import { fakeGeminiHttp, geminiReply, geminiStatus, type SentRequest } from '../gemini-http.js';
 

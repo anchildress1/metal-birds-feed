@@ -12,7 +12,7 @@ import {
   type CheckLimit,
   type RouteResult,
 } from '../../src/service/handler.js';
-import { registrationKey } from '../../src/registration.js';
+import { registrationKey } from '../../src/service/registration.js';
 
 const rec = (hex: string, reg: string): FeedRow => ({
   icao_hex: hex,

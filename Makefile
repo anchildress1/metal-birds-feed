@@ -59,22 +59,22 @@ build:
 check: format-check lint typecheck test ## Everything CI gates on, in one command
 
 refresh: build ## Update R2: download, map, and write every source (REFRESH_SOURCE=<id> for one)
-	@$(LOAD_ENV); node dist/pipeline.js
+	@$(LOAD_ENV); node dist/cli/refresh.js
 
 # A dry run stops after the mapping check: a chained refresh would read the previous stored drop.
 ingest: build ## Store a browser-downloaded register file (SOURCE=<id> FILE=drops/<file>) and refresh it
 	@$(LOAD_ENV); \
 		if [ -z "$${SOURCE:-}" ] || [ -z "$${FILE:-}" ]; then echo "usage: make ingest SOURCE=<id> FILE=drops/<file>"; exit 1; fi; \
-		INGEST_SOURCE="$$SOURCE" INGEST_FILE="$$FILE" node dist/ingest.js || exit $$?; \
+		INGEST_SOURCE="$$SOURCE" INGEST_FILE="$$FILE" node dist/cli/ingest.js || exit $$?; \
 		if [ "$${DRY_RUN:-false}" = true ]; then echo "DRY_RUN=true: the file maps cleanly; nothing was stored."; exit 0; fi; \
-		REFRESH_SOURCE="$$SOURCE" FORCE_REFRESH=true node dist/pipeline.js
+		REFRESH_SOURCE="$$SOURCE" FORCE_REFRESH=true node dist/cli/refresh.js
 
 # Billed: one Gemini call per marked chunk. Review `git diff fixtures/` against the PDFs.
 record-extraction: build ## Re-record Gemini's response for a PDF source's fixtures (SOURCE=<id>)
-	@$(LOAD_ENV); node dist/record-extraction.js "$${SOURCE:-}"
+	@$(LOAD_ENV); node dist/cli/record-extraction.js "$${SOURCE:-}"
 
 state: build ## Show a source's stored refresh state against its staleness threshold (SOURCE=<id>, else .env REFRESH_SOURCE)
-	@$(LOAD_ENV); node dist/source-state.js "$${SOURCE:-$${REFRESH_SOURCE:-}}"
+	@$(LOAD_ENV); node dist/cli/source-state.js "$${SOURCE:-$${REFRESH_SOURCE:-}}"
 
 secret-scan: ## Scan staged changes for accidentally committed secrets
 	@if command -v gitleaks > /dev/null; then \
@@ -94,7 +94,7 @@ serve: ## Run the feed service locally against feed.sqlite (MBF_FEED_DB_PATH)
 assemble-feed: build ## Build feed.sqlite from the R2 slices (does not refresh)
 	@set -eu; $(LOAD_ENV); \
 		rm -f feed.sqlite; \
-		MBF_FEED_DB_OUT=feed.sqlite node dist/publish-feed.js; \
+		MBF_FEED_DB_OUT=feed.sqlite node dist/cli/publish-feed.js; \
 		test -s feed.sqlite
 
 # Deploys the feed.sqlite on disk; CI calls it after its own assemble + change check.

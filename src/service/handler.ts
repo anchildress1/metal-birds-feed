@@ -3,8 +3,8 @@
 // server injects a SQLite-backed RunQuery and the rate-limit CheckLimit; the decisions live here.
 
 import { createHash, timingSafeEqual } from 'node:crypto';
-import type { FeedRow } from '../feed-row.ts';
-import { registrationKey, REGISTRATION_KEY_RE } from '../registration.ts';
+import type { FeedRow } from './feed-row.ts';
+import { registrationKey, REGISTRATION_KEY_RE } from './registration.ts';
 import { attributionFor } from './attributions.ts';
 
 // Re-exported so the service + tests import the row shape from one place; the query is SELECT *, so

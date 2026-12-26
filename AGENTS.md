@@ -18,7 +18,8 @@
 Lint enforces only `no-var` and `prefer-const`.
 
 - pnpm only, never npm or yarn. A dependency build script needs an `allowBuilds` decision in `pnpm-workspace.yaml`.
-- The service graph (`src/service/`, `src/feed-row.ts`, `src/registration.ts`) runs unbuilt under Node type stripping: relative imports end `.ts`, and its npm dependencies go in `src/service/package.json`, the only ones the image installs. Elsewhere imports end `.js`.
+- `src/` is grouped by pipeline stage; only `schema.ts` sits at the root. A new file joins its stage's directory, never the root.
+- The service graph (`src/service/`) imports nothing outside its directory and runs unbuilt under Node type stripping: relative imports end `.ts`, and its npm dependencies go in `src/service/package.json`, the only ones the image installs. Elsewhere imports end `.js`.
 
 - A module-private helper called above its definition stays a `function` declaration: `engine.ts` relies on hoisting and `const` is a TDZ crash.
 - Never `await` inside `for`/`while`; use `Promise.all`/`allSettled` + `.map()`. Exception: inherently sequential consumption (stream pumps, backoff chains), with the WHY inline.
@@ -27,8 +28,8 @@ Lint enforces only `no-var` and `prefer-const`.
 
 - `tests/` mirrors `src/`; never colocate — Vitest collects `tests/**` only, so a `src/*.test.ts` never runs.
 - Keep Vitest's per-file isolation on: `vi.mock` registrations must not leak across files.
-- Run tests with `make test`. The gate thresholds lines, functions, statements and branches per file (`vitest.config.ts`); a new CLI shell joins its `exclude` list.
-- A CLI entry point is a one-line shell over an exported function (`mark-deployed.ts`) and carries no test; logic in the shell is untested logic.
+- Run tests with `make test`. The gate thresholds lines, functions, statements and branches per file (`vitest.config.ts`).
+- A CLI entry point is a one-line shell in `src/cli/` (coverage-exempt) over an exported function (`mark-deployed.ts`) and carries no test; logic in the shell is untested logic.
 - `fixtures/<source>/` is CI ground truth: real upstream rows, changed only with a schema or config change. `extraction/` also changes with the PDF model or prompt.
   - Keep organization names and every technical value verbatim.
   - Verify a row shape against the live file before adding it. Never fabricate one.
@@ -90,7 +91,7 @@ Lint enforces only `no-var` and `prefer-const`.
 ### PDF
 
 - A source declares `pdf.mark_field` + `pdf.mark_pattern`, plus `mark_pattern_exclusions` / `markless_pages` where needed. `mark_pattern` matches whole text items; write it unanchored.
-- Extraction runs per 5-page chunk (`src/pdf/chunks.ts`): one response cannot hold a large register before `MAX_TOKENS`.
+- Extraction runs per 5-page chunk (`src/upstream/pdf/chunks.ts`): one response cannot hold a large register before `MAX_TOKENS`.
 - The text-layer mark check is the row guard, per chunk: every text item matching `mark_pattern` must be an extracted mark and vice versa, counted one for one. A model can stop early or merge rows and still report STOP.
   - A row printed across a chunk boundary fails the run or loses its continuation lines unchecked. Never relax the check or overlap chunks to pass it; re-chunking is a design change.
   - A non-mark text item matching the pattern (a wrapped continuation line) goes in `mark_pattern_exclusions`, verbatim. Never loosen the check to a count budget.

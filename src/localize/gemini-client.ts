@@ -1,12 +1,12 @@
 import { FinishReason, GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import { z } from 'zod';
-import { retry, type RetryOptions } from '../retry.js';
-import { log, errorMessage } from '../logger.js';
+import { retry, type RetryOptions } from '../shared/retry.js';
+import { log, errorMessage } from '../shared/logger.js';
 import {
   DEFAULT_REQUESTS_PER_MINUTE,
   isGeminiAuthError,
   isRetryableGeminiError,
-} from '../gemini.js';
+} from '../shared/gemini.js';
 import type { TranslatableField } from './cache.js';
 
 export interface TranslationItem {
