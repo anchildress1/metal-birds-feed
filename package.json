@@ -8,23 +8,24 @@
     "format:check": "prettier --check .",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "NODE_ENV=test bun test --isolate --coverage",
+    "test": "NODE_ENV=test vitest run --coverage",
     "build": "tsc -p tsconfig.build.json"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
     "@eslint/js": "^10.0.1",
-    "@types/bun": "^1.4.5",
     "@types/node": "^26.6.12",
     "@types/unzipper": "^0.10.11",
+    "@vitest/coverage-v8": "^5.1.2",
     "commitlint-plugin-rai": "^1.0.4",
     "eslint": "^10.17.0",
     "eslint-plugin-sonarjs": "^4.2.3",
     "lefthook": "^2.3.2",
     "prettier": "^3.10.2",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.75.0"
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1189.0",
@@ -33,9 +34,14 @@
     "hucre": "^1.4.0",
     "js-yaml": "^5.6.0",
     "pdf-lib": "^1.17.1",
+    "undici": "^8.14.1",
     "unpdf": "^3.1.0",
     "unzipper": "^0.12.5",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "zod": "^4.6.7"
+  },
+  "packageManager": "pnpm@12.18.0",
+  "engines": {
+    "node": ">=26"
   }
 }

@@ -7,8 +7,8 @@ export type LogLevel = 'info' | 'warn' | 'error';
 export const errorMessage = (err: unknown): string =>
   err instanceof Error ? err.message : String(err);
 
-// Tests write to their own log: a `bun test` concurrent with a live refresh would interleave
-// fixture lines into the real log. Bun sets NODE_ENV=test.
+// Tests write to their own log: a test run concurrent with a live refresh would interleave
+// fixture lines into the real log. `make test` sets NODE_ENV=test.
 const LOG_PATH = join(
   process.cwd(),
   'logs',

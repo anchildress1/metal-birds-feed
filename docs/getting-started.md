@@ -45,8 +45,9 @@ build commands assume a Unix shell.
 ### Required
 
 ```bash
-# Bun — the JavaScript runtime this project runs on
-curl -fsSL https://bun.sh/install | bash
+# mise — installs the Node.js and pnpm versions this project pins
+curl https://mise.run | sh
+echo 'eval "$(~/.local/bin/mise activate zsh)"' >> ~/.zshrc    # bash: swap zsh for bash in both places
 
 # Git — for downloading the code
 #   macOS: installs with Xcode Command Line Tools
@@ -58,7 +59,7 @@ sudo apt-get update && sudo apt-get install -y git make python3 openssl
 Close and reopen your terminal, then confirm:
 
 ```bash
-bun --version    # expect 1.3.14 or newer
+mise --version
 git --version
 make --version
 ```
@@ -96,6 +97,7 @@ Run every command from inside that folder ("no rule to make target" means you're
 ## Step 3 — Install the Project
 
 ```bash
+mise trust && mise install    # Node.js and pnpm, at the versions in .tool-versions
 make install
 ```
 
@@ -109,8 +111,8 @@ Installs dependencies and git hooks. No accounts or keys needed.
 make check
 ```
 
-Runs formatter, linter, type checker, and tests, with no credentials and no network. End on `0 fail`:
-after that, every failure is configuration, not installation.
+Runs formatter, linter, type checker, and tests, with no credentials and no network. End on every test file
+passed; after that, every failure is configuration, not installation.
 
 ---
 
@@ -246,7 +248,7 @@ subshell keeps the token, server, and cleanup together.
   test "${#FEED_TOKEN}" -ge 16
   export FEED_TOKEN
   export MBF_FEED_DB_PATH=./feed.sqlite
-  bun run src/service/server.ts &             # the command behind make serve
+  node src/service/server.ts &             # the command behind make serve
   SERVER_PID=$!                               # exact process to stop later
   trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
 
@@ -257,16 +259,16 @@ subshell keeps the token, server, and cleanup together.
   done
   test "$READY" = true
 
-  MARK=$(bun -e 'import { Database } from "bun:sqlite";
-    console.log(new Database("feed.sqlite", { readonly: true })
-      .query("SELECT registration_key FROM feed WHERE registration_key IS NOT NULL AND length(registration_key) BETWEEN 2 AND 10 LIMIT 1")
+  MARK=$(node -e 'const { DatabaseSync } = require("node:sqlite");
+    console.log(new DatabaseSync("feed.sqlite", { readOnly: true })
+      .prepare("SELECT registration_key FROM feed WHERE registration_key IS NOT NULL AND length(registration_key) BETWEEN 2 AND 10 LIMIT 1")
       .get().registration_key)')
   echo "Looking up: $MARK"
   RESPONSE=$(curl --fail-with-body -sS http://localhost:8080/feed/registration \
     -H "Authorization: Bearer $FEED_TOKEN" \
     -H "Content-Type: application/json" \
     -d "{\"registrations\": [\"$MARK\"]}")
-  RESPONSE="$RESPONSE" MARK="$MARK" bun -e '
+  RESPONSE="$RESPONSE" MARK="$MARK" node -e '
     const body = JSON.parse(process.env.RESPONSE ?? "");
     const mark = process.env.MARK ?? "";
     if (!Object.hasOwn(body, mark) || typeof body[mark] !== "object" || body[mark] === null)
@@ -366,7 +368,7 @@ only when none exists; the Step 8 token is not reused.
 
 | What you see                                               | What it means                                           | Fix                                                                                                                                                                                                                                                         |
 | ---------------------------------------------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `command not found: bun`                                   | Terminal hasn't picked up the new install               | Close and reopen your terminal                                                                                                                                                                                                                              |
+| `command not found: node` or `pnpm`                        | Terminal hasn't picked up the new install               | Reopen your terminal, then run `mise install` in the project folder                                                                                                                                                                                         |
 | `command not found: make`                                  | Build tools missing                                     | macOS: `xcode-select --install` · Linux: `apt-get install make`                                                                                                                                                                                             |
 | `Missing required environment variable: MBF_R2_ACCOUNT_ID` | `.env` is missing (Step 6) or that line is blank        | `cp .env.example .env` if it is missing, then fill in the key the message names                                                                                                                                                                             |
 | `Missing required environment variable: GEMINI_API_KEY`    | A PDF source or a non-English source needs Gemini       | Add the key, or set `REFRESH_SOURCE` to an English, non-PDF source                                                                                                                                                                                          |

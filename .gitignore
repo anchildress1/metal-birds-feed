@@ -17,7 +17,6 @@ __pycache__/
 # is .agents/skills/ — everything else under .claude/ is local agent scratch.
 .claude/*
 !.claude/skills/
-.bun/
 .genexy/
 # IDE/MCP session config — carries ephemeral auth tokens, never a repo artifact
 .mcp.json

@@ -1,11 +1,12 @@
-import { describe, it, expect, mock, spyOn, afterEach } from 'bun:test';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import type { SourceState } from '../src/cadence.js';
 
-const writer = await import('../src/writer.js');
-const r2Constructor = mock();
-const r2ReadState = mock<(source: string) => Promise<null>>(() => Promise.resolve(null));
-void mock.module('../src/writer.js', () => ({
-  ...writer,
+const { r2Constructor, r2ReadState } = vi.hoisted(() => ({
+  r2Constructor: vi.fn(),
+  r2ReadState: vi.fn<(source: string) => Promise<null>>(() => Promise.resolve(null)),
+}));
+vi.mock('../src/writer.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/writer.js')>()),
   R2ArtifactWriter: class {
     constructor(...args: unknown[]) {
       r2Constructor(...args);
@@ -36,7 +37,7 @@ const deps = (s: SourceState | null, cadence?: number, paused?: boolean, manual?
   now: NOW,
 });
 
-const logSpy = spyOn(console, 'log').mockImplementation(() => {});
+const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
 afterEach(() => logSpy.mockClear());
 
 describe('reportSourceState', () => {
@@ -110,7 +111,7 @@ describe('reportSourceState', () => {
   it.each([
     ['', 'usage: make state SOURCE=<id>, or set REFRESH_SOURCE in .env'],
     ['../xx-test', 'Invalid source id rejected'],
-  ])('rejects source id %p before reading state', async (id, message) => {
+  ])('rejects source id %j before reading state', async (id, message) => {
     let read = false;
     await expect(
       reportSourceState(id, {
@@ -151,7 +152,7 @@ describe('reportSourceState', () => {
   });
 
   it('loads config from sources/ by default, rejecting an unknown source before reading state', async () => {
-    const readState = mock(() => Promise.resolve(null));
+    const readState = vi.fn(() => Promise.resolve(null));
     await expect(reportSourceState('xx-none', { readState, now: NOW })).rejects.toThrow(
       'sources/xx-none.yaml'
     );

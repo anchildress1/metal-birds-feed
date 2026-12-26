@@ -1,5 +1,5 @@
 import { setImmediate } from 'node:timers/promises';
-import { describe, it, expect, mock, afterEach } from 'bun:test';
+import { describe, it, expect, vi, afterEach, type Mock } from 'vitest';
 import { readFileSync, readdirSync, symlinkSync, unlinkSync } from 'node:fs';
 import { X509Certificate } from 'node:crypto';
 import { rootCertificates } from 'node:tls';
@@ -13,6 +13,16 @@ import {
 } from '../src/downloader.js';
 import { DEFAULT_ATTEMPTS, type RetryOptions } from '../src/retry.js';
 import type { DownloadConfig } from '../src/types/config.js';
+
+// Records the options each dispatcher was built with, so the CA handed to TLS stays assertable.
+vi.mock('undici', () => ({
+  Agent: class {
+    readonly options: unknown;
+    constructor(options: unknown) {
+      this.options = options;
+    }
+  },
+}));
 
 // No-op sleep keeps backoff out of the test clock; assertions cover attempt counts, not timing.
 const FAST_RETRY: RetryOptions = { baseDelayMs: 0, sleep: async () => {} };
@@ -50,7 +60,7 @@ const streamZipResponse = (contentLength?: number | string) => {
     statusText: 'OK',
     headers,
     body: new Response(zipArrayBuffer()).body,
-    arrayBuffer: mock(() => Promise.resolve(zipArrayBuffer())),
+    arrayBuffer: vi.fn(() => Promise.resolve(zipArrayBuffer())),
   };
 };
 
@@ -68,7 +78,7 @@ const FAA_DOWNLOAD_CONFIG: DownloadConfig = {
 
 function mockFetch(buf: Buffer, ok = true, status = 200): void {
   setFetch(
-    mock().mockResolvedValue({
+    vi.fn().mockResolvedValue({
       ok,
       status,
       statusText: ok ? 'OK' : 'Not Found',
@@ -86,8 +96,8 @@ interface MockResponse {
   body: Buffer | string;
 }
 
-const mockFetchSequence = (responses: MockResponse[]): ReturnType<typeof mock> => {
-  const fn = mock();
+const mockFetchSequence = (responses: MockResponse[]): Mock => {
+  const fn = vi.fn();
   for (const r of responses) {
     fn.mockResolvedValueOnce({
       ok: r.ok,
@@ -109,9 +119,24 @@ afterEach(() => {
   globalThis.fetch = REAL_FETCH;
 });
 
+describe('User-Agent', () => {
+  it.each([
+    ['its own name by default', undefined, 'metal-birds-feed'],
+    ['a configured header over the default, whatever its casing', { 'user-agent': 'mbf' }, 'mbf'],
+  ])('sends %s', async (_label, headers, expected) => {
+    const fn = vi.fn().mockResolvedValue(new Response('1'));
+    setFetch(fn);
+
+    await fetchPublishedTotal('https://example.test/count', { headers });
+
+    const [, init] = fn.mock.calls[0] as [string, RequestInit];
+    expect(new Headers(init.headers).get('user-agent')).toBe(expected);
+  });
+});
+
 describe('fetchPublishedTotal', () => {
   it('returns the body text and passes the register headers through', async () => {
-    const fn = mock().mockResolvedValue(new Response('{"_data":[{"count()":17571}]}'));
+    const fn = vi.fn().mockResolvedValue(new Response('{"_data":[{"count()":17571}]}'));
     setFetch(fn);
 
     const body = await fetchPublishedTotal('https://example.test/count', {
@@ -120,11 +145,11 @@ describe('fetchPublishedTotal', () => {
 
     expect(body).toContain('17571');
     const [, init] = fn.mock.calls[0] as [string, RequestInit];
-    expect(init.headers).toEqual({ 'x-k': 'v' });
+    expect(init.headers).toEqual({ 'User-Agent': 'metal-birds-feed', 'x-k': 'v' });
   });
 
   it('rejects an endpoint body over the text cap without buffering it', async () => {
-    setFetch(mock().mockResolvedValue(new Response(Buffer.alloc(5 * 1024 * 1024 + 1, 0x31))));
+    setFetch(vi.fn().mockResolvedValue(new Response(Buffer.alloc(5 * 1024 * 1024 + 1, 0x31))));
 
     await expect(fetchPublishedTotal('https://example.test/count', {}, FAST_RETRY)).rejects.toThrow(
       /exceeds/
@@ -133,7 +158,7 @@ describe('fetchPublishedTotal', () => {
 
   // A count that cannot be read is not a reason to accept an unverified download.
   it('fails after retries when the endpoint stays down', async () => {
-    const fn = mock().mockResolvedValue(new Response('nope', { status: 500 }));
+    const fn = vi.fn().mockResolvedValue(new Response('nope', { status: 500 }));
     setFetch(fn);
 
     await expect(fetchPublishedTotal('https://example.test/count', {}, FAST_RETRY)).rejects.toThrow(
@@ -143,7 +168,7 @@ describe('fetchPublishedTotal', () => {
   });
 
   it('fails fast without retrying on a terminal status', async () => {
-    const fn = mock().mockResolvedValue(new Response('no', { status: 404 }));
+    const fn = vi.fn().mockResolvedValue(new Response('no', { status: 404 }));
     setFetch(fn);
 
     await expect(fetchPublishedTotal('https://example.test/count', {}, FAST_RETRY)).rejects.toThrow(
@@ -194,10 +219,7 @@ describe('download', () => {
 
     await download({ ...FAA_DOWNLOAD_CONFIG, headers: { 'User-Agent': 'test-bot/1.0' } });
 
-    const call = (globalThis.fetch as unknown as ReturnType<typeof mock>).mock.calls[0] as [
-      string,
-      RequestInit,
-    ];
+    const call = (globalThis.fetch as unknown as Mock).mock.calls[0] as [string, RequestInit];
     expect(call[1]).toMatchObject({ headers: { 'User-Agent': 'test-bot/1.0' } });
   });
 
@@ -217,7 +239,7 @@ describe('download', () => {
 describe('download — stream vs buffer dispatch', () => {
   it('buffers when Content-Length is below the threshold', async () => {
     const res = streamZipResponse(zipArrayBuffer().byteLength);
-    setFetch(mock().mockResolvedValue(res));
+    setFetch(vi.fn().mockResolvedValue(res));
 
     const files = await download(FAA_DOWNLOAD_CONFIG);
 
@@ -227,7 +249,7 @@ describe('download — stream vs buffer dispatch', () => {
 
   it('buffers when Content-Length is one byte under the threshold', async () => {
     const res = streamZipResponse(STREAM_THRESHOLD_BYTES - 1);
-    setFetch(mock().mockResolvedValue(res));
+    setFetch(vi.fn().mockResolvedValue(res));
 
     await download(FAA_DOWNLOAD_CONFIG);
 
@@ -236,7 +258,7 @@ describe('download — stream vs buffer dispatch', () => {
 
   it('streams when Content-Length is at the threshold', async () => {
     const res = streamZipResponse(STREAM_THRESHOLD_BYTES);
-    setFetch(mock().mockResolvedValue(res));
+    setFetch(vi.fn().mockResolvedValue(res));
 
     const files = await download(FAA_DOWNLOAD_CONFIG);
 
@@ -248,7 +270,7 @@ describe('download — stream vs buffer dispatch', () => {
 
   it('streams when Content-Length is absent', async () => {
     const res = streamZipResponse();
-    setFetch(mock().mockResolvedValue(res));
+    setFetch(vi.fn().mockResolvedValue(res));
 
     const files = await download(FAA_DOWNLOAD_CONFIG);
 
@@ -258,7 +280,7 @@ describe('download — stream vs buffer dispatch', () => {
 
   it('streams when Content-Length is unparseable', async () => {
     const res = streamZipResponse('garbage');
-    setFetch(mock().mockResolvedValue(res));
+    setFetch(vi.fn().mockResolvedValue(res));
 
     const files = await download(FAA_DOWNLOAD_CONFIG);
 
@@ -267,10 +289,10 @@ describe('download — stream vs buffer dispatch', () => {
   });
 
   it.each(['', '-1', '1.5', '0x10'])(
-    'streams when Content-Length is the non-integer form %p',
+    'streams when Content-Length is the non-integer form %j',
     async (header) => {
       const res = streamZipResponse(header);
-      setFetch(mock().mockResolvedValue(res));
+      setFetch(vi.fn().mockResolvedValue(res));
 
       await download(FAA_DOWNLOAD_CONFIG);
 
@@ -279,7 +301,7 @@ describe('download — stream vs buffer dispatch', () => {
   );
 
   it('throws without retrying when a stream-mode response has no body', async () => {
-    const fn = mock().mockResolvedValue({
+    const fn = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
       statusText: 'OK',
@@ -293,7 +315,7 @@ describe('download — stream vs buffer dispatch', () => {
   });
 
   it('streamed content matches buffered content', async () => {
-    setFetch(mock().mockResolvedValue(streamZipResponse()));
+    setFetch(vi.fn().mockResolvedValue(streamZipResponse()));
     const streamed = await download(FAA_DOWNLOAD_CONFIG);
 
     mockFetch(readFileSync(FIXTURE_ZIP));
@@ -305,7 +327,7 @@ describe('download — stream vs buffer dispatch', () => {
   });
 
   it('autodrains unwanted entries and returns only the declared ones', async () => {
-    setFetch(mock().mockResolvedValue(streamZipResponse()));
+    setFetch(vi.fn().mockResolvedValue(streamZipResponse()));
 
     const files = await download({ ...FAA_DOWNLOAD_CONFIG, entries: { master: 'MASTER.txt' } });
 
@@ -332,7 +354,8 @@ describe('download — stream vs buffer dispatch', () => {
   };
 
   it('retries a body that drops mid-stream in stream mode', async () => {
-    const fn = mock()
+    const fn = vi
+      .fn()
       .mockImplementationOnce(() => Promise.resolve(droppedZipResponse()))
       .mockImplementationOnce(() => Promise.resolve(streamZipResponse()));
     setFetch(fn);
@@ -344,7 +367,7 @@ describe('download — stream vs buffer dispatch', () => {
   });
 
   it('rejects after exhausting attempts on a persistently dropping stream', async () => {
-    const fn = mock().mockImplementation(() => Promise.resolve(droppedZipResponse()));
+    const fn = vi.fn().mockImplementation(() => Promise.resolve(droppedZipResponse()));
     setFetch(fn);
 
     await expect(download(FAA_DOWNLOAD_CONFIG, { ...FAST_RETRY, attempts: 2 })).rejects.toThrow(
@@ -354,7 +377,7 @@ describe('download — stream vs buffer dispatch', () => {
   });
 
   it('throws without retrying when a declared entry is missing from the streamed archive', async () => {
-    const fn = mock().mockImplementation(() => Promise.resolve(streamZipResponse()));
+    const fn = vi.fn().mockImplementation(() => Promise.resolve(streamZipResponse()));
     setFetch(fn);
 
     const badConfig: DownloadConfig = {
@@ -446,11 +469,12 @@ describe('download — CRC verification', () => {
     await expect(download(CRC_CONFIG, { ...FAST_RETRY, attempts: 2 })).rejects.toThrow(
       /CRC mismatch.*f\.txt/
     );
-    expect(globalThis.fetch as unknown as ReturnType<typeof mock>).toHaveBeenCalledTimes(2);
+    expect(globalThis.fetch as unknown as Mock).toHaveBeenCalledTimes(2);
   });
 
   it('rejects a CRC mismatch in stream mode then succeeds on retry', async () => {
-    const fn = mock()
+    const fn = vi
+      .fn()
       .mockImplementationOnce(() =>
         Promise.resolve(streamResponse(buildStoredZip('f.txt', DATA, BAD_CRC)))
       )
@@ -482,7 +506,8 @@ describe('download — CRC verification', () => {
       },
       { highWaterMark: 0 }
     );
-    const fn = mock()
+    const fn = vi
+      .fn()
       .mockResolvedValueOnce(new Response(body))
       .mockImplementationOnce(() => Promise.resolve(streamResponse(zip)));
     setFetch(fn);
@@ -497,9 +522,11 @@ describe('download — CRC verification', () => {
   it('skips CRC verification for data-descriptor entries in stream mode', async () => {
     // Flag bit 3 leaves the local-header CRC at 0; the guard must not false-fail on it.
     setFetch(
-      mock().mockImplementation(() =>
-        Promise.resolve(streamResponse(buildStoredZip('f.txt', DATA, GOOD_CRC, true)))
-      )
+      vi
+        .fn()
+        .mockImplementation(() =>
+          Promise.resolve(streamResponse(buildStoredZip('f.txt', DATA, GOOD_CRC, true)))
+        )
     );
 
     const files = await download(CRC_CONFIG);
@@ -520,7 +547,8 @@ describe('download — CRC verification', () => {
     local.writeUInt32LE(deflated.byteLength, 18);
     local.writeUInt32LE(DATA.byteLength, 22);
     local.writeUInt16LE(name.byteLength, 26);
-    const fn = mock()
+    const fn = vi
+      .fn()
       .mockImplementationOnce(() =>
         Promise.resolve(streamResponse(Buffer.concat([local, name, deflated])))
       )
@@ -546,7 +574,8 @@ describe('download — CRC verification', () => {
       },
     });
     let lockedAtRetry: boolean | undefined;
-    const fn = mock()
+    const fn = vi
+      .fn()
       .mockImplementationOnce(() =>
         Promise.resolve({ ...streamResponse(Buffer.alloc(0)), body: garbage })
       )
@@ -564,7 +593,8 @@ describe('download — CRC verification', () => {
   it('retries a stream that drops inside an undeclared entry', async () => {
     const skipped = Buffer.alloc(64 * 1024, 'x');
     const zip = buildStoredZip('skipped.txt', skipped, crc32(skipped));
-    const fn = mock()
+    const fn = vi
+      .fn()
       .mockImplementationOnce(() =>
         Promise.resolve({
           ...streamResponse(zip),
@@ -694,7 +724,7 @@ describe('download — discover_url + discover_pattern', () => {
 
   it('lets the discovery request follow a redirect to the download url origin', async () => {
     const html = '<a href="latest.ods">latest</a>';
-    const fn = mock<(url: string, init?: RequestInit) => Promise<Response>>();
+    const fn = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>();
     fn.mockResolvedValueOnce(
       new Response(null, { status: 302, headers: { location: 'https://files.example.test/index' } })
     );
@@ -773,7 +803,7 @@ describe('download — discover_url + discover_pattern', () => {
   });
 
   it('checks each redirect destination before following it', async () => {
-    const fn = mock<(url: string, init?: RequestInit) => Promise<Response>>();
+    const fn = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>();
     fn.mockResolvedValueOnce(Response.redirect('https://www.example.test/moved'));
     fn.mockResolvedValueOnce(Response.redirect('https://unapproved.example/other'));
     setFetch(fn);
@@ -802,7 +832,8 @@ describe('download — discover_url + discover_pattern', () => {
 
 describe('download — retry', () => {
   it('retries a transient 5xx then extracts the ZIP', async () => {
-    const fn = mock()
+    const fn = vi
+      .fn()
       .mockResolvedValueOnce(httpErrResponse(503))
       .mockResolvedValueOnce(okZipResponse());
     setFetch(fn);
@@ -814,7 +845,8 @@ describe('download — retry', () => {
   });
 
   it('retries a thrown network error then extracts the ZIP', async () => {
-    const fn = mock()
+    const fn = vi
+      .fn()
       .mockRejectedValueOnce(new Error('ECONNRESET'))
       .mockResolvedValueOnce(okZipResponse());
     setFetch(fn);
@@ -828,7 +860,8 @@ describe('download — retry', () => {
   it('retries a body read that drops mid-stream after a 200', async () => {
     // The connection delivers 200 headers, then the body stream fails. The whole request
     // (headers + body) must be retried, not just the initial handshake.
-    const fn = mock()
+    const fn = vi
+      .fn()
       .mockResolvedValueOnce({
         ok: true,
         status: 200,
@@ -846,8 +879,9 @@ describe('download — retry', () => {
   });
 
   it('invokes a caller-provided onRetry instead of clobbering it', async () => {
-    const onRetry = mock();
-    const fn = mock()
+    const onRetry = vi.fn();
+    const fn = vi
+      .fn()
       .mockRejectedValueOnce(new Error('ECONNRESET'))
       .mockResolvedValueOnce(okZipResponse());
     setFetch(fn);
@@ -858,7 +892,7 @@ describe('download — retry', () => {
   });
 
   it('fails fast on a permanent 404 without retrying', async () => {
-    const fn = mock().mockResolvedValue(httpErrResponse(404));
+    const fn = vi.fn().mockResolvedValue(httpErrResponse(404));
     setFetch(fn);
 
     await expect(download(FAA_DOWNLOAD_CONFIG, FAST_RETRY)).rejects.toThrow(/Download failed: 404/);
@@ -866,7 +900,8 @@ describe('download — retry', () => {
   });
 
   it.each([408, 429])('retries a transient %i then extracts the ZIP', async (status) => {
-    const fn = mock()
+    const fn = vi
+      .fn()
       .mockResolvedValueOnce(httpErrResponse(status))
       .mockResolvedValueOnce(okZipResponse());
     setFetch(fn);
@@ -878,7 +913,7 @@ describe('download — retry', () => {
   });
 
   it('fails fast on a 403 without retrying', async () => {
-    const fn = mock().mockResolvedValue(httpErrResponse(403));
+    const fn = vi.fn().mockResolvedValue(httpErrResponse(403));
     setFetch(fn);
 
     await expect(download(FAA_DOWNLOAD_CONFIG, FAST_RETRY)).rejects.toThrow(/Download failed: 403/);
@@ -886,7 +921,7 @@ describe('download — retry', () => {
   });
 
   it('throws after exhausting retries on a persistent 5xx', async () => {
-    const fn = mock().mockResolvedValue(httpErrResponse(503));
+    const fn = vi.fn().mockResolvedValue(httpErrResponse(503));
     setFetch(fn);
 
     await expect(download(FAA_DOWNLOAD_CONFIG, { ...FAST_RETRY, attempts: 3 })).rejects.toThrow(
@@ -896,7 +931,7 @@ describe('download — retry', () => {
   });
 
   it('rethrows a network error after exhausting attempts', async () => {
-    const fn = mock().mockRejectedValue(new Error('ETIMEDOUT'));
+    const fn = vi.fn().mockRejectedValue(new Error('ETIMEDOUT'));
     setFetch(fn);
 
     await expect(download(FAA_DOWNLOAD_CONFIG, { ...FAST_RETRY, attempts: 2 })).rejects.toThrow(
@@ -920,10 +955,7 @@ describe('download — method: POST', () => {
 
     const files = await download(POST_CONFIG);
 
-    const call = (globalThis.fetch as unknown as ReturnType<typeof mock>).mock.calls[0] as [
-      string,
-      RequestInit,
-    ];
+    const call = (globalThis.fetch as unknown as Mock).mock.calls[0] as [string, RequestInit];
     expect(call[1].method).toBe('POST');
     expect((call[1].headers as Record<string, string>)['Content-Type']).toBe('application/json');
     expect(call[1].body).toBe('{"query":{"status":["registered"]}}');
@@ -938,10 +970,7 @@ describe('download — method: POST', () => {
       headers: { 'Content-Type': 'application/json; charset=utf-8' },
     });
 
-    const call = (globalThis.fetch as unknown as ReturnType<typeof mock>).mock.calls[0] as [
-      string,
-      RequestInit,
-    ];
+    const call = (globalThis.fetch as unknown as Mock).mock.calls[0] as [string, RequestInit];
     expect((call[1].headers as Record<string, string>)['Content-Type']).toBe(
       'application/json; charset=utf-8'
     );
@@ -957,10 +986,7 @@ describe('download — method: POST', () => {
       entries: { aircraft: '.' },
     });
 
-    const call = (globalThis.fetch as unknown as ReturnType<typeof mock>).mock.calls[0] as [
-      string,
-      RequestInit,
-    ];
+    const call = (globalThis.fetch as unknown as Mock).mock.calls[0] as [string, RequestInit];
     expect(call[1].body).toBe('{}');
   });
 });
@@ -975,8 +1001,8 @@ describe('prime_url cookie priming', () => {
 
   // Mirrors the Imperva behavior this exists for: the edge only serves the file once the cookies
   // it handed out at the site root come back on the request.
-  const primeThenFile = (setCookie: string[], body: string): ReturnType<typeof mock> => {
-    const fn = mock();
+  const primeThenFile = (setCookie: string[], body: string): Mock => {
+    const fn = vi.fn();
     fn.mockResolvedValueOnce({
       ok: true,
       status: 200,
@@ -1025,6 +1051,7 @@ describe('prime_url cookie priming', () => {
     const init = fn.mock.calls[1]?.[1] as RequestInit;
     expect(init.method).toBe('POST');
     expect(init.headers).toEqual({
+      'User-Agent': 'metal-birds-feed',
       'Content-Type': 'application/json',
       Cookie: 'visid_incap_1=abc',
     });
@@ -1040,7 +1067,7 @@ describe('prime_url cookie priming', () => {
   });
 
   it('rejects a discovered cross-origin download before sending primed cookies', async () => {
-    const fn = mock();
+    const fn = vi.fn();
     fn.mockResolvedValueOnce({
       ok: true,
       status: 200,
@@ -1079,7 +1106,7 @@ describe('prime_url cookie priming', () => {
   });
 
   it('refuses to send primed cookies to a download on another origin than prime_url', async () => {
-    const fn = mock().mockResolvedValueOnce({
+    const fn = vi.fn().mockResolvedValueOnce({
       ok: true,
       status: 200,
       statusText: 'OK',
@@ -1096,7 +1123,7 @@ describe('prime_url cookie priming', () => {
   });
 
   it('fails fast naming the prime step when the prime fetch is refused', async () => {
-    const fn = mock().mockResolvedValue(httpErrResponse(403));
+    const fn = vi.fn().mockResolvedValue(httpErrResponse(403));
     setFetch(fn);
 
     await expect(download(PRIMED_CONFIG, FAST_RETRY)).rejects.toThrow(/Prime fetch failed: 403/);
@@ -1104,7 +1131,7 @@ describe('prime_url cookie priming', () => {
   });
 
   it('retries a transient prime failure before giving up', async () => {
-    const fn = mock().mockResolvedValue(httpErrResponse(503));
+    const fn = vi.fn().mockResolvedValue(httpErrResponse(503));
     setFetch(fn);
 
     await expect(download(PRIMED_CONFIG, FAST_RETRY)).rejects.toThrow(/Prime fetch failed: 503/);
@@ -1114,7 +1141,7 @@ describe('prime_url cookie priming', () => {
   it('sends no Cookie header when prime_url is absent', async () => {
     const buf = Buffer.from('a\n1\n', 'utf8');
     mockFetch(buf);
-    const fn = globalThis.fetch as unknown as ReturnType<typeof mock>;
+    const fn = globalThis.fetch as unknown as Mock;
     await download(
       { url: PRIMED_CONFIG.url, format: 'file', entries: { register: 'register.csv' } },
       FAST_RETRY
@@ -1134,19 +1161,19 @@ describe('ca_file', () => {
     entries: { register: 'register.pdf' },
   };
   const PEM = readFileSync(resolve(CERTS_ROOT, 'lk-caasl.pem'), 'utf8');
-  type TlsInit = { tls?: { ca?: string[] } };
+  type TlsInit = { dispatcher?: { options: { connect?: { ca?: string[] } } } };
 
   it('adds the shipped intermediate to the default roots', async () => {
     mockFetch(Buffer.from('%PDF'));
-    const fn = globalThis.fetch as unknown as ReturnType<typeof mock>;
+    const fn = globalThis.fetch as unknown as Mock;
     await download(CA_CONFIG, FAST_RETRY);
 
-    const ca = (fn.mock.calls[0]?.[1] as TlsInit).tls?.ca;
+    const ca = (fn.mock.calls[0]?.[1] as TlsInit).dispatcher?.options.connect?.ca;
     expect(ca).toEqual([...rootCertificates, PEM]);
   });
 
   it('applies to the discovery request as well as the download', async () => {
-    const fn = mock();
+    const fn = vi.fn();
     fn.mockResolvedValueOnce({
       ok: true,
       status: 200,
@@ -1172,21 +1199,22 @@ describe('ca_file', () => {
     );
 
     expect(fn).toHaveBeenCalledTimes(2);
-    for (const call of fn.mock.calls) expect((call[1] as TlsInit).tls?.ca?.at(-1)).toBe(PEM);
+    for (const call of fn.mock.calls)
+      expect((call[1] as TlsInit).dispatcher?.options.connect?.ca?.at(-1)).toBe(PEM);
   });
 
   it('applies to a POST download', async () => {
     mockFetch(Buffer.from('%PDF'));
-    const fn = globalThis.fetch as unknown as ReturnType<typeof mock>;
+    const fn = globalThis.fetch as unknown as Mock;
     await download({ ...CA_CONFIG, method: 'POST' }, FAST_RETRY);
 
     const init = fn.mock.calls[0]?.[1] as TlsInit & RequestInit;
     expect(init.method).toBe('POST');
-    expect(init.tls?.ca?.at(-1)).toBe(PEM);
+    expect(init.dispatcher?.options.connect?.ca?.at(-1)).toBe(PEM);
   });
 
   it('applies to the prime request', async () => {
-    const fn = mock();
+    const fn = vi.fn();
     fn.mockResolvedValueOnce({
       ok: true,
       status: 200,
@@ -1205,15 +1233,15 @@ describe('ca_file', () => {
     await download({ ...CA_CONFIG, prime_url: 'https://www.example.lk/' }, FAST_RETRY);
 
     expect(fn.mock.calls[0]?.[0]).toBe('https://www.example.lk/');
-    expect((fn.mock.calls[0]?.[1] as TlsInit).tls?.ca?.at(-1)).toBe(PEM);
+    expect((fn.mock.calls[0]?.[1] as TlsInit).dispatcher?.options.connect?.ca?.at(-1)).toBe(PEM);
   });
 
   it('applies to the record-count request', async () => {
-    const fn = mock().mockResolvedValue(new Response('17'));
+    const fn = vi.fn().mockResolvedValue(new Response('17'));
     setFetch(fn);
     await fetchPublishedTotal('https://www.example.lk/count', CA_CONFIG, FAST_RETRY);
 
-    expect((fn.mock.calls[0]?.[1] as TlsInit).tls?.ca?.at(-1)).toBe(PEM);
+    expect((fn.mock.calls[0]?.[1] as TlsInit).dispatcher?.options.connect?.ca?.at(-1)).toBe(PEM);
   });
 
   // A root or self-signed file here would become a trust anchor for that source with nothing failing.
@@ -1232,14 +1260,14 @@ describe('ca_file', () => {
 
   it('sends no tls override when ca_file is absent', async () => {
     mockFetch(Buffer.from('%PDF'));
-    const fn = globalThis.fetch as unknown as ReturnType<typeof mock>;
+    const fn = globalThis.fetch as unknown as Mock;
     await download({ ...CA_CONFIG, ca_file: undefined }, FAST_RETRY);
 
-    expect((fn.mock.calls[0]?.[1] as TlsInit).tls).toBeUndefined();
+    expect((fn.mock.calls[0]?.[1] as TlsInit).dispatcher).toBeUndefined();
   });
 
   it('refuses a ca_file that resolves outside the certs root, before any request', async () => {
-    const fn = mock();
+    const fn = vi.fn();
     setFetch(fn);
     await expect(
       download({ ...CA_CONFIG, ca_file: '../lk-caasl.yaml' }, FAST_RETRY)
@@ -1251,7 +1279,7 @@ describe('ca_file', () => {
     const link = resolve(CERTS_ROOT, 'escape.pem');
     symlinkSync(resolve(CERTS_ROOT, '..', 'lk-caasl.yaml'), link);
     try {
-      const fn = mock();
+      const fn = vi.fn();
       setFetch(fn);
       await expect(download({ ...CA_CONFIG, ca_file: 'escape.pem' }, FAST_RETRY)).rejects.toThrow(
         /ca_file escapes/
@@ -1285,7 +1313,7 @@ describe('download — size limits', () => {
       statusText: 'OK',
       headers,
       body: new Response(new Uint8Array(body)).body,
-      arrayBuffer: mock(() => Promise.resolve(new Uint8Array(body).buffer)),
+      arrayBuffer: vi.fn(() => Promise.resolve(new Uint8Array(body).buffer)),
     };
   };
 
@@ -1367,7 +1395,7 @@ describe('download — size limits', () => {
   };
 
   const fetchOnce = (res: unknown) => {
-    const fn = mock(() => Promise.resolve(res));
+    const fn = vi.fn(() => Promise.resolve(res));
     setFetch(fn);
     return fn;
   };
@@ -1461,7 +1489,7 @@ describe('download — size limits', () => {
   });
 
   it('cancels the body of a failed response before throwing', async () => {
-    const cancel = mock(() => Promise.resolve());
+    const cancel = vi.fn(() => Promise.resolve());
     const fn = fetchOnce({
       ok: false,
       status: 404,
@@ -1545,7 +1573,7 @@ describe('download — redirects', () => {
     new Response(null, { status, headers: { location } });
   const body = () => new Response('ok', { headers: { 'content-length': '2' } });
   const sequence = (...responses: Response[]) => {
-    const fn = mock<(url: string, init?: RequestInit) => Promise<Response>>();
+    const fn = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>();
     for (const r of responses) fn.mockResolvedValueOnce(r);
     setFetch(fn);
     return fn;
@@ -1585,7 +1613,7 @@ describe('download — redirects', () => {
   });
 
   it('stops a redirect loop without retrying', async () => {
-    const fn = mock(() => Promise.resolve(move(302, '/again')));
+    const fn = vi.fn(() => Promise.resolve(move(302, '/again')));
     setFetch(fn);
 
     await expect(download(REG, FAST_RETRY)).rejects.toThrow('Too many registry redirects');

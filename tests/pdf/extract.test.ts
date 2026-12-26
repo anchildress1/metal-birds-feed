@@ -1,29 +1,45 @@
-import { describe, it, expect, mock, beforeEach, afterEach, spyOn } from 'bun:test';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { PDFDocument } from 'pdf-lib';
 import { z } from 'zod';
 import { loadSourceConfig } from '../../src/config/loader.js';
 import { DEFAULT_REQUESTS_PER_MINUTE } from '../../src/gemini.js';
-import type { PdfExtraction } from '../../src/pdf/extract.js';
+import { extractTextItems } from 'unpdf';
+import { splitPdf } from '../../src/pdf/chunks.js';
+import {
+  chunkKey,
+  extractPdfRows,
+  pdfExtractOptions,
+  type PdfExtraction,
+} from '../../src/pdf/extract.js';
 import { recordedTableRows } from './recorded-extraction.js';
 
-const unpdf = await import('unpdf');
-// Held before mocking: mock.module rebinds the namespace export to the mock itself.
-const realExtractTextItems = unpdf.extractTextItems;
-const extractTextItems = mock(realExtractTextItems);
-void mock.module('unpdf', () => ({ ...unpdf, extractTextItems }));
-const { splitPdf } = await import('../../src/pdf/chunks.js');
-const split = mock(splitPdf);
-void mock.module('../../src/pdf/chunks.js', () => ({ splitPdf: split }));
-const requestTableRows = mock();
-const mockGemini = (fingerprint: string) =>
-  mock.module('../../src/pdf/gemini-table.js', () => ({
-    requestTableRows,
-    PDF_EXTRACT_FINGERPRINT: fingerprint,
-  }));
-void mockGemini('f'.repeat(64));
-const { chunkKey, extractPdfRows, pdfExtractOptions } = await import('../../src/pdf/extract.js');
+const { requestTableRows, gemini } = vi.hoisted(() => ({
+  requestTableRows: vi.fn(),
+  gemini: { fingerprint: 'f'.repeat(64) },
+}));
+vi.mock('unpdf', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('unpdf')>();
+  return { ...actual, extractTextItems: vi.fn(actual.extractTextItems) };
+});
+vi.mock('../../src/pdf/chunks.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/pdf/chunks.js')>();
+  return { ...actual, splitPdf: vi.fn(actual.splitPdf) };
+});
+// A getter, so a test can change the fingerprint under the already-imported extractor.
+vi.mock('../../src/pdf/gemini-table.js', () => ({
+  requestTableRows,
+  get PDF_EXTRACT_FINGERPRINT() {
+    return gemini.fingerprint;
+  },
+}));
+
+const { extractTextItems: realExtractTextItems } =
+  await vi.importActual<typeof import('unpdf')>('unpdf');
+const { splitPdf: realSplitPdf } =
+  await vi.importActual<typeof import('../../src/pdf/chunks.js')>('../../src/pdf/chunks.js');
+const split = vi.mocked(splitPdf);
 
 const HR = resolve(import.meta.dirname, '..', '..', 'fixtures', 'hr-ccaa', 'input');
 const TAIL_PDF = readFileSync(resolve(HR, 'register-tail.pdf'));
@@ -59,9 +75,9 @@ beforeEach(() => {
   requestTableRows.mockReset();
   requestTableRows.mockImplementation(recordedTableRows);
   split.mockReset();
-  split.mockImplementation(splitPdf);
-  extractTextItems.mockReset();
-  extractTextItems.mockImplementation(realExtractTextItems);
+  split.mockImplementation(realSplitPdf);
+  vi.mocked(extractTextItems).mockReset();
+  vi.mocked(extractTextItems).mockImplementation(realExtractTextItems);
   delete process.env.GEMINI_REQUESTS_PER_MINUTE;
 });
 afterEach(() => {
@@ -173,7 +189,7 @@ describe('extractPdfRows', () => {
     expect(await schemaIssue()).toMatchObject({ code: 'invalid_type', path: [] });
   });
 
-  it.each([null, '  '])('rejects a row whose mark is %p', async (mark) => {
+  it.each([null, '  '])('rejects a row whose mark is %j', async (mark) => {
     const rows = await tailRows();
     rows[1].mark = mark;
     requestTableRows.mockResolvedValue(rows);
@@ -270,7 +286,7 @@ describe('extractPdfRows', () => {
 
   it('matches marks and exclusions against text items with their edge whitespace trimmed', async () => {
     // pdf.js trims the runs a generated PDF draws, so the real text layer is padded after the fact.
-    extractTextItems.mockImplementation(async (...args) => {
+    vi.mocked(extractTextItems).mockImplementation(async (...args) => {
       const layer = await realExtractTextItems(...args);
       return {
         ...layer,
@@ -284,7 +300,7 @@ describe('extractPdfRows', () => {
 
   it('fails before any paid call when the PDF splits into more pages than its text layer', async () => {
     split.mockImplementation(async (pdf: Buffer) => {
-      const chunks = await splitPdf(pdf);
+      const chunks = await realSplitPdf(pdf);
       return [...chunks, { ...chunks[0], pages: [chunks.length] }];
     });
     await expect(extractPdfRows(TAIL_PDF, OPTIONS)).rejects.toThrow(
@@ -294,7 +310,7 @@ describe('extractPdfRows', () => {
   });
 
   it('fails before any paid call when the two page counts disagree', async () => {
-    split.mockImplementation(async (pdf: Buffer) => (await splitPdf(pdf)).slice(1));
+    split.mockImplementation(async (pdf: Buffer) => (await realSplitPdf(pdf)).slice(1));
     await expect(extractPdfRows(FULL_PDF, OPTIONS)).rejects.toThrow(
       'PDF splits into 0 pages but its text layer has 2'
     );
@@ -344,14 +360,14 @@ describe('extractPdfRows page chunks', () => {
   it('spaces request starts at GEMINI_REQUESTS_PER_MINUTE', async () => {
     requestTableRows.mockImplementation(pacedRecording);
     process.env.GEMINI_REQUESTS_PER_MINUTE = '30';
-    const sleep = mock<(ms: number) => Promise<void>>(() => Promise.resolve());
+    const sleep = vi.fn<(ms: number) => Promise<void>>(() => Promise.resolve());
     await extractPdfRows(MV_PDF, { ...MV, retryOptions: { sleep } });
     expect(sleep.mock.calls).toEqual([[2000]]);
   });
 
   it('spaces at the default rate when GEMINI_REQUESTS_PER_MINUTE is unset', async () => {
     requestTableRows.mockImplementation(pacedRecording);
-    const sleep = mock<(ms: number) => Promise<void>>(() => Promise.resolve());
+    const sleep = vi.fn<(ms: number) => Promise<void>>(() => Promise.resolve());
     await extractPdfRows(MV_PDF, { ...MV, retryOptions: { sleep } });
     expect(sleep.mock.calls).toEqual([[Math.ceil(60_000 / DEFAULT_REQUESTS_PER_MINUTE)]]);
   });
@@ -360,7 +376,7 @@ describe('extractPdfRows page chunks', () => {
     process.env.GEMINI_REQUESTS_PER_MINUTE = '30';
     const [first] = await splitPdf(MV_PDF);
     const held: (() => void)[] = [];
-    const sleep = mock((ms: number) => {
+    const sleep = vi.fn((ms: number) => {
       expect(ms).toBe(2000);
       return new Promise<void>((resolve) => held.push(resolve));
     });
@@ -403,7 +419,7 @@ describe('extractPdfRows page chunks', () => {
     requestTableRows
       .mockRejectedValueOnce(new Error('503'))
       .mockRejectedValueOnce(new Error('MAX_TOKENS'));
-    const logSpy = spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
       await expect(extractPdfRows(MV_PDF, MV)).rejects.toThrow(
         '2 of 2 sent PDF chunks failed; pages 1-5: 503'
@@ -497,7 +513,7 @@ describe('extractPdfRows page chunks', () => {
 
 describe('extractPdfRows extraction cache', () => {
   const cacheOf = (stored: PdfExtraction | null) => {
-    const write = mock<(e: PdfExtraction) => Promise<void>>(() => Promise.resolve());
+    const write = vi.fn<(e: PdfExtraction) => Promise<void>>(() => Promise.resolve());
     return { cache: { read: () => Promise.resolve(stored), write }, write };
   };
   // What a fresh run stores for TAIL_PDF.
@@ -529,17 +545,17 @@ describe('extractPdfRows extraction cache', () => {
     expect(requestTableRows).toHaveBeenCalledTimes(1);
   });
 
-  it('keys a chunk on its pages, its columns, and the model + prompt fingerprint', async () => {
+  it('keys a chunk on its pages, its columns, and the model + prompt fingerprint', () => {
     const base = chunkKey([['VIO', 'Aviotrade']], COLUMNS);
     expect(chunkKey([['VIO', 'Aviotrade']], COLUMNS)).toBe(base);
     expect(chunkKey([['VIO', 'Aviotrade d.o.o.']], COLUMNS)).not.toBe(base);
     expect(chunkKey([['VIO'], ['Aviotrade']], COLUMNS)).not.toBe(base);
     expect(chunkKey([['VIO', 'Aviotrade']], [...COLUMNS, 'note'])).not.toBe(base);
-    await mockGemini('0'.repeat(64));
+    gemini.fingerprint = '0'.repeat(64);
     try {
       expect(chunkKey([['VIO', 'Aviotrade']], COLUMNS)).not.toBe(base);
     } finally {
-      await mockGemini('f'.repeat(64));
+      gemini.fingerprint = 'f'.repeat(64);
     }
   });
 
@@ -591,7 +607,7 @@ describe('extractPdfRows extraction cache', () => {
     const stored = await storedForMv();
     expect(Object.keys(stored.entries)).toHaveLength(2);
     const { cache, write } = cacheOf(stored);
-    const logSpy = spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
       await extractPdfRows(MV_PDF, { ...options, cache });
       expect(logSpy.mock.calls.map((c) => String(c[0])).join('\n')).toContain(
@@ -608,7 +624,7 @@ describe('extractPdfRows extraction cache', () => {
     const stored = await storedForMv();
     const [firstKey] = Object.keys(stored.entries);
     const { cache, write } = cacheOf({ entries: { [firstKey]: stored.entries[firstKey] } });
-    const sleep = mock<(ms: number) => Promise<void>>(() => Promise.resolve());
+    const sleep = vi.fn<(ms: number) => Promise<void>>(() => Promise.resolve());
     requestTableRows.mockImplementation(pacedRecording);
     await extractPdfRows(MV_PDF, { ...options, cache, retryOptions: { sleep } });
     expect(requestTableRows).toHaveBeenCalledTimes(1);
@@ -656,7 +672,7 @@ describe('extractPdfRows extraction cache', () => {
     const stored = await storedFor();
     const { cache, write } = cacheOf(null);
     write.mockRejectedValueOnce(new Error('PUT 500'));
-    const logSpy = spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
       await expect(extractPdfRows(TAIL_PDF, { ...OPTIONS, cache })).resolves.toHaveLength(5);
     } finally {
@@ -669,7 +685,7 @@ describe('extractPdfRows extraction cache', () => {
     const stored = await storedForMv();
     const { cache, write } = cacheOf(null);
     write.mockRejectedValueOnce(new Error('PUT 500'));
-    const logSpy = spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
       await extractPdfRows(MV_PDF, { ...options, cache });
     } finally {
@@ -717,7 +733,7 @@ describe('extractPdfRows extraction cache', () => {
     const stored = await storedFor();
     const [key] = Object.keys(stored.entries);
     const { cache, write } = cacheOf({ entries: { [key]: (await tailRows()).slice(0, 4) } });
-    const logSpy = spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
       await expect(extractPdfRows(TAIL_PDF, { ...OPTIONS, cache })).resolves.toHaveLength(5);
       expect(logSpy.mock.calls.map((c) => String(c[0])).join('\n')).toContain(
@@ -745,7 +761,7 @@ describe('extractPdfRows extraction cache', () => {
     );
     const { cache, write } = cacheOf(null);
     write.mockRejectedValue(new Error('PUT 500'));
-    const logSpy = spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
       await expect(extractPdfRows(MV_PDF, { ...options, cache })).rejects.toThrow(
         '1 of 2 sent PDF chunks failed; pages 6-8: 503'
@@ -760,7 +776,7 @@ describe('extractPdfRows extraction cache', () => {
   });
 
   it('fails the source when the cache cannot be read', async () => {
-    const cache = { read: () => Promise.reject(new Error('GET 500')), write: mock() };
+    const cache = { read: () => Promise.reject(new Error('GET 500')), write: vi.fn() };
     await expect(extractPdfRows(TAIL_PDF, { ...OPTIONS, cache })).rejects.toThrow('GET 500');
     expect(requestTableRows).not.toHaveBeenCalled();
   });

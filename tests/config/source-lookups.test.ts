@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'bun:test';
+import { describe, it, expect } from 'vitest';
 import { loadSourceConfig } from '../../src/config/loader.js';
 import { applyScalar } from '../../src/transforms.js';
 import {

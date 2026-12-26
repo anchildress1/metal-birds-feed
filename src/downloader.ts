@@ -4,6 +4,7 @@ import { Readable } from 'node:stream';
 import { rootCertificates } from 'node:tls';
 import { pipeline } from 'node:stream/promises';
 import { crc32 } from 'node:zlib';
+import { Agent } from 'undici';
 import { Open, Parse, type Entry } from 'unzipper';
 import type { DownloadConfig } from './types/config.js';
 import { log } from './logger.js';
@@ -27,8 +28,11 @@ const RETRYABLE_STATUS = new Set([408, 425, 429, 500, 502, 503, 504]);
 
 // Carries the real status/statusText so the final error is not synthetic.
 class RetryableResponse extends Error {
-  constructor(readonly response: Response) {
+  readonly response: Response;
+
+  constructor(response: Response) {
     super(`retryable status ${response.status}`);
+    this.response = response;
   }
 }
 
@@ -46,6 +50,13 @@ const CREDENTIAL_HEADER = /cookie|auth|token|secret|key/i;
 // hold the job until its timeout.
 const REQUEST_TIMEOUT_MS = 15 * 60 * 1000;
 
+// Node's default agent, `node`, is refused with a 403 by the Sucuri WAF in front of fj-caaf and
+// jm-jcaa.
+const USER_AGENT = 'metal-birds-feed';
+
+// `dispatcher` is honoured by Node's fetch but absent from the DOM RequestInit.
+type FetchInit = RequestInit & { dispatcher?: Agent };
+
 function approvedUrl(url: string, origins: string[]): URL {
   // A malformed Location or captured URL is deterministic: retrying it only repeats the failure.
   const target = URL.parse(url);
@@ -59,14 +70,17 @@ function approvedUrl(url: string, origins: string[]): URL {
   return target;
 }
 
-async function fetchApproved(
-  url: string,
-  init: BunFetchRequestInit,
-  origins: string[]
-): Promise<Response> {
+// Matched case-insensitively: two spellings of one header are sent joined, not overridden.
+const withUserAgent = (headers: Record<string, string> = {}): Record<string, string> =>
+  Object.keys(headers).some((name) => name.toLowerCase() === 'user-agent')
+    ? headers
+    : { 'User-Agent': USER_AGENT, ...headers };
+
+async function fetchApproved(url: string, init: FetchInit, origins: string[]): Promise<Response> {
   let target = approvedUrl(url, origins);
-  let request: BunFetchRequestInit = {
+  let request: FetchInit = {
     ...init,
+    headers: withUserAgent(init.headers as Record<string, string> | undefined),
     redirect: 'manual',
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   };
@@ -99,7 +113,7 @@ async function fetchApproved(
 // the handshake. Composes a caller's onRetry rather than clobbering it.
 const readWithRetry = async <T>(
   url: string,
-  init: BunFetchRequestInit,
+  init: FetchInit,
   label: string,
   read: (res: Response) => Promise<T>,
   opts: RetryOptions,
@@ -121,7 +135,10 @@ const readWithRetry = async <T>(
         isRetryable: (err) => !(err instanceof TerminalError),
         onRetry: (attempt, err) => {
           opts.onRetry?.(attempt, err);
-          log('warn', 'download_retry', { url, attempt, reason: String(err) });
+          // Node's fetch reports every network failure as "fetch failed"; the reason is the cause.
+          const cause =
+            err instanceof Error && err.cause instanceof Error ? ` (${err.cause.message})` : '';
+          log('warn', 'download_retry', { url, attempt, reason: `${String(err)}${cause}` });
         },
       }
     );
@@ -136,14 +153,15 @@ const readWithRetry = async <T>(
 
 export const CERTS_ROOT = resolve('sources', 'certs');
 
-// Bun's `tls.ca` replaces its default roots, so the intermediate is appended to them explicitly.
+// `connect.ca` replaces the default roots, so the intermediate is appended to them explicitly.
 // Containment is checked on the realpath: a checked-in symlink must not load a PEM from outside.
-const tlsInit = (config: Pick<DownloadConfig, 'ca_file'>): Pick<BunFetchRequestInit, 'tls'> => {
+const tlsInit = (config: Pick<DownloadConfig, 'ca_file'>): Pick<FetchInit, 'dispatcher'> => {
   if (config.ca_file === undefined) return {};
   const root = realpathSync(CERTS_ROOT);
   const path = realpathSync(resolve(root, config.ca_file));
   if (!path.startsWith(root + sep)) throw new Error(`ca_file escapes ${CERTS_ROOT}: ${path}`);
-  return { tls: { ca: [...rootCertificates, readFileSync(path, 'utf8')] } };
+  const ca = [...rootCertificates, readFileSync(path, 'utf8')];
+  return { dispatcher: new Agent({ connect: { ca } }) };
 };
 
 // Fetches a register's self-published record total (`record_count.url`). Kept out of `download`
@@ -280,11 +298,7 @@ const collectBounded = (stream: Readable, path: string, budget: InflateBudget): 
       .on('error', reject);
   });
 
-const buildRequestInit = (
-  config: DownloadConfig,
-  url: string,
-  cookie?: string
-): BunFetchRequestInit => {
+const buildRequestInit = (config: DownloadConfig, url: string, cookie?: string): FetchInit => {
   const headers = withCookie(config.headers, cookie, url, config.prime_url);
   if (config.method !== 'POST') return { headers, ...tlsInit(config) };
   return {
@@ -458,7 +472,7 @@ async function extractZipStream(
     }
   });
 
-  // Bun's fromWeb adapter can lose source errors. Keep explicit reader ownership so a
+  // Not Readable.fromWeb: keep explicit reader ownership so a
   // parser failure cancels even a pending network read and releases the response lock.
   const reader = res.body.getReader();
   let received = 0;

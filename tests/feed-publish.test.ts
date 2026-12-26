@@ -1,4 +1,4 @@
-import { describe, it, expect, mock, spyOn, beforeEach, afterEach } from 'bun:test';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   existsSync,
   mkdirSync,
@@ -18,17 +18,25 @@ import { hashFeedRows } from '../src/feed.js';
 const HASH64 = '0'.repeat(64);
 const EMPTY_SLICE = { history_start: '2026-01-01', rows: [] };
 
-const mockR2Constructor = mock();
-const mockReadFeedRows = mock();
-const mockReadDeployedFeedHash = mock();
-const mockWriteDeployedFeedHash = mock();
-const mockLog = mock();
+const {
+  mockR2Constructor,
+  mockReadFeedRows,
+  mockReadDeployedFeedHash,
+  mockWriteDeployedFeedHash,
+  mockLog,
+} = vi.hoisted(() => ({
+  mockR2Constructor: vi.fn(),
+  mockReadFeedRows: vi.fn(),
+  mockReadDeployedFeedHash: vi.fn(),
+  mockWriteDeployedFeedHash: vi.fn(),
+  mockLog: vi.fn(),
+}));
 
-void mock.module('../src/logger.js', () => ({
+vi.mock('../src/logger.js', () => ({
   log: mockLog,
   errorMessage: (err: unknown) => (err instanceof Error ? err.message : String(err)),
 }));
-void mock.module('../src/writer.js', () => ({
+vi.mock('../src/writer.js', () => ({
   R2ArtifactWriter: class {
     constructor(...args: unknown[]) {
       mockR2Constructor(...args);
@@ -242,7 +250,7 @@ describe('writeDeployOutput', () => {
 
   it('prints to stdout without $GITHUB_OUTPUT', async () => {
     delete process.env['GITHUB_OUTPUT'];
-    const write = spyOn(process.stdout, 'write').mockImplementation(() => true);
+    const write = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
     try {
       await writeDeployOutput({ changed: false, hash: null });
       expect(write).toHaveBeenCalledWith('changed=false\nhash=\n');

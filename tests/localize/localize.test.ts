@@ -1,4 +1,4 @@
-import { describe, it, expect, mock, beforeEach, spyOn } from 'bun:test';
+import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
 import type { Aircraft } from '../../src/schema.js';
 import {
   hashTranslatable,
@@ -7,12 +7,14 @@ import {
   type TranslationEntries,
 } from '../../src/localize/cache.js';
 
-const translateBatch = mock();
-const requireEnv = mock(() => 'test-key');
-const readPositiveIntegerEnv = mock(() => 10);
+const { translateBatch, requireEnv, readPositiveIntegerEnv } = vi.hoisted(() => ({
+  translateBatch: vi.fn(),
+  requireEnv: vi.fn(() => 'test-key'),
+  readPositiveIntegerEnv: vi.fn(() => 10),
+}));
 
-void mock.module('../../src/localize/gemini-client.js', () => ({ translateBatch }));
-void mock.module('../../src/env.js', () => ({ readPositiveIntegerEnv, requireEnv }));
+vi.mock('../../src/localize/gemini-client.js', () => ({ translateBatch }));
+vi.mock('../../src/env.js', () => ({ readPositiveIntegerEnv, requireEnv }));
 
 const { localizeRecords } = await import('../../src/localize/localize.js');
 type GeminiClientConfig = {
@@ -102,11 +104,11 @@ const fakeWriter = (
   failures: Record<string, number> = {}
 ): {
   writer: FakeWriter;
-  readTranslationCache: ReturnType<typeof mock>;
-  writeTranslationCache: ReturnType<typeof mock>;
+  readTranslationCache: Mock;
+  writeTranslationCache: Mock;
 } => {
-  const readTranslationCache = mock(() => Promise.resolve(cacheEnvelope(entries, failures)));
-  const writeTranslationCache = mock(() => Promise.resolve());
+  const readTranslationCache = vi.fn(() => Promise.resolve(cacheEnvelope(entries, failures)));
+  const writeTranslationCache = vi.fn(() => Promise.resolve());
   return {
     writer: { readTranslationCache, writeTranslationCache } as unknown as FakeWriter,
     readTranslationCache,
@@ -118,7 +120,7 @@ const fakeWriter = (
 // mid-run persistence failure has to let the first write through.
 const failWritesAfterPreflight = (writer: FakeWriter, error: Error): void => {
   let calls = 0;
-  (writer.writeTranslationCache as ReturnType<typeof mock>).mockImplementation(() => {
+  (writer.writeTranslationCache as Mock).mockImplementation(() => {
     calls += 1;
     return calls === 1 ? Promise.resolve() : Promise.reject(error);
   });
@@ -511,9 +513,7 @@ describe('localizeRecords', () => {
     const hash = hashTranslatable('cancellation_reason', 'AERONAVE EXPORTADA');
     translateBatch.mockImplementation(ok([[hash, 'Aircraft exported']]));
     const { writer, writeTranslationCache } = fakeWriter();
-    (writer.readTranslationCache as ReturnType<typeof mock>).mockRejectedValue(
-      new Error('R2 down')
-    );
+    (writer.readTranslationCache as Mock).mockRejectedValue(new Error('R2 down'));
 
     const { records: result, stats } = await localizeRecords(
       records,
@@ -534,10 +534,8 @@ describe('localizeRecords', () => {
     const hash = hashTranslatable('cancellation_reason', 'AERONAVE EXPORTADA');
     translateBatch.mockImplementation(ok([[hash, 'Aircraft exported']]));
     const { writer, writeTranslationCache } = fakeWriter();
-    (writer.writeTranslationCache as ReturnType<typeof mock>).mockRejectedValue(
-      new Error('AccessDenied')
-    );
-    const logSpy = spyOn(console, 'log').mockImplementation(() => {});
+    (writer.writeTranslationCache as Mock).mockRejectedValue(new Error('AccessDenied'));
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
 
     try {
       const { records: result, stats } = await localizeRecords(

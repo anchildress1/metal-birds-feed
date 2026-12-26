@@ -1,4 +1,4 @@
-import { mock, spyOn } from 'bun:test';
+import { vi } from 'vitest';
 import { z } from 'zod';
 
 // The real @google/genai SDK runs; only its HTTP calls are faked, so request serialization,
@@ -47,7 +47,9 @@ export const geminiStatus = (status: number): Response =>
 /** Fakes every Gemini HTTP call; `respond` decides each reply, `sent` records each request. */
 export const fakeGeminiHttp = () => {
   const sent: SentRequest[] = [];
-  const respond = mock<(req: SentRequest) => Response | Promise<Response>>(() => geminiReply('[]'));
+  const respond = vi.fn<(req: SentRequest) => Response | Promise<Response>>(() =>
+    geminiReply('[]')
+  );
   const fake = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     const request =
       input instanceof Request ? new Request(input, init) : new Request(String(input), init);
@@ -59,8 +61,6 @@ export const fakeGeminiHttp = () => {
     sent.push(req);
     return respond(req);
   };
-  const spy = spyOn(globalThis, 'fetch').mockImplementation(
-    Object.assign(fake, { preconnect: globalThis.fetch.preconnect })
-  );
+  const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(fake);
   return { sent, respond, restore: () => spy.mockRestore() };
 };

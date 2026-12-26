@@ -1,30 +1,37 @@
-import { describe, it, expect, mock, beforeEach } from 'bun:test';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { Aircraft } from '../src/schema.js';
 import type { EngineStats } from '../src/engine.js';
 import type { SourceConfig } from '../src/types/config.js';
 
-const mockLoadSourceConfig = mock();
-const mockDownload = mock();
-const mockFetchPublishedTotal = mock();
-const mockMapSnapshots = mock();
-const mockSeedHistory = mock();
-const mockR2Constructor = mock();
+const {
+  mockLoadSourceConfig,
+  mockDownload,
+  mockFetchPublishedTotal,
+  mockMapSnapshots,
+  mockSeedHistory,
+  mockR2Constructor,
+} = vi.hoisted(() => ({
+  mockLoadSourceConfig: vi.fn(),
+  mockDownload: vi.fn(),
+  mockFetchPublishedTotal: vi.fn(),
+  mockMapSnapshots: vi.fn(),
+  mockSeedHistory: vi.fn(),
+  mockR2Constructor: vi.fn(),
+}));
 
-// Captured before the mock so the sandbox check under test is the production one.
-const { validateSourceId } = await import('../src/env.js');
-
-void mock.module('../src/config/loader.js', () => ({ loadSourceConfig: mockLoadSourceConfig }));
-void mock.module('../src/downloader.js', () => ({
+vi.mock('../src/config/loader.js', () => ({ loadSourceConfig: mockLoadSourceConfig }));
+vi.mock('../src/downloader.js', () => ({
   download: mockDownload,
   fetchPublishedTotal: mockFetchPublishedTotal,
 }));
-void mock.module('../src/engine.js', () => ({ mapSnapshots: mockMapSnapshots }));
-void mock.module('../src/logger.js', () => ({ log: mock() }));
-void mock.module('../src/env.js', () => ({
+vi.mock('../src/engine.js', () => ({ mapSnapshots: mockMapSnapshots }));
+vi.mock('../src/logger.js', () => ({ log: vi.fn() }));
+vi.mock('../src/env.js', async (importOriginal) => ({
   r2ConfigFromEnv: () => ({}),
-  validateSourceId,
+  // The sandbox check under test stays the production one.
+  validateSourceId: (await importOriginal<typeof import('../src/env.js')>()).validateSourceId,
 }));
-void mock.module('../src/writer.js', () => ({
+vi.mock('../src/writer.js', () => ({
   R2ArtifactWriter: class {
     constructor(...args: unknown[]) {
       mockR2Constructor(...args);

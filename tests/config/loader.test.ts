@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'bun:test';
+import { describe, it, expect } from 'vitest';
 import { resolve } from 'node:path';
 import { writeFileSync, unlinkSync, mkdirSync, readdirSync, symlinkSync } from 'node:fs';
 import { loadSourceConfig } from '../../src/config/loader.js';
@@ -798,7 +798,7 @@ describe('loadSourceConfig', () => {
   });
 
   it.each(['../secret.pem', 'sub/x.pem', '/etc/ssl/cert.pem', 'x.crt', '.pem'])(
-    'rejects ca_file %p, which is not a bare .pem filename',
+    'rejects ca_file %j, which is not a bare .pem filename',
     (caFile) => {
       expect(() => loadInline('_test_ca_bad.yaml', caYaml(caFile))).toThrow(
         /download\.ca_file must be a bare \.pem filename/

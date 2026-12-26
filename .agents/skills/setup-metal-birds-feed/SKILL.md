@@ -34,12 +34,14 @@ them. A step you cannot perform is a step you stop and hand over, never one you 
 Run each; report as one table, not one message per check.
 
 ```bash
-bun --version; git --version; make --version; python3 --version; openssl version; command -v gitleaks || echo "gitleaks: absent"
+mise --version; node --version; pnpm --version; git --version; make --version; python3 --version; openssl version; command -v gitleaks || echo "gitleaks: absent"
 ```
 
 | Tool       | Required for                                         | If absent                                                         |
 | ---------- | ---------------------------------------------------- | ----------------------------------------------------------------- |
-| `bun`      | everything                                           | `curl -fsSL https://bun.sh/install \| bash`, then a new shell     |
+| `mise`     | installs the pinned `node` + `pnpm`                  | `curl https://mise.run \| sh`, activate it, then a new shell      |
+| `node`     | everything                                           | `mise trust && mise install`                                      |
+| `pnpm`     | install, lint, typecheck, tests                      | `mise trust && mise install`                                      |
 | `git`      | clone                                                | macOS `xcode-select --install` · Debian `apt-get install -y git`  |
 | `make`     | every command in this skill                          | macOS Xcode CLT · Debian `apt-get install -y make`                |
 | `python3`  | `scripts/check-sources-sorted.py` on a README commit | Debian `apt-get install -y python3`                               |
@@ -47,8 +49,7 @@ bun --version; git --version; make --version; python3 --version; openssl version
 | `gitleaks` | any `git commit` (unglobbed pre-commit hook)         | `brew install gitleaks`; defer if not committing                  |
 | `gcloud`   | Phase 7 only                                         | Skip unless the user asks to deploy                               |
 
-`.tool-versions` pins `bun 1.3.14`. A newer Bun is fine. If the user has mise or asdf, `mise install`
-resolves the pin.
+`.tool-versions` pins Node and pnpm. Require Node 26+. Without mise, asdf resolves the same file.
 
 Windows: require WSL before continuing. The Makefile assumes a Unix shell.
 
@@ -173,7 +174,7 @@ which misses and reads as a broken service:
   test "${#FEED_TOKEN}" -ge 16
   export FEED_TOKEN
   export MBF_FEED_DB_PATH=./feed.sqlite
-  bun run src/service/server.ts &
+  node src/service/server.ts &
   SERVER_PID=$!
   trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
 
@@ -184,15 +185,15 @@ which misses and reads as a broken service:
   done
   test "$READY" = true
 
-  MARK=$(bun -e 'import { Database } from "bun:sqlite";
-    console.log(new Database("feed.sqlite", { readonly: true })
-      .query("SELECT registration_key FROM feed WHERE registration_key IS NOT NULL AND length(registration_key) BETWEEN 2 AND 10 LIMIT 1")
+  MARK=$(node -e 'const { DatabaseSync } = require("node:sqlite");
+    console.log(new DatabaseSync("feed.sqlite", { readOnly: true })
+      .prepare("SELECT registration_key FROM feed WHERE registration_key IS NOT NULL AND length(registration_key) BETWEEN 2 AND 10 LIMIT 1")
       .get().registration_key)')
   RESPONSE=$(curl --fail-with-body -sS http://localhost:8080/feed/registration \
     -H "Authorization: Bearer $FEED_TOKEN" \
     -H "Content-Type: application/json" \
     -d "{\"registrations\": [\"$MARK\"]}")
-  RESPONSE="$RESPONSE" MARK="$MARK" bun -e '
+  RESPONSE="$RESPONSE" MARK="$MARK" node -e '
     const body = JSON.parse(process.env.RESPONSE ?? "");
     const mark = process.env.MARK ?? "";
     if (!Object.hasOwn(body, mark) || typeof body[mark] !== "object" || body[mark] === null)
@@ -287,11 +288,11 @@ re-pull upstream. Confirm immediately before running it because it publishes dat
 
 Optional. Setup succeeds without it; it improves diagnosis. Configure on request, or offer once.
 
-| Server            | URL                                   | Buys                                                     |
-| ----------------- | ------------------------------------- | -------------------------------------------------------- |
-| `cloudflare-api`  | `https://mcp.cloudflare.com/mcp`      | Verify the bucket and uploaded objects directly          |
-| `cloudflare-docs` | `https://docs.mcp.cloudflare.com/mcp` | R2 docs; no auth                                         |
-| `context7`        | `https://mcp.context7.com/mcp`        | Current Bun / Zod / AWS SDK docs instead of stale recall |
+| Server            | URL                                   | Buys                                                               |
+| ----------------- | ------------------------------------- | ------------------------------------------------------------------ |
+| `cloudflare-api`  | `https://mcp.cloudflare.com/mcp`      | Verify the bucket and uploaded objects directly                    |
+| `cloudflare-docs` | `https://docs.mcp.cloudflare.com/mcp` | R2 docs; no auth                                                   |
+| `context7`        | `https://mcp.context7.com/mcp`        | Current Node / Vitest / Zod / AWS SDK docs instead of stale recall |
 
 ```bash
 # Claude Code
@@ -309,7 +310,7 @@ server needs an assistant restart before its tools load.
 
 | Message                                                 | Cause                                    | Action                                                                   |
 | ------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------ |
-| `command not found: bun`                                | PATH not reloaded                        | New shell, re-run Phase 0                                                |
+| `command not found: node` / `pnpm`                      | PATH not reloaded                        | New shell, `mise install`, re-run Phase 0                                |
 | `Missing required environment variable: MBF_R2_<KEY>`   | `.env` absent (Phase 4 skipped) or blank | `cp .env.example .env` if absent; quote the named key; user fills it     |
 | `Missing feed rows for: <sources>`                      | Only some sources pulled yet             | Expected after a single-source pull; offer the full refresh, never retry |
 | `Missing required environment variable: GEMINI_API_KEY` | PDF or non-English source in scope       | Add the key, or set `REFRESH_SOURCE` to an `en`, non-PDF source          |

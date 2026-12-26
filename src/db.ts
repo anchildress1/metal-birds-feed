@@ -1,4 +1,4 @@
-import { Database } from 'bun:sqlite';
+import { DatabaseSync } from 'node:sqlite';
 import { createHash } from 'node:crypto';
 import type { Aircraft, Engine, Owner } from './schema.js';
 import type { ArtifactRow, Bind } from './history.js';
@@ -195,20 +195,20 @@ const INDEXES = [
 
 // Built in memory and returned as bytes for a direct R2 PUT — no filesystem.
 export const buildSqlite = (rows: ArtifactRow[]): Uint8Array => {
-  const db = new Database(':memory:');
+  const db = new DatabaseSync(':memory:');
   try {
-    db.run(`PRAGMA user_version = ${DB_SCHEMA_VERSION}`);
-    db.run(DDL);
-    for (const stmt of INDEXES) db.run(stmt);
+    db.exec(`PRAGMA user_version = ${DB_SCHEMA_VERSION}`);
+    db.exec(DDL);
+    for (const stmt of INDEXES) db.exec(stmt);
 
-    const columns = (db.query('PRAGMA table_info(aircraft)').all() as Array<{ name: string }>).map(
-      (c) => c.name
-    );
+    const columns = (
+      db.prepare('PRAGMA table_info(aircraft)').all() as Array<{ name: string }>
+    ).map((c) => c.name);
     const known = new Set(columns);
     const insert = db.prepare(
       `INSERT INTO aircraft (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`
     );
-    const insertAll = db.transaction((rs: ArtifactRow[]) => {
+    const insertAll = (rs: ArtifactRow[]): void => {
       for (const r of rs) {
         // A column the table lacks would be dropped silently; a column the row lacks is a carried
         // row from before that column existed, and stores NULL.
@@ -217,7 +217,8 @@ export const buildSqlite = (rows: ArtifactRow[]): Uint8Array => {
           throw new Error(`Row carries columns the artifact lacks: ${stray.join(', ')}`);
         insert.run(...columns.map((c) => r[c] ?? null));
       }
-    });
+    };
+    db.exec('BEGIN');
     insertAll(
       [...rows].sort(
         (a, b) =>
@@ -225,6 +226,7 @@ export const buildSqlite = (rows: ArtifactRow[]): Uint8Array => {
           String(a['first_seen']).localeCompare(String(b['first_seen']))
       )
     );
+    db.exec('COMMIT');
     return db.serialize();
   } finally {
     db.close();
@@ -275,10 +277,12 @@ export const readArtifactRows = (
   today: string,
   migrations: Record<number, Migration> = MIGRATIONS
 ): ArtifactRow[] => {
-  const db = Database.deserialize(bytes, true);
+  const db = new DatabaseSync(':memory:');
   try {
-    let version = (db.query('PRAGMA user_version').get() as { user_version: number }).user_version;
-    let rows = db.query('SELECT * FROM aircraft').all() as ArtifactRow[];
+    db.deserialize(bytes);
+    let version = (db.prepare('PRAGMA user_version').get() as { user_version: number })
+      .user_version;
+    let rows = db.prepare('SELECT * FROM aircraft').all() as ArtifactRow[];
     while (version !== DB_SCHEMA_VERSION) {
       const migrate = migrations[version];
       if (!migrate) throw new Error(`No migration from artifact schema version ${version}`);

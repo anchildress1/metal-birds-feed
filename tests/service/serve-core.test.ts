@@ -1,6 +1,13 @@
-import { describe, it, expect } from 'bun:test';
-import { Database } from 'bun:sqlite';
-import { createRateLimiter, makeRunQuery, serveRequest } from '../../src/service/serve-core.js';
+import { describe, it, expect, vi } from 'vitest';
+import { createServer, request, type RequestOptions } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { DatabaseSync } from 'node:sqlite';
+import {
+  createRateLimiter,
+  makeRunQuery,
+  serveRequest,
+  toNodeListener,
+} from '../../src/service/serve-core.js';
 import { buildFeedDb, toFeedRows } from '../../src/feed.js';
 import type { Aircraft } from '../../src/schema.js';
 
@@ -60,6 +67,12 @@ const make = (id: string, hex: string): Aircraft =>
     remarks: null,
   }) satisfies Aircraft;
 
+const open = (bytes: Uint8Array): DatabaseSync => {
+  const db = new DatabaseSync(':memory:');
+  db.deserialize(bytes);
+  return db;
+};
+
 // Every row dated to the history start, so first_seen ranks nothing.
 const datedAtStart = (records: Aircraft[]) => ({
   firstSeen: new Map(records.map((r): [string, string] => [r.source_id, '2026-01-01'])),
@@ -67,7 +80,7 @@ const datedAtStart = (records: Aircraft[]) => ({
 });
 const feedRows = (records: Aircraft[]) => toFeedRows(records, datedAtStart(records)).rows;
 
-const testDb = (): Database => Database.deserialize(buildFeedDb(feedRows([make('1', 'a1b2c3')])));
+const testDb = (): DatabaseSync => open(buildFeedDb(feedRows([make('1', 'a1b2c3')])));
 
 const post = (token: string | null, body: unknown): Request =>
   new Request('https://feed.local/feed', {
@@ -128,7 +141,7 @@ describe('serveRequest', () => {
   // real feed DB catches the two drifting apart, which comparing a function to itself cannot.
   it('finds every stored registration by any punctuation of the same mark', async () => {
     const stored = ['C-FABC', 'LY-AYP', 'N12345', 'VH-XYZ'];
-    const db = Database.deserialize(
+    const db = open(
       buildFeedDb(
         feedRows(
           stored.map((registration, i) => ({ ...make(String(i), `a1b2c${i}`), registration }))
@@ -236,5 +249,124 @@ describe('serveRequest', () => {
     });
     const res = await withDb(req);
     expect(res.status).toBe(405);
+  });
+});
+
+describe('toNodeListener', () => {
+  // Reports what the adapter built, so each case asserts on the Request the handler really received.
+  const echo = async (request: Request): Promise<Response> =>
+    Response.json(
+      {
+        method: request.method,
+        pathname: new URL(request.url).pathname,
+        tag: request.headers.get('x-tag'),
+        hasBody: request.body !== null,
+        body: await request.text(),
+      },
+      { status: 201 }
+    );
+
+  const exchange = async (
+    handle: (request: Request) => Promise<Response>,
+    options: RequestOptions,
+    chunks: string[] = []
+  ): Promise<{ status: number; type: string | undefined; body: string }> => {
+    const server = createServer(toNodeListener(handle));
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    try {
+      const { port } = server.address() as AddressInfo;
+      return await new Promise((done, fail) => {
+        const req = request({ host: '127.0.0.1', port, agent: false, ...options }, (res) => {
+          let body = '';
+          res.setEncoding('utf8');
+          res.on('data', (chunk: string) => (body += chunk));
+          res.on('end', () =>
+            done({ status: res.statusCode ?? 0, type: res.headers['content-type'], body })
+          );
+          res.on('error', fail);
+        });
+        req.on('error', fail);
+        for (const chunk of chunks) req.write(chunk);
+        req.end();
+      });
+    } finally {
+      server.closeAllConnections();
+      await new Promise((done) => server.close(done));
+    }
+  };
+
+  it('serves a GET with no body, relaying status, headers and payload', async () => {
+    const res = await exchange(echo, { method: 'GET', path: '/feed?x=1' });
+
+    expect(res.status).toBe(201);
+    expect(res.type).toContain('application/json');
+    expect(JSON.parse(res.body)).toEqual({
+      method: 'GET',
+      pathname: '/feed',
+      tag: null,
+      hasBody: false,
+      body: '',
+    });
+  });
+
+  it('delivers a POST body written in several chunks', async () => {
+    const res = await exchange(echo, { method: 'POST', path: '/feed' }, ['{"hexes":', '[]}']);
+
+    expect(JSON.parse(res.body)).toMatchObject({
+      method: 'POST',
+      hasBody: true,
+      body: '{"hexes":[]}',
+    });
+  });
+
+  it('still answers 413 to a streamed body over the byte cap', async () => {
+    const db = testDb();
+    try {
+      const res = await exchange(
+        (req) => serveRequest(req, 'secret', () => Promise.resolve(true), makeRunQuery(db)),
+        {
+          method: 'POST',
+          path: '/feed',
+          headers: { authorization: 'Bearer secret', 'transfer-encoding': 'chunked' },
+        },
+        Array.from({ length: 64 }, () => 'x'.repeat(4096))
+      );
+
+      expect(res.status).toBe(413);
+      expect(JSON.parse(res.body)).toEqual({ error: 'request body too large' });
+    } finally {
+      db.close();
+    }
+  });
+
+  it('keeps a //host/path target as a path', async () => {
+    const res = await exchange(echo, { method: 'GET', path: '//evil.example/feed' });
+
+    expect(JSON.parse(res.body)).toMatchObject({ pathname: '//evil.example/feed' });
+  });
+
+  it('keeps every value of a repeated header', async () => {
+    const res = await exchange(echo, {
+      method: 'GET',
+      path: '/feed',
+      headers: { 'x-tag': ['one', 'two'] },
+    });
+
+    expect(JSON.parse(res.body)).toMatchObject({ tag: 'one, two' });
+  });
+
+  it('500s a method the Request constructor refuses, without reaching the handler', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const handle = vi.fn(echo);
+    try {
+      const res = await exchange(handle, { method: 'TRACE', path: '/feed' });
+
+      expect(res.status).toBe(500);
+      expect(res.body).toBe('');
+      expect(handle).not.toHaveBeenCalled();
+      expect(errorSpy).toHaveBeenCalledWith(expect.any(TypeError));
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 });

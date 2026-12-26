@@ -8,9 +8,8 @@ help:
 		| sort \
 		| awk 'BEGIN {FS = ":.*?## "}; {printf "  %-17s %s\n", $$1, $$2}'
 
-# No fallback path: a stray global install would silently run a Bun other than the .tool-versions pin.
-BUN := $(or $(shell command -v bun 2>/dev/null),$(error bun not on PATH — run `mise install`))
-BUNX := $(BUN) x
+# No fallback path: a stray global install would silently run a pnpm other than the .tool-versions pin.
+PNPM := $(or $(shell command -v pnpm 2>/dev/null),$(error pnpm not on PATH — run `mise install`))
 
 # Cloud Run feed service.
 SERVICE_NAME ?= metal-birds-feed
@@ -32,50 +31,50 @@ LOAD_ENV = set -a; if [ -f "$(abspath $(ENV_FILE))" ]; then . "$(abspath $(ENV_F
 	$(foreach v,$(CLI_VARS),$v='$(subst ','\'',$($v))';) set +a
 
 install: ## Install dependencies and git hooks
-	$(BUN) install --frozen-lockfile && $(BUNX) lefthook install
+	$(PNPM) install --frozen-lockfile && $(PNPM) exec lefthook install
 
 format:
-	$(BUNX) prettier --write .
+	$(PNPM) exec prettier --write .
 
 format-check:
-	$(BUNX) prettier --check .
+	$(PNPM) exec prettier --check .
 
 lint:
-	$(BUNX) eslint .
+	$(PNPM) exec eslint .
 
 # tsconfig.eslint.json widens the include to tests + *.config.ts; the default tsconfig.json is
 # src-only, so type errors in tests would otherwise never gate CI.
 typecheck:
-	$(BUNX) tsc --noEmit -p tsconfig.eslint.json
+	$(PNPM) exec tsc --noEmit -p tsconfig.eslint.json
 
-# NODE_ENV is forced, not left to bun's default: bun only defaults it to `test` when it is unset,
-# so a shell or .env that exports NODE_ENV would send fixture logs into logs/pipeline.log.
+# NODE_ENV is forced: vitest only defaults it to `test` when unset, so a shell or .env that exports
+# NODE_ENV would send fixture logs into logs/pipeline.log.
 test:
-	NODE_ENV=test $(BUN) test --isolate --coverage
+	$(PNPM) run test
 
 # tsconfig.json is noEmit; emit lives in tsconfig.build.json — bare tsc produces no dist/.
 build:
-	$(BUNX) tsc -p tsconfig.build.json
+	$(PNPM) exec tsc -p tsconfig.build.json
 
 check: format-check lint typecheck test ## Everything CI gates on, in one command
 
 refresh: build ## Update R2: download, map, and write every source (REFRESH_SOURCE=<id> for one)
-	@$(LOAD_ENV); $(BUN) run dist/pipeline.js
+	@$(LOAD_ENV); node dist/pipeline.js
 
 # A dry run stops after the mapping check: a chained refresh would read the previous stored drop.
 ingest: build ## Store a browser-downloaded register file (SOURCE=<id> FILE=drops/<file>) and refresh it
 	@$(LOAD_ENV); \
 		if [ -z "$${SOURCE:-}" ] || [ -z "$${FILE:-}" ]; then echo "usage: make ingest SOURCE=<id> FILE=drops/<file>"; exit 1; fi; \
-		INGEST_SOURCE="$$SOURCE" INGEST_FILE="$$FILE" $(BUN) run dist/ingest.js || exit $$?; \
+		INGEST_SOURCE="$$SOURCE" INGEST_FILE="$$FILE" node dist/ingest.js || exit $$?; \
 		if [ "$${DRY_RUN:-false}" = true ]; then echo "DRY_RUN=true: the file maps cleanly; nothing was stored."; exit 0; fi; \
-		REFRESH_SOURCE="$$SOURCE" FORCE_REFRESH=true $(BUN) run dist/pipeline.js
+		REFRESH_SOURCE="$$SOURCE" FORCE_REFRESH=true node dist/pipeline.js
 
 # Billed: one Gemini call per marked chunk. Review `git diff fixtures/` against the PDFs.
 record-extraction: build ## Re-record Gemini's response for a PDF source's fixtures (SOURCE=<id>)
-	@$(LOAD_ENV); $(BUN) run dist/record-extraction.js "$${SOURCE:-}"
+	@$(LOAD_ENV); node dist/record-extraction.js "$${SOURCE:-}"
 
 state: build ## Show a source's stored refresh state against its staleness threshold (SOURCE=<id>, else .env REFRESH_SOURCE)
-	@$(LOAD_ENV); $(BUN) run dist/source-state.js "$${SOURCE:-$${REFRESH_SOURCE:-}}"
+	@$(LOAD_ENV); node dist/source-state.js "$${SOURCE:-$${REFRESH_SOURCE:-}}"
 
 secret-scan: ## Scan staged changes for accidentally committed secrets
 	@if command -v gitleaks > /dev/null; then \
@@ -89,13 +88,13 @@ clean: ## Remove build output and local artifacts
 	rm -rf dist coverage node_modules feed.sqlite
 
 serve: ## Run the feed service locally against feed.sqlite (MBF_FEED_DB_PATH)
-	$(BUN) run src/service/server.ts
+	@$(LOAD_ENV); node src/service/server.ts
 
 # Rebuilt from R2 every time: a prior local feed.sqlite is never trusted.
 assemble-feed: build ## Build feed.sqlite from the R2 slices (does not refresh)
 	@set -eu; $(LOAD_ENV); \
 		rm -f feed.sqlite; \
-		MBF_FEED_DB_OUT=feed.sqlite $(BUN) run dist/publish-feed.js; \
+		MBF_FEED_DB_OUT=feed.sqlite node dist/publish-feed.js; \
 		test -s feed.sqlite
 
 # Deploys the feed.sqlite on disk; CI calls it after its own assemble + change check.

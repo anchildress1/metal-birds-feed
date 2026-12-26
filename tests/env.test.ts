@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'bun:test';
+import { afterEach, describe, expect, it } from 'vitest';
 import { readPositiveIntegerEnv, requireEnv, validateSourceId } from '../src/env.js';
 
 const ENV_NAME = 'MBF_TEST_POSITIVE_INTEGER';

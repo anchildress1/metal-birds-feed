@@ -1,11 +1,12 @@
-import type { Database } from 'bun:sqlite';
+import type { IncomingMessage, RequestListener } from 'node:http';
+import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import {
   HttpError,
   routeRequest,
   type FeedRow,
   type RunQuery,
   type CheckLimit,
-} from './handler.js';
+} from './handler.ts';
 
 const MAX_BODY_BYTES = 16_384;
 
@@ -30,12 +31,17 @@ export const createRateLimiter = (
   };
 };
 
-// SQLite-backed query for the injected handler. bun:sqlite binds the spread params positionally into
+// SQLite-backed query for the injected handler. node:sqlite binds the spread params positionally into
 // the `?` placeholders buildSelect emits.
 export const makeRunQuery =
-  (db: Database): RunQuery =>
+  (db: DatabaseSync): RunQuery =>
   (sql, params) =>
-    Promise.resolve(db.query(sql).all(...params) as FeedRow[]);
+    Promise.resolve(
+      db
+        .prepare(sql)
+        .all(...(params as SQLInputValue[]))
+        .map((row) => ({ ...row }) as unknown as FeedRow)
+    );
 
 const readJsonBody = async (request: Request): Promise<unknown> => {
   if (request.body === null) return undefined;
@@ -95,3 +101,54 @@ export const serveRequest = async (
   );
   return Response.json(result.body, { status: result.status });
 };
+
+// Not Readable.toWeb: cancelling that stream destroys the socket, so a 413 would never be sent.
+const bodyOf = (req: IncomingMessage): ReadableStream<Uint8Array> =>
+  new ReadableStream({
+    start(controller) {
+      req.on('data', (chunk: Buffer) => {
+        controller.enqueue(chunk);
+        req.pause();
+      });
+      req.once('end', () => controller.close());
+      req.once('error', (error) => controller.error(error));
+      req.pause();
+    },
+    pull() {
+      req.resume();
+    },
+    cancel() {
+      req.removeAllListeners('data');
+      req.removeAllListeners('end');
+      req.resume();
+    },
+  });
+
+const toRequest = (req: IncomingMessage): Request => {
+  const method = req.method ?? 'GET';
+  const headers = new Headers();
+  for (let i = 0; i < req.rawHeaders.length; i += 2)
+    headers.append(req.rawHeaders[i] ?? '', req.rawHeaders[i + 1] ?? '');
+  const hasBody = method !== 'GET' && method !== 'HEAD';
+  // Concatenated, not resolved: a `//host/path` target must stay a path.
+  return new Request(`http://localhost${req.url ?? '/'}`, {
+    method,
+    headers,
+    ...(hasBody ? { body: bodyOf(req), duplex: 'half' } : {}),
+  });
+};
+
+export const toNodeListener =
+  (handle: (request: Request) => Promise<Response>): RequestListener =>
+  (req, res) => {
+    void (async () => {
+      try {
+        const response = await handle(toRequest(req));
+        res.writeHead(response.status, Object.fromEntries(response.headers));
+        res.end(Buffer.from(await response.arrayBuffer()));
+      } catch (error) {
+        console.error(error);
+        res.writeHead(500).end();
+      }
+    })();
+  };

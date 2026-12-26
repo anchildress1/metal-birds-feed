@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'bun:test';
+import { describe, it, expect } from 'vitest';
 import { AircraftSchema, CANONICAL_PATHS, type Aircraft } from '../src/schema.js';
 
 const base: Aircraft = {
@@ -148,7 +148,7 @@ describe('AircraftSchema', () => {
     expect(AircraftSchema.safeParse({ ...base, registration: 'A/B' }).success).toBe(true);
   });
 
-  it.each([null, 'reserved', 'unknown'] as const)('accepts status %p', (status) => {
+  it.each([null, 'reserved', 'unknown'] as const)('accepts status %j', (status) => {
     expect(AircraftSchema.safeParse({ ...base, status }).success).toBe(true);
   });
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it } from 'vitest';
 import { REGISTRATION_KEY_RE, registrationKey } from '../src/registration.js';
 
 describe('registrationKey', () => {
@@ -7,7 +7,7 @@ describe('registrationKey', () => {
     ['- /.', ''],
     ['ly ax1', 'LYAX1'],
     ['LY ÅBC', 'LYBC'],
-  ])('normalizes %p to %p', (input, expected) => {
+  ])('normalizes %j to %j', (input, expected) => {
     expect(registrationKey(input)).toBe(expected);
   });
 
@@ -18,11 +18,11 @@ describe('registrationKey', () => {
 });
 
 describe('REGISTRATION_KEY_RE', () => {
-  it.each(['AB', 'N12345', 'ABCDEFGHIJ'])('accepts %p', (key) => {
+  it.each(['AB', 'N12345', 'ABCDEFGHIJ'])('accepts %j', (key) => {
     expect(REGISTRATION_KEY_RE.test(key)).toBe(true);
   });
 
-  it.each(['A', 'ABCDEFGHIJK', 'ab', 'ABC-1', ''])('rejects %p', (key) => {
+  it.each(['A', 'ABCDEFGHIJK', 'ab', 'ABC-1', ''])('rejects %j', (key) => {
     expect(REGISTRATION_KEY_RE.test(key)).toBe(false);
   });
 

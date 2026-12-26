@@ -1,4 +1,4 @@
-import { describe, it, expect, mock } from 'bun:test';
+import { describe, it, expect, vi } from 'vitest';
 import {
   authorize,
   parseHexes,
@@ -157,7 +157,7 @@ describe('parseRegistrations', () => {
     expectHttp(() => parseRegistrations({ registrations: ['C-FABC', 123456] }), 400);
   });
 
-  it.each([['!'], ['-'], ['A'], ['ABCDEFGHIJK']])('400s on %p, which cannot be a mark', (bad) => {
+  it.each([['!'], ['-'], ['A'], ['ABCDEFGHIJK']])('400s on %s, which cannot be a mark', (bad) => {
     expectHttp(() => parseRegistrations({ registrations: [bad] }), 400);
   });
 
@@ -320,7 +320,7 @@ describe('route', () => {
     { label: 'unknown path', method: 'POST', path: '/other', header: 'Bearer t', status: 404 },
     { label: 'wrong method', method: 'GET', path: '/feed', header: 'Bearer t', status: 405 },
   ])('spends no rate budget on a request rejected as $label', async (input) => {
-    const checkLimit = mock(() => Promise.resolve(true));
+    const checkLimit = vi.fn(() => Promise.resolve(true));
 
     const res = await route(input.method, input.path, input.header, 't', {}, checkLimit, ok);
 
@@ -329,7 +329,7 @@ describe('route', () => {
   });
 
   it('spends exactly one rate-budget unit on an authorized lookup', async () => {
-    const checkLimit = mock(() => Promise.resolve(true));
+    const checkLimit = vi.fn(() => Promise.resolve(true));
 
     await route('POST', '/feed', 'Bearer t', 't', { hexes: ['a1b2c3'] }, checkLimit, ok);
 
@@ -394,7 +394,7 @@ describe('route', () => {
     { label: 'wrong method', method: 'GET', path: '/feed', header: 'Bearer t', limit: pass },
     { label: 'rate limited', method: 'POST', path: '/feed', header: 'Bearer t', limit: deny },
   ])('does not load the body when request preflight fails: $label', async (input) => {
-    const loadBody = mock(() => Promise.resolve({ hexes: ['a1b2c3'] }));
+    const loadBody = vi.fn(() => Promise.resolve({ hexes: ['a1b2c3'] }));
 
     await routeRequest(input.method, input.path, input.header, 't', loadBody, input.limit, ok);
 
@@ -402,7 +402,7 @@ describe('route', () => {
   });
 
   it('loads the body once after request preflight succeeds', async () => {
-    const loadBody = mock(() => Promise.resolve({ hexes: ['a1b2c3'] }));
+    const loadBody = vi.fn(() => Promise.resolve({ hexes: ['a1b2c3'] }));
 
     const res = await routeRequest('POST', '/feed', 'Bearer t', 't', loadBody, pass, ok);
 

@@ -4,13 +4,13 @@ pre-commit:
     format:
       # Only format files actually staged for this commit — running prettier across the
       # whole repo would auto-stage unrelated working-tree drift via stage_fixed.
-      # Calls bun directly rather than a make target: lefthook expands {staged_files}
+      # Calls pnpm directly rather than a make target: lefthook expands {staged_files}
       # unquoted, so make reads each extra filename as a build target.
       glob: '*.{ts,tsx,js,jsx,md,json,yaml,yml}'
-      run: bun x prettier --write --ignore-unknown {staged_files}
+      run: pnpm exec prettier --write --ignore-unknown {staged_files}
       stage_fixed: true
     lint:
-      run: bun x eslint .
+      run: pnpm exec eslint .
     scan-secrets:
       # --redact keeps the secret out of terminal scrollback; a finding still exits 1 and blocks
       # the commit. --staged catches it before it ever enters history, which pre-push cannot.
@@ -28,13 +28,13 @@ pre-commit:
 commit-msg:
   commands:
     commitlint:
-      run: bun x commitlint --edit {1}
+      run: pnpm exec commitlint --edit {1}
 
 pre-push:
   parallel: true
   commands:
     typecheck:
-      run: bun x tsc --noEmit -p tsconfig.eslint.json
+      run: pnpm exec tsc --noEmit -p tsconfig.eslint.json
     unit-tests:
       run: make test
     # Backstop over full history (~0.7s): the pre-commit hook only sees the staged diff, so a

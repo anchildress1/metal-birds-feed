@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'bun:test';
-import { Database } from 'bun:sqlite';
+import { describe, it, expect } from 'vitest';
+import { DatabaseSync } from 'node:sqlite';
 import {
   DB_SCHEMA_VERSION,
   buildSqlite as buildRows,
@@ -10,6 +10,12 @@ import {
 } from '../src/db.js';
 import type { ArtifactRow } from '../src/history.js';
 import type { Aircraft } from '../src/schema.js';
+
+const open = (bytes: Uint8Array): DatabaseSync => {
+  const db = new DatabaseSync(':memory:');
+  db.deserialize(bytes);
+  return db;
+};
 
 const liveRows = (records: Map<string, Aircraft>, firstSeen = '2026-10-12'): ArtifactRow[] =>
   [...records.values()].map((r) => ({
@@ -141,43 +147,43 @@ const records = new Map([
 
 const onePopulated = (): Map<string, Aircraft> => new Map([[populated.source_id, populated]]);
 const populatedRow = (): Record<string, unknown> =>
-  Database.deserialize(buildSqlite(onePopulated()))
-    .query('SELECT * FROM aircraft WHERE source_id = ?')
+  open(buildSqlite(onePopulated()))
+    .prepare('SELECT * FROM aircraft WHERE source_id = ?')
     .get('1367606') as Record<string, unknown>;
 
 describe('buildSqlite', () => {
   // status is the schema's one nullable canonical field — the column must actually accept NULL,
   // not just the Zod schema, or a genuinely unstated status fails the STRICT-table insert.
   it('stores a null status', () => {
-    const db = Database.deserialize(
-      buildSqlite(new Map([['1', { ...make('1', 'a1b2c3', 'N1'), status: null }]]))
-    );
-    const row = db.query('SELECT status FROM aircraft WHERE source_id = ?').get('1') as {
+    const db = open(buildSqlite(new Map([['1', { ...make('1', 'a1b2c3', 'N1'), status: null }]])));
+    const row = db.prepare('SELECT status FROM aircraft WHERE source_id = ?').get('1') as {
       status: string | null;
     };
     expect(row.status).toBeNull();
   });
 
   it('supports point lookups by hex, registration, and source_id', () => {
-    const db = Database.deserialize(buildSqlite(records));
+    const db = open(buildSqlite(records));
 
     const byHex = db
-      .query('SELECT source_id, registration FROM aircraft WHERE icao_hex = ?')
+      .prepare('SELECT source_id, registration FROM aircraft WHERE icao_hex = ?')
       .get('a4e294') as { source_id: string; registration: string };
     expect(byHex.source_id).toBe('00001');
     expect(byHex.registration).toBe('N1');
 
-    const byReg = db.query('SELECT source_id FROM aircraft WHERE registration = ?').get('N3') as {
+    const byReg = db.prepare('SELECT source_id FROM aircraft WHERE registration = ?').get('N3') as {
       source_id: string;
     };
     expect(byReg.source_id).toBe('00003');
 
-    const byId = db.query('SELECT registration FROM aircraft WHERE source_id = ?').get('00002') as {
+    const byId = db
+      .prepare('SELECT registration FROM aircraft WHERE source_id = ?')
+      .get('00002') as {
       registration: string;
     };
     expect(byId.registration).toBe('N2');
 
-    const count = db.query('SELECT COUNT(*) AS n FROM aircraft').get() as { n: number };
+    const count = db.prepare('SELECT COUNT(*) AS n FROM aircraft').get() as { n: number };
     expect(count.n).toBe(3);
   });
 
@@ -273,9 +279,9 @@ describe('buildSqlite', () => {
   });
 
   it('preserves null optional fields', () => {
-    const db = Database.deserialize(buildSqlite(records));
+    const db = open(buildSqlite(records));
     const row = db
-      .query(
+      .prepare(
         'SELECT icao_hex, manufacturer, owner_name, engine_count FROM aircraft WHERE source_id = ?'
       )
       .get('00003') as Record<string, unknown>;
@@ -286,18 +292,20 @@ describe('buildSqlite', () => {
   });
 
   it('builds a valid empty artifact for a zero-record source', () => {
-    const db = Database.deserialize(buildSqlite(new Map()));
-    const count = db.query('SELECT COUNT(*) AS n FROM aircraft').get() as { n: number };
+    const db = open(buildSqlite(new Map()));
+    const count = db.prepare('SELECT COUNT(*) AS n FROM aircraft').get() as { n: number };
     expect(count.n).toBe(0);
-    const version = db.query('PRAGMA user_version').get() as { user_version: number };
+    const version = db.prepare('PRAGMA user_version').get() as { user_version: number };
     expect(version.user_version).toBe(DB_SCHEMA_VERSION);
   });
 
   it('locks the aircraft table shape to the user_version pin', () => {
     // Any column add/remove/rename must bump user_version (AGENTS.md); this list forces the shape change
     // through this file.
-    const db = Database.deserialize(buildSqlite(new Map()));
-    const cols = db.query("SELECT name FROM pragma_table_info('aircraft') ORDER BY cid").all() as {
+    const db = open(buildSqlite(new Map()));
+    const cols = db
+      .prepare("SELECT name FROM pragma_table_info('aircraft') ORDER BY cid")
+      .all() as {
       name: string;
     }[];
     expect(cols.map((c) => c.name)).toEqual([
@@ -364,13 +372,13 @@ describe('buildSqlite', () => {
       'removed_on',
       'missing_since',
     ]);
-    const version = db.query('PRAGMA user_version').get() as { user_version: number };
+    const version = db.prepare('PRAGMA user_version').get() as { user_version: number };
     expect(version.user_version).toBe(DB_SCHEMA_VERSION);
   });
 
   it('indexes the common filter columns and stamps the schema version', () => {
-    const db = Database.deserialize(buildSqlite(records));
-    const indexes = db.query("SELECT name FROM sqlite_master WHERE type = 'index'").all() as {
+    const db = open(buildSqlite(records));
+    const indexes = db.prepare("SELECT name FROM sqlite_master WHERE type = 'index'").all() as {
       name: string;
     }[];
     const names = indexes.map((i) => i.name);
@@ -385,7 +393,7 @@ describe('buildSqlite', () => {
       expect(names).toContain(idx);
     }
 
-    const version = db.query('PRAGMA user_version').get() as { user_version: number };
+    const version = db.prepare('PRAGMA user_version').get() as { user_version: number };
     expect(version.user_version).toBe(DB_SCHEMA_VERSION);
   });
 });
@@ -426,10 +434,12 @@ describe('artifact history columns', () => {
   });
 
   it('keeps a closed and a live row for the same source_id', () => {
-    const db = Database.deserialize(buildRows([closedRow(), openRow()]));
+    const db = open(buildRows([closedRow(), openRow()]));
 
     const rows = db
-      .query('SELECT first_seen, removed_on FROM aircraft WHERE source_id = ? ORDER BY first_seen')
+      .prepare(
+        'SELECT first_seen, removed_on FROM aircraft WHERE source_id = ? ORDER BY first_seen'
+      )
       .all('1');
     expect(rows).toEqual([
       { first_seen: '2025-01-01', removed_on: '2025-06-01' },
@@ -450,18 +460,18 @@ describe('artifact history columns', () => {
   it('keeps two incarnations of a mark that share a first_seen day', () => {
     const replaced = { ...closedRow(), first_seen: '2026-01-01', serial_number: 'S1' };
 
-    const db = Database.deserialize(buildRows([replaced, openRow()]));
+    const db = open(buildRows([replaced, openRow()]));
 
-    expect(db.query('SELECT COUNT(*) AS n FROM aircraft').get()).toEqual({ n: 2 });
+    expect(db.prepare('SELECT COUNT(*) AS n FROM aircraft').get()).toEqual({ n: 2 });
   });
 
   it('stores NULL for a column a carried row predates', () => {
     const carried = closedRow();
     delete carried['home_base'];
 
-    const db = Database.deserialize(buildRows([carried]));
+    const db = open(buildRows([carried]));
 
-    expect(db.query('SELECT home_base FROM aircraft').get()).toEqual({ home_base: null });
+    expect(db.prepare('SELECT home_base FROM aircraft').get()).toEqual({ home_base: null });
   });
 
   it('refuses a row carrying a column the table lacks', () => {
@@ -491,10 +501,10 @@ describe('readArtifactRows', () => {
 
   // Before 14 an artifact kept no history, so a migrating run starts every row's clock.
   it('lifts a version-13 artifact to live rows first seen on the migrating run', () => {
-    const db = new Database(':memory:');
-    db.run('PRAGMA user_version = 13');
-    db.run('CREATE TABLE aircraft (source_id TEXT PRIMARY KEY, registration TEXT NOT NULL)');
-    db.run("INSERT INTO aircraft VALUES ('1', 'N1')");
+    const db = new DatabaseSync(':memory:');
+    db.exec('PRAGMA user_version = 13');
+    db.exec('CREATE TABLE aircraft (source_id TEXT PRIMARY KEY, registration TEXT NOT NULL)');
+    db.exec("INSERT INTO aircraft VALUES ('1', 'N1')");
 
     const rows = readArtifactRows(db.serialize(), '2026-10-12');
 
@@ -511,15 +521,15 @@ describe('readArtifactRows', () => {
 
   // Additive: a carried row lacks the new columns, and buildSqlite stores them as NULL.
   it('lifts a version-14 artifact unchanged, rebuilding with the new columns null', () => {
-    const db = new Database(':memory:');
-    db.run('PRAGMA user_version = 14');
-    db.run('CREATE TABLE aircraft (source_id TEXT, registration TEXT, first_seen TEXT)');
-    db.run("INSERT INTO aircraft VALUES ('1', 'N1', '2026-01-01')");
+    const db = new DatabaseSync(':memory:');
+    db.exec('PRAGMA user_version = 14');
+    db.exec('CREATE TABLE aircraft (source_id TEXT, registration TEXT, first_seen TEXT)');
+    db.exec("INSERT INTO aircraft VALUES ('1', 'N1', '2026-01-01')");
 
     const rows = readArtifactRows(db.serialize(), '2026-10-12');
     expect(rows).toEqual([{ source_id: '1', registration: 'N1', first_seen: '2026-01-01' }]);
 
-    const rebuilt = Database.deserialize(
+    const rebuilt = open(
       buildRows(
         rows.map((r) => ({
           ...r,
@@ -531,21 +541,23 @@ describe('readArtifactRows', () => {
       )
     );
     expect(
-      rebuilt.query('SELECT status_source_text, emergency_transponder, remarks FROM aircraft').get()
+      rebuilt
+        .prepare('SELECT status_source_text, emergency_transponder, remarks FROM aircraft')
+        .get()
     ).toEqual({ status_source_text: null, emergency_transponder: null, remarks: null });
   });
 
   // Closed rows never regenerate from config, so a constant `valid` written before the remap must be
   // rewritten here, or it is served forever.
   it("lifts a version-15 artifact, rewriting a status-less register's valid to unknown", () => {
-    const db = new Database(':memory:');
-    db.run('PRAGMA user_version = 15');
-    db.run('CREATE TABLE aircraft (source_id TEXT, source TEXT, status TEXT, removed_on TEXT)');
-    db.run("INSERT INTO aircraft VALUES ('1', 'nz-caa', 'valid', '2026-05-01')");
-    db.run("INSERT INTO aircraft VALUES ('2', 'nz-caa', 'valid', NULL)");
-    db.run("INSERT INTO aircraft VALUES ('3', 'nz-caa', 'cancelled', '2026-05-01')");
-    db.run("INSERT INTO aircraft VALUES ('4', 'es-aesa', 'valid', '2026-05-01')");
-    db.run("INSERT INTO aircraft VALUES ('5', 'br-anac', 'valid', '2026-05-01')");
+    const db = new DatabaseSync(':memory:');
+    db.exec('PRAGMA user_version = 15');
+    db.exec('CREATE TABLE aircraft (source_id TEXT, source TEXT, status TEXT, removed_on TEXT)');
+    db.exec("INSERT INTO aircraft VALUES ('1', 'nz-caa', 'valid', '2026-05-01')");
+    db.exec("INSERT INTO aircraft VALUES ('2', 'nz-caa', 'valid', NULL)");
+    db.exec("INSERT INTO aircraft VALUES ('3', 'nz-caa', 'cancelled', '2026-05-01')");
+    db.exec("INSERT INTO aircraft VALUES ('4', 'es-aesa', 'valid', '2026-05-01')");
+    db.exec("INSERT INTO aircraft VALUES ('5', 'br-anac', 'valid', '2026-05-01')");
 
     const status = Object.fromEntries(
       readArtifactRows(db.serialize(), '2026-10-12').map((r) => [
@@ -577,18 +589,18 @@ describe('readArtifactRows', () => {
     'sg-caas',
     'tw-caa',
   ])('rewrites a version-15 %s valid row to unknown', (source) => {
-    const db = new Database(':memory:');
-    db.run('PRAGMA user_version = 15');
-    db.run('CREATE TABLE aircraft (source_id TEXT, source TEXT, status TEXT, removed_on TEXT)');
-    db.run(`INSERT INTO aircraft VALUES ('1', '${source}', 'valid', '2026-05-01')`);
+    const db = new DatabaseSync(':memory:');
+    db.exec('PRAGMA user_version = 15');
+    db.exec('CREATE TABLE aircraft (source_id TEXT, source TEXT, status TEXT, removed_on TEXT)');
+    db.exec(`INSERT INTO aircraft VALUES ('1', '${source}', 'valid', '2026-05-01')`);
 
     expect(readArtifactRows(db.serialize(), '2026-10-12')[0]['status']).toBe('unknown');
   });
 
-  it.each([12, 17])('has no path from version %p, so it fails closed', (version) => {
-    const db = new Database(':memory:');
-    db.run(`PRAGMA user_version = ${version}`);
-    db.run('CREATE TABLE aircraft (source_id TEXT)');
+  it.each([12, 17])('has no path from version %i, so it fails closed', (version) => {
+    const db = new DatabaseSync(':memory:');
+    db.exec(`PRAGMA user_version = ${version}`);
+    db.exec('CREATE TABLE aircraft (source_id TEXT)');
 
     expect(() => readArtifactRows(db.serialize(), '2026-10-12')).toThrow(
       new RegExp(`No migration from artifact schema version ${version}`)
@@ -597,10 +609,10 @@ describe('readArtifactRows', () => {
 
   // Entries are one hop each, so a two-behind artifact must walk both in version order.
   it('chains each version hop in order to reach current', () => {
-    const db = new Database(':memory:');
-    db.run('PRAGMA user_version = 12');
-    db.run('CREATE TABLE aircraft (source_id TEXT)');
-    db.run("INSERT INTO aircraft VALUES ('1')");
+    const db = new DatabaseSync(':memory:');
+    db.exec('PRAGMA user_version = 12');
+    db.exec('CREATE TABLE aircraft (source_id TEXT)');
+    db.exec("INSERT INTO aircraft VALUES ('1')");
     const hops: number[] = [];
     const migrations = {
       12: (rows: ArtifactRow[]): ArtifactRow[] => {
@@ -628,9 +640,9 @@ describe('readArtifactRows', () => {
   });
 
   it('fails closed when a mid-chain version has no entry', () => {
-    const db = new Database(':memory:');
-    db.run('PRAGMA user_version = 12');
-    db.run('CREATE TABLE aircraft (source_id TEXT)');
+    const db = new DatabaseSync(':memory:');
+    db.exec('PRAGMA user_version = 12');
+    db.exec('CREATE TABLE aircraft (source_id TEXT)');
     const migrations = { 12: (rows: ArtifactRow[]): ArtifactRow[] => rows };
 
     expect(() => readArtifactRows(db.serialize(), '2026-10-12', migrations)).toThrow(

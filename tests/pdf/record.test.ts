@@ -1,20 +1,22 @@
-import { describe, it, expect, mock, beforeEach, afterEach, spyOn } from 'bun:test';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { PDFDocument } from 'pdf-lib';
 import { splitPdf } from '../../src/pdf/chunks.js';
 import { recordedTableRows } from './recorded-extraction.js';
+import { recordExtraction } from '../../src/pdf/record.js';
 
-const requestTableRows =
-  mock<(pdf: Buffer, columns: string[], opts?: { pace?: () => Promise<void> }) => Promise<unknown>>(
-    recordedTableRows
-  );
-void mock.module('../../src/pdf/gemini-table.js', () => ({
+const { requestTableRows } = vi.hoisted(() => ({
+  requestTableRows:
+    vi.fn<
+      (pdf: Buffer, columns: string[], opts?: { pace?: () => Promise<void> }) => Promise<unknown>
+    >(),
+}));
+vi.mock('../../src/pdf/gemini-table.js', () => ({
   requestTableRows,
   PDF_EXTRACT_FINGERPRINT: 'recorded',
 }));
-const { recordExtraction } = await import('../../src/pdf/record.js');
 
 let root: string;
 const savedRpm = process.env.GEMINI_REQUESTS_PER_MINUTE;
@@ -47,7 +49,7 @@ describe('recordExtraction', () => {
   it('writes each fixture PDF’s validated per-chunk responses beside it, in chunk order', async () => {
     stage('mv-caa', { 'a.pdf': TWO_CHUNKS, 'b.pdf': ALSO_TWO_CHUNKS, 'notes.txt': 'skip me' });
 
-    const logSpy = spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     // readdir order is filesystem-defined.
     const written = (await recordExtraction('mv-caa', root)).sort();
     const logged = logSpy.mock.calls.map((c) => String(c[0])).join('\n');
@@ -61,7 +63,7 @@ describe('recordExtraction', () => {
     ]);
     expect(read(written[0])).toEqual(await recorded(TWO_CHUNKS));
     expect(read(written[1])).toEqual(await recorded(ALSO_TWO_CHUNKS));
-    expect(readFileSync(written[0], 'utf8')).toEndWith(']\n]\n');
+    expect(readFileSync(written[0], 'utf8')).toMatch(/\]\n\]\n$/);
     expect(requestTableRows).toHaveBeenCalledTimes(4);
   });
 
@@ -69,7 +71,7 @@ describe('recordExtraction', () => {
     stage('mv-caa', { 'a.pdf': TWO_CHUNKS, 'b.pdf': ALSO_TWO_CHUNKS });
     await recordExtraction('mv-caa', root);
     const [a1, a2, b1, b2] = requestTableRows.mock.calls.map((c) => c[2]?.pace);
-    expect(a1).toBeFunction();
+    expect(a1).toBeTypeOf('function');
     expect(a2).toBe(a1);
     expect(b2).toBe(b1);
     expect(b1).not.toBe(a1);
@@ -113,7 +115,7 @@ describe('recordExtraction', () => {
   });
 
   it.each(['', '../hr-ccaa', 'hr_ccaa', 'HR-CCAA'])(
-    'rejects the malformed source id %p before reading anything',
+    'rejects the malformed source id %j before reading anything',
     async (id) => {
       await expect(recordExtraction(id, root)).rejects.toThrow('usage: make record-extraction');
       expect(requestTableRows).not.toHaveBeenCalled();

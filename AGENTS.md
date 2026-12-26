@@ -17,14 +17,17 @@
 
 Lint enforces only `no-var` and `prefer-const`.
 
+- pnpm only, never npm or yarn. A dependency build script needs an `allowBuilds` decision in `pnpm-workspace.yaml`.
+- The service graph (`src/service/`, `src/feed-row.ts`, `src/registration.ts`) runs unbuilt under Node type stripping: relative imports end `.ts`, and it takes no npm dependency. Elsewhere imports end `.js`.
+
 - A module-private helper called above its definition stays a `function` declaration: `engine.ts` relies on hoisting and `const` is a TDZ crash.
 - Never `await` inside `for`/`while`; use `Promise.all`/`allSettled` + `.map()`. Exception: inherently sequential consumption (stream pumps, backoff chains), with the WHY inline.
 
 ## Tests
 
-- `tests/` mirrors `src/`; never colocate — `coverageSkipTestFiles` hides a `src/*.test.ts` from the coverage gate and it lands green.
-- Keep `--isolate`: `mock.module` is process-global and leaks across files without it.
-- The gate thresholds line/function/statement only. Cover branches by intent.
+- `tests/` mirrors `src/`; never colocate — Vitest collects `tests/**` only, so a `src/*.test.ts` never runs.
+- Keep Vitest's per-file isolation on: `vi.mock` registrations must not leak across files.
+- Run tests with `make test`. The gate thresholds lines, functions, statements and branches (`vitest.config.ts`).
 - A CLI entry point is a one-line shell over an exported function (`mark-deployed.ts`) and carries no test; logic in the shell is untested logic.
 - `fixtures/<source>/` is CI ground truth: real upstream rows, changed only with a schema or config change. `extraction/` also changes with the PDF model or prompt.
   - Keep organization names and every technical value verbatim.

@@ -1,4 +1,4 @@
-import { describe, it, expect, mock, beforeEach, afterEach, spyOn } from 'bun:test';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createHash } from 'node:crypto';
 import { ApiError } from '@google/genai';
 import type { RetryOptions } from '../../src/retry.js';
@@ -31,7 +31,7 @@ describe('requestTableRows', () => {
     await expect(requestTableRows(PDF, COLUMNS)).resolves.toEqual([{ mark: 'VIO', owner: null }]);
 
     const [req] = gemini.sent;
-    expect(req.url).toEndWith(`/models/${PDF_EXTRACT_MODEL}:generateContent`);
+    expect(req.url.endsWith(`/models/${PDF_EXTRACT_MODEL}:generateContent`), req.url).toBe(true);
     expect(req.headers['x-goog-api-key']).toBe('test-key');
     expect(req.body.contents[0].parts[0]).toEqual({
       inlineData: { mimeType: 'application/pdf', data: PDF.toString('base64') },
@@ -75,7 +75,7 @@ describe('requestTableRows', () => {
   it.each([
     ['MAX_TOKENS', 'Gemini PDF extraction ended with MAX_TOKENS, not STOP'],
     [null, 'ended with no finish reason (0 candidates), not STOP'],
-  ])('throws without retrying when the response finished with %p', async (finish, message) => {
+  ])('throws without retrying when the response finished with %s', async (finish, message) => {
     gemini.respond.mockImplementation(() => geminiReply('[{"mark":"VIO"', finish));
     await expect(requestTableRows(PDF, COLUMNS, { retryOptions: FAST_RETRY })).rejects.toThrow(
       message
@@ -108,7 +108,7 @@ describe('requestTableRows', () => {
     gemini.respond
       .mockImplementationOnce(() => geminiStatus(503))
       .mockImplementationOnce(() => geminiReply('[]'));
-    const logSpy = spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
       await expect(
         requestTableRows(PDF, COLUMNS, {
@@ -145,7 +145,7 @@ describe('requestTableRows', () => {
 
   it('awaits pace before every attempt, a retry included', async () => {
     const order: string[] = [];
-    const pace = mock(() => {
+    const pace = vi.fn(() => {
       order.push('pace');
       return Promise.resolve();
     });

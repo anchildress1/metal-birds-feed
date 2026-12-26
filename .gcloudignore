@@ -3,6 +3,7 @@
 /*
 !/Dockerfile
 !/feed.sqlite
+!/package.json
 !/src/
 /src/*
 !/src/service/
