@@ -85,7 +85,7 @@ secret-scan: ## Scan staged changes for accidentally committed secrets
 	fi
 
 clean: ## Remove build output and local artifacts
-	rm -rf dist coverage node_modules feed.sqlite
+	rm -rf dist coverage node_modules src/service/node_modules feed.sqlite
 
 serve: ## Run the feed service locally against feed.sqlite (MBF_FEED_DB_PATH)
 	@$(LOAD_ENV); node src/service/server.ts

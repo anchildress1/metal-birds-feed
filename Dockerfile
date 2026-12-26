@@ -4,7 +4,8 @@
 FROM node:26.15.1-slim AS deps
 
 WORKDIR /app
-RUN npm install --global pnpm@12.18.0
+COPY --from=ghcr.io/pnpm/pnpm:12.18.0 /opt/pnpm /opt/pnpm
+RUN ln -s /opt/pnpm/pnpm /usr/local/bin/pnpm
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY src/service/package.json ./src/service/
