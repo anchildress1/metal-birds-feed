@@ -45,7 +45,8 @@ git clone https://github.com/anchildress1/metal-birds-feed.git
 cd metal-birds-feed
 ```
 
-The assistant checks and installs everything else.
+The assistant checks and installs everything else, including [mise](https://mise.run) and the
+Node.js and pnpm versions this project pins.
 
 ---
 
@@ -78,7 +79,8 @@ Skippable: setup works without it, MCP only improves diagnosis. The assistant ca
 
 ## Step 5 — Ask It to Set Things Up
 
-The skill checks your machine, runs `make install` and `make check`, then waits while you create your
+The skill checks your machine, installs the pinned Node.js and pnpm with mise, runs `make install` and
+`make check`, then waits while you create your
 R2 bucket and token. It writes `.env`, pulls one small registry, and stops for your decision before the full pull the local feed API needs.
 
 Useful things to say along the way:
