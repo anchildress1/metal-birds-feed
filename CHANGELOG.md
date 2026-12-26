@@ -1,5 +1,14 @@
 # Changelog
 
+## [3.2.1](https://github.com/anchildress1/metal-birds-feed/compare/v3.2.0...v3.2.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* harden downloads, path containment and parsing ([#298](https://github.com/anchildress1/metal-birds-feed/issues/298)) ([82f66a9](https://github.com/anchildress1/metal-birds-feed/commit/82f66a9a4277b079b26d4a78ce4fa0d19e056db2))
+* replace Bun with Node 26, pnpm and Vitest ([#299](https://github.com/anchildress1/metal-birds-feed/issues/299)) ([dd196b3](https://github.com/anchildress1/metal-birds-feed/commit/dd196b3fa0b7c24b65773b4e9fdf5a0a3a20fe9c))
+* take nz-caa as a manual browser drop ([#290](https://github.com/anchildress1/metal-birds-feed/issues/290)) ([5a7a596](https://github.com/anchildress1/metal-birds-feed/commit/5a7a5963a3a28047b1ea0a82e209dc3a8cd27a1c))
+
 ## [3.2.0](https://github.com/anchildress1/metal-birds-feed/compare/v3.1.0...v3.2.0) (2026-12-08)
 
 
