@@ -51,8 +51,7 @@ format-check:
 lint:
 	$(PNPM) exec eslint .
 
-# tsconfig.eslint.json widens the include to tests + *.config.ts; the default tsconfig.json is
-# src-only, so type errors in tests would otherwise never gate CI.
+# tsconfig.eslint.json adds *.config.ts, which the default tsconfig.json leaves unchecked.
 typecheck:
 	$(PNPM) exec tsc --noEmit -p tsconfig.eslint.json
 
