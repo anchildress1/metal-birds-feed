@@ -136,6 +136,8 @@ describe('CAA Latvia fixture mapping', () => {
         country: null,
         address: null,
         detail: null,
+        county: null,
+        region: null,
       });
       expect(r.engine).toEqual({
         manufacturer: null,

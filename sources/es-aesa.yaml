@@ -131,7 +131,7 @@ mapping:
     constant: ~
 
   # The public register publishes no owner, operator, or legal-owner party — technical fields only.
-  # Every party slot stays null (the register publishes none).
+  # Every party slot stays null.
   owner.name:
     constant: ~
 

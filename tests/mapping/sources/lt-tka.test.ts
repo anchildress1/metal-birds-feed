@@ -140,3 +140,31 @@ describe('TKA Lithuania fixture mapping', () => {
     expect(byReg('LY SBT').year_manufactured).toBe(2003);
   });
 });
+
+describe('TKA Lithuania home base address', () => {
+  it('stores the published base address', async () => {
+    const { records } = await mapRows(
+      loadSourceConfig(resolve(import.meta.dirname, '..', '..', '..', 'sources', 'lt-tka.yaml')),
+      new Map([
+        [
+          'register',
+          readFileSync(
+            resolve(
+              import.meta.dirname,
+              '..',
+              '..',
+              '..',
+              'fixtures',
+              'lt-tka',
+              'input',
+              'register.csv'
+            )
+          ),
+        ],
+      ]),
+      '{"_data":[{"count()":13}]}'
+    );
+    const yyl = [...records.values()].find((r) => r.registration === 'LY YYL')!;
+    expect(yyl.home_base_address).toBe('KAUNAS');
+  });
+});

@@ -64,6 +64,8 @@ describe('NL ILT fixture mapping', () => {
       country: null,
       address: null,
       detail: null,
+      county: null,
+      region: null,
     });
     expect(r.idera_authorised_party).toBeNull();
   });

@@ -64,6 +64,8 @@ describe('CAAS Singapore fixture mapping', () => {
         country: null,
         address: null,
         detail: null,
+        county: null,
+        region: null,
       });
     });
     it('leaves CAAS-not-published fields null', () => {
@@ -82,6 +84,8 @@ describe('CAAS Singapore fixture mapping', () => {
         country: null,
         address: null,
         detail: null,
+        county: null,
+        region: null,
       });
       expect(r.idera_authorised_party).toBeNull();
     });
@@ -148,6 +152,8 @@ describe('CAAS Singapore fixture mapping', () => {
         country: null,
         address: null,
         detail: null,
+        county: null,
+        region: null,
       });
       expect(r.legal_owner).toEqual({
         name: null,
@@ -156,10 +162,10 @@ describe('CAAS Singapore fixture mapping', () => {
         country: null,
         address: null,
         detail: null,
+        county: null,
+        region: null,
       });
       expect(r.icao_hex).toBeNull();
-      expect(r).not.toHaveProperty('street');
-      expect(r).not.toHaveProperty('postal_code');
     }
   });
 });

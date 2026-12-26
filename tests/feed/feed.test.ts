@@ -68,14 +68,42 @@ const make = (id: string, hex: string | null, overrides: Partial<Aircraft> = {})
     horsepower: null,
     thrust_lbs: null,
   },
-  owner: { name: null, kind: null, state: null, country: null, address: null, detail: null },
-  operator: { name: null, kind: null, state: null, country: null, address: null, detail: null },
-  legal_owner: { name: null, kind: null, state: null, country: null, address: null, detail: null },
+  owner: {
+    name: null,
+    kind: null,
+    state: null,
+    country: null,
+    address: null,
+    detail: null,
+    county: null,
+    region: null,
+  },
+  operator: {
+    name: null,
+    kind: null,
+    state: null,
+    country: null,
+    address: null,
+    detail: null,
+    county: null,
+    region: null,
+  },
+  legal_owner: {
+    name: null,
+    kind: null,
+    state: null,
+    country: null,
+    address: null,
+    detail: null,
+    county: null,
+    region: null,
+  },
   propeller: null,
   home_base: null,
   home_base_address: null,
   idera_authorised_party: null,
   idera_authorised_party_detail: null,
+  fractional_ownership: null,
   certification_date: null,
   airworthiness_date: null,
   expiration_date: null,
@@ -411,6 +439,8 @@ describe('toFeedRows', () => {
           country: 'US',
           address: null,
           detail: null,
+          county: null,
+          region: null,
         },
         operator: {
           name: 'Acme Air',
@@ -419,6 +449,8 @@ describe('toFeedRows', () => {
           country: 'US',
           address: null,
           detail: null,
+          county: null,
+          region: null,
         },
         airframe_type: 'fixed-wing-single-engine',
       }),
@@ -822,5 +854,33 @@ describe('FeedSliceSchema', () => {
     expect(
       FeedSliceSchema.safeParse({ ...current(), rows: [{ ...row, unexpected: 'drift' }] }).success
     ).toBe(false);
+  });
+});
+
+describe('toFeedRows never serves the stored party fields', () => {
+  it('emits none of the private values, even where the served name is null', () => {
+    const party = {
+      name: null,
+      kind: null,
+      state: null,
+      country: null,
+      address: 'PRIVATE-address',
+      detail: 'PRIVATE-detail',
+      county: 'PRIVATE-county',
+      region: 'PRIVATE-region',
+    };
+    const rows = sliceRows([
+      make('1', 'a1b2c3', {
+        owner: party,
+        operator: party,
+        legal_owner: party,
+        home_base_address: 'PRIVATE-base',
+        idera_authorised_party_detail: 'PRIVATE-idera',
+        fractional_ownership: 'PRIVATE-fractional',
+        lien_status_source_text: 'PRIVATE-lien',
+      }),
+    ]);
+    expect(rows).toHaveLength(1);
+    expect(JSON.stringify(rows)).not.toContain('PRIVATE');
   });
 });

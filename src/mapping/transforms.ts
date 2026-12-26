@@ -27,7 +27,6 @@ import {
   dateDdDotOrNull,
   lastCommaSegmentOrNull,
   joinWsOrNull,
-  tailLinesOrNull,
   joinCommaOrNull,
   joinLinesOrNull,
 } from './transforms/common.js';
@@ -77,7 +76,7 @@ import {
   huKhYearRangeOrNull,
 } from './transforms/hu-kh.js';
 import { lkCaaslRegistration } from './transforms/lk-caasl.js';
-import { mvIderaParty } from './transforms/mv-caa.js';
+import { mvIderaParty, mvPartyAddress, mvPartyName } from './transforms/mv-caa.js';
 import { nlIltRegistrationOrNull, nlIltAirframe } from './transforms/nl-ilt.js';
 import {
   noHexOrNull,
@@ -108,6 +107,8 @@ const SCALAR_HANDLERS: Record<ScalarTransformName, (value: string) => string | n
   first_line_or_null: firstLineOrNull,
   collapse_ws_or_null: collapseWsOrNull,
   mv_idera_party: mvIderaParty,
+  mv_party_address: mvPartyAddress,
+  mv_party_name: mvPartyName,
   excel_serial_year_or_null: excelSerialYearOrNull,
   mph_to_ktas_or_null: mphToKtasOrNull,
   lbs_to_kg_or_null: lbsToKgOrNull,
@@ -154,7 +155,6 @@ const SCALAR_HANDLERS: Record<ScalarTransformName, (value: string) => string | n
   hu_kh_party_kind: huKhPartyKind,
   hu_kh_year_range_or_null: huKhYearRangeOrNull,
   lk_caasl_registration: lkCaaslRegistration,
-  tail_lines_or_null: tailLinesOrNull,
   foca_owner_address: focaOwnerAddress,
   foca_operator_address: focaOperatorAddress,
   no_owner_address: noOwnerAddress,

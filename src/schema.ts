@@ -96,11 +96,16 @@ export const OwnerSchema = z.object({
   kind: OwnerKindSchema.nullable(),
   state: z.string().nullable(),
   country: z.string().nullable(),
-  // The postal address as published. Stored in the per-source artifact, never served.
+  // Postal address, joined from parts where the register splits it. The primary party's, or every
+  // co-party's where the source merges one row per party. Never served.
   address: z.string().nullable(),
-  // Published party data with no field of its own, verbatim: co-parties, identifiers, trade and
-  // care-of names. A raw cell where the register publishes a structured one. Never served.
+  // Published party data with no field of its own: co-parties, identifiers, trade and care-of names.
+  // A structured upstream cell is kept raw; a source merging repeated rows joins the raw cells with
+  // its separator. Never served.
   detail: z.string().nullable(),
+  // The register's own county and region for the party, code or name, verbatim. Never served.
+  county: z.string().nullable(),
+  region: z.string().nullable(),
 });
 export type Owner = z.infer<typeof OwnerSchema>;
 
@@ -184,6 +189,8 @@ export const AircraftSchema = z.object({
   idera_authorised_party: z.string().nullable(),
   // The whole published cell, the party's address and letter reference included.
   idera_authorised_party_detail: z.string().nullable(),
+  // The register's own flag, verbatim (FAA prints Y or blank). Blank is unstated, never "no".
+  fractional_ownership: z.string().nullable(),
   certification_date: isoDate,
   airworthiness_date: isoDate,
   expiration_date: isoDate,

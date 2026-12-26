@@ -13,7 +13,7 @@ Dear {AGENCY_NAME},
 
 I am writing on behalf of _metal-birds-feed_ ({REPO_URL}), a source-available, non-commercial data project I operate. The project normalizes publicly available national aircraft registers from various countries into a single common format. The normalized data is held in private operator storage; metal-birds-feed itself has no public API, public download, public query surface, or user-facing display. The data is intended only for non-commercial applications I operate.
 
-I would like to include the {COUNTRY} civil aircraft register — which {AGENCY_SHORT} publishes at {REGISTER_URL} — as one of the project's data sources. The information I would normalize and store privately is identical in content to what is already publicly displayed on your register page, including owner and operator addresses where the register publishes them. Those addresses stay in private storage and are never passed on to my applications.
+I would like to include the {COUNTRY} civil aircraft register — which {AGENCY_SHORT} publishes at {REGISTER_URL} — as one of the project's data sources. The information I would normalize and store privately is identical in content to what is already publicly displayed on your register page, including the names, addresses and identifiers of owners, operators and other parties where the register publishes them. Those addresses and identifiers are never passed on to my applications. Where the register is a PDF, its pages are processed by Google's paid Gemini API.
 
 If I proceed, I commit to the following:
 

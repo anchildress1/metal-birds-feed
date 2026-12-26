@@ -109,8 +109,8 @@ joins:
   # address and owner type each time. Merging keeps every party; picking the MAIL_RECIPIENT="Y" row
   # would drop the rest. Province and country are concatenated too, since co-owners are not always in
   # one place.
-  # owner.name/state/country are each their own deduplicated, blank-skipping bag, not index-parallel
-  # arrays: name[i] is not guaranteed to pair with state[i].
+  # owner.name/state/country/address/detail/region are each their own deduplicated, blank-skipping bag, not
+  # index-parallel arrays: name[i] is not guaranteed to pair with state[i].
   - name: ownr
     file: carsownr
     on: TRIMMED_MARK
@@ -127,6 +127,12 @@ joins:
         - TRADE_NAME
         - CARE_OF
         - OWNER_NAME_OLD_FORMAT
+        # Always the last two: address status (A active, I inactive), then mail recipient (Y or N).
+        - ACTIVE_FLAG
+        - MAIL_RECIPIENT
+      # Composed so that a region differing between repeated rows is never read as a second party.
+      REGION:
+        - REGION_E
     merge_duplicates:
       fields:
         - FULL_NAME
@@ -134,6 +140,7 @@ joins:
         - COUNTRY_E
         - ADDRESS
         - DETAIL
+        - REGION
       separator: ', '
       separators:
         ADDRESS: '; '
@@ -238,6 +245,10 @@ mapping:
   engine.thrust_lbs:
     constant: ~
 
+  home_base:
+    fields: ['CITY_AIRPORT', 'BASE_PROVINCE_OR_STATE_E', 'BASE_OF_OPERATIONS_CTRY_E']
+    compound_transform: join_comma_or_null
+
   owner.name:
     field: 'ownr.FULL_NAME'
     transform: trim_or_null
@@ -266,6 +277,10 @@ mapping:
 
   owner.detail:
     field: 'ownr.DETAIL'
+    transform: trim_or_null
+
+  owner.region:
+    field: 'ownr.REGION'
     transform: trim_or_null
 
   certification_date:

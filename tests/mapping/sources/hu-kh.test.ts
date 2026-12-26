@@ -163,6 +163,9 @@ describe('Közlekedési Hatóság Hungary fixture mapping (PDF)', () => {
   });
 
   it('keeps both address columns and leaves every party state/country null', () => {
+    const r = huRecords.get('HA-GZQ')!;
+    expect(r.owner.address).toBe('HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH');
+    expect(r.operator.address).toBe('X-0000 XXXXXXXXXXXXX,\nTTTTTTTTTTTTTTTT');
     for (const r of huRecords.values()) {
       for (const party of [r.owner, r.operator, r.legal_owner]) {
         expect(party.state).toBeNull();
@@ -181,6 +184,8 @@ describe('Közlekedési Hatóság Hungary fixture mapping (PDF)', () => {
       country: null,
       address: null,
       detail: null,
+      county: null,
+      region: null,
     };
     for (const r of huRecords.values()) expect(r.legal_owner).toEqual(nullParty);
   });

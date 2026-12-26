@@ -56,6 +56,8 @@ describe('CAA Taiwan fixture mapping (binary .xls)', () => {
         country: null,
         address: null,
         detail: null,
+        county: null,
+        region: null,
       });
     });
   });
@@ -110,6 +112,8 @@ describe('CAA Taiwan fixture mapping (binary .xls)', () => {
         country: null,
         address: null,
         detail: null,
+        county: null,
+        region: null,
       });
       expect(r.engine).toEqual({
         manufacturer: null,

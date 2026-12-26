@@ -84,6 +84,8 @@ describe('NO-CAA fixture mapping', () => {
         country: null,
         address: null,
         detail: null,
+        county: null,
+        region: null,
       }));
   });
 
@@ -136,5 +138,17 @@ describe('NO-CAA fixture mapping', () => {
       expect(r.icao_type_code).toBeNull();
       expect(r).not.toHaveProperty('street');
     }
+  });
+});
+
+describe('NO-CAA operator organisation number', () => {
+  it('keeps the number in the operator detail', async () => {
+    const { records } = await mapRows(
+      loadSourceConfig(NO_CONFIG_PATH),
+      new Map([['aircraft', readFileSync(resolve(NO_FIXTURES, 'input', 'nlr.json'))]])
+    );
+    const details = [...records.values()].map((r) => r.operator.detail);
+    expect(details).toContain('850447772');
+    expect(details).toContain('996517284');
   });
 });

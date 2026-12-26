@@ -249,6 +249,20 @@ mapping:
       ['OTHER NAMES(1)', 'OTHER NAMES(2)', 'OTHER NAMES(3)', 'OTHER NAMES(4)', 'OTHER NAMES(5)']
     compound_transform: join_lines_or_null
 
+  # FAA's codes for the mailing address, kept as printed. A county code repeats across states, so it
+  # reads only beside `owner.state`.
+  owner.county:
+    field: 'COUNTY'
+    transform: trim_or_null
+
+  owner.region:
+    field: 'REGION'
+    transform: trim_or_null
+
+  fractional_ownership:
+    field: 'FRACT OWNER'
+    transform: trim_or_null
+
   certification_date:
     field: 'CERT ISSUE DATE'
     transform: date_yyyymmdd_or_null

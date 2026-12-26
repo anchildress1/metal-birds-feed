@@ -199,6 +199,13 @@ describe('loadSourceConfig', () => {
     });
   });
 
+  it('rejects a join separators column that is not merged', () => {
+    const yaml = `id: t\nlabel: t\ncountry: CL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt, j: j.txt }\nprimary: f\ndelimiter: ','\nsource_id: ID\njoins:\n  - { name: o, file: j, on: ID, key: ID, merge_duplicates: { fields: [ADDRESS], separators: { ADRESS: '; ' } } }\nmapping:\n  registration: { field: ID }\n`;
+    expect(() => loadInline('_test_join_separators.yaml', yaml)).toThrow(
+      /ADRESS.*is not in fields/
+    );
+  });
+
   it('rejects merge_duplicates with an empty fields array', () => {
     const tmp = tmpConfig('_test_merge_empty.yaml');
     writeFileSync(

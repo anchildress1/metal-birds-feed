@@ -38,8 +38,8 @@ source_id: MATRICULA
 
 # The register repeats a tail once per co-registered party, differing only in NOMBRE DEL OPERADOR.
 # Collapse those rows into one record, joining the operator names with the register's own " Y "
-# conjunction and flagging the party slot as co-owner. Any row differing in another field is a real
-# collision and still fails via recency resolution.
+# conjunction and flagging the party slot as co-owner. A row
+# conflicting in another field is a real collision and still fails via recency resolution.
 merge_duplicates:
   fields: ['operator.name']
   separator: ' Y '
@@ -143,7 +143,7 @@ mapping:
     constant: ~
 
   # The register publishes only NOMBRE DEL OPERADOR — no owner or legal-owner party. It maps to the
-  # operator slot; owner/legal_owner stay null (the register publishes no address).
+  # operator slot; owner/legal_owner stay null.
   # operator.kind is null for single-party rows and stamped co-owner by merge_duplicates when a tail
   # lists more than one party. Personal names are kept verbatim.
   owner.name:

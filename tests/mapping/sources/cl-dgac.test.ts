@@ -66,6 +66,8 @@ describe('DGAC Chile fixture mapping', () => {
         country: null,
         address: null,
         detail: null,
+        county: null,
+        region: null,
       });
       expect(r.legal_owner).toEqual({
         name: null,
@@ -74,6 +76,8 @@ describe('DGAC Chile fixture mapping', () => {
         country: null,
         address: null,
         detail: null,
+        county: null,
+        region: null,
       });
     });
     it('leaves register-not-published fields null', () => {
@@ -129,6 +133,8 @@ describe('DGAC Chile fixture mapping', () => {
         country: null,
         address: null,
         detail: null,
+        county: null,
+        region: null,
       });
       expect(r.legal_owner).toEqual({
         name: null,
@@ -137,10 +143,10 @@ describe('DGAC Chile fixture mapping', () => {
         country: null,
         address: null,
         detail: null,
+        county: null,
+        region: null,
       });
       expect(r.icao_hex).toBeNull();
-      expect(r).not.toHaveProperty('street');
-      expect(r).not.toHaveProperty('postal_code');
     }
   });
 });

@@ -38,15 +38,39 @@ describe('BR-ANAC fixture mapping', () => {
   });
 
   // The file publishes some marks twice, differing only inside a party cell.
-  it('keeps both party cells when a mark repeats with no mapped difference', async () => {
+  describe('a mark published twice', () => {
     const [banner, header, row] = brBuffer('dados_aeronaves.csv').toString('utf8').split('\n');
-    const twin = row.replace('""SAE"":""N""', '""SAE"":""S""');
-    const { records, stats } = await mapRows(
-      loadSourceConfig(BR_CONFIG_PATH),
-      new Map([['aircraft', Buffer.from([banner, header, row, twin].join('\n'))]])
-    );
-    expect(stats.failed).toBe(0);
-    expect(records.get('PPJPG')?.operator.detail?.split('\n')).toHaveLength(2);
+    const mapTwin = async (twin: string, reversed = false) => {
+      const pair = reversed ? [twin, row] : [row, twin];
+      const { records, stats } = await mapRows(
+        loadSourceConfig(BR_CONFIG_PATH),
+        new Map([['aircraft', Buffer.from([banner, header, ...pair].join('\n'))]])
+      );
+      return { record: records.get('PPJPG'), stats };
+    };
+    const edit = (from: string | RegExp, to: string): string => {
+      const twin = row.replace(from, to);
+      expect(twin).not.toBe(row);
+      return twin;
+    };
+
+    it('keeps both operator cells', async () => {
+      const { record, stats } = await mapTwin(edit('""SAE"":""N""', '""SAE"":""S""'));
+      expect(stats.failed).toBe(0);
+      expect(record?.operator.detail?.split('\n')).toHaveLength(2);
+    });
+
+    it.each([false, true])('keeps both owner cells and the stated UF (reversed: %s)', async (r) => {
+      const { record, stats } = await mapTwin(edit('""MT""', '""Indisponível""'), r);
+      expect(stats.failed).toBe(0);
+      expect(record?.owner.detail?.split('\n')).toHaveLength(2);
+      expect(record?.owner.state).toBe('MT');
+    });
+
+    it('fails when the copies conflict on another field', async () => {
+      const { stats } = await mapTwin(edit('""MT""', '""SP""'));
+      expect(stats.failed).toBe(1);
+    });
   });
 
   describe('PPJPG — single-engine piston, individual owner, valid', () => {
@@ -143,6 +167,8 @@ describe('BR-ANAC fixture mapping', () => {
         country: 'BR',
         address: null,
         detail: '[{"NOME":"Indisponível","DOCUMENTO":"Indisponível","UF":"Indisponível"}]',
+        county: null,
+        region: null,
       });
     });
     it('leaves dates and unpublished capacity fields null', () => {

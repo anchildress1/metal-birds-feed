@@ -20,6 +20,8 @@ export const SCALAR_TRANSFORMS = [
   'first_line_or_null',
   'collapse_ws_or_null',
   'mv_idera_party',
+  'mv_party_address',
+  'mv_party_name',
   'excel_serial_year_or_null',
   'mph_to_ktas_or_null',
   'lbs_to_kg_or_null',
@@ -66,7 +68,6 @@ export const SCALAR_TRANSFORMS = [
   'hu_kh_party_kind',
   'hu_kh_year_range_or_null',
   'lk_caasl_registration',
-  'tail_lines_or_null',
   'foca_owner_address',
   'foca_operator_address',
   'no_owner_address',
@@ -111,8 +112,8 @@ export interface FieldMapping {
 }
 
 // Collapses a join file with one row per party into one row per key. Unlike the primary's
-// MergeDuplicatesConfig, it names raw upstream columns and runs before row mapping, so the mapping's
-// lookups still convert the result.
+// MergeDuplicatesConfig, it names raw or composed columns and runs before row mapping, so the
+// mapping's lookups still convert the result.
 export interface JoinMergeConfig {
   // Columns whose distinct values concatenate in file order (blanks skipped, duplicates collapsed).
   // The loader requires every column the mapping reads from this join to appear here or in

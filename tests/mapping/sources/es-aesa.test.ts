@@ -117,6 +117,8 @@ describe('AESA Spain fixture mapping (PDF)', () => {
       country: null,
       address: null,
       detail: null,
+      county: null,
+      region: null,
     };
     for (const r of esRecords.values()) {
       expect(r.owner).toEqual(nullParty);

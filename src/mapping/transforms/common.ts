@@ -165,12 +165,9 @@ export const dateMonthDYyyyOrNull = (value: string): string | null => {
   return validateAndFormatYMD(m[3], String(month).padStart(2, '0'), m[2].padStart(2, '0'));
 };
 
-// The name line of a multi-line party cell; the rest is address.
+// The first line only: a value that wraps is cut short.
 export const firstLineOrNull = (value: string): string | null =>
   trimOrNull(value.split('\n')[0] ?? '');
-
-export const tailLinesOrNull = (value: string): string | null =>
-  trimOrNull(value.split('\n').slice(1).join('\n'));
 
 const joinNonBlank = (values: string[], separator: string): string | null =>
   values
@@ -181,6 +178,14 @@ const joinNonBlank = (values: string[], separator: string): string | null =>
 export const joinCommaOrNull = (values: string[]): string | null => joinNonBlank(values, ', ');
 
 export const joinLinesOrNull = (values: string[]): string | null => joinNonBlank(values, '\n');
+
+// One part of a JSON address. Absent is blank; any other non-string is upstream drift that would
+// silently shorten the address.
+export const addressPart = (value: unknown): string => {
+  if (value === undefined || value === null) return '';
+  if (typeof value !== 'string') throw new Error(`address part is ${typeof value}, not a string`);
+  return value.trim();
+};
 
 export const collapseWsOrNull = (value: string): string | null => {
   const v = value.replace(/\s+/g, ' ').trim();

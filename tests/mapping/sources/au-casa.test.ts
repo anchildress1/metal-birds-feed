@@ -66,15 +66,10 @@ describe('CASA fixture mapping', () => {
     it('captures owner name and the published location', () => {
       expect(r.owner.name).toBe('CIRRUS DESIGN CORPORATION');
       expect(r.owner.kind).toBeNull();
-      expect(r).not.toHaveProperty('regholdadd1');
-      expect(r).not.toHaveProperty('regholdSuburb');
-      expect(r).not.toHaveProperty('regholdPostcode');
     });
-    it('captures operator name (same as owner here) with no further detail', () => {
+    it('captures operator name (same as owner here)', () => {
       expect(r.operator.name).toBe('CIRRUS DESIGN CORPORATION');
       expect(r.operator.kind).toBeNull();
-      expect(r).not.toHaveProperty('regopadd1');
-      expect(r).not.toHaveProperty('regopSuburb');
     });
     it('has no IDERA party set', () => expect(r.idera_authorised_party).toBeNull());
   });
@@ -184,5 +179,30 @@ describe('CASA fixture mapping', () => {
       expect(r.airframe_type).toBe('fixed-wing-multi-engine'));
     it('maps Turbofan to turbo-fan', () => expect(r.engine.type).toBe('turbo-fan'));
     it('records foreign owner country (Ireland)', () => expect(r.owner.country).toBe('Ireland'));
+  });
+});
+
+describe('CASA party addresses', () => {
+  it('joins each party address from its own columns', async () => {
+    const [header, row] = casaFixtureBuffer('acrftreg.csv').toString('utf8').split(/\r?\n/);
+    const columns = header.replace(/^\uFEFF/, '').split(',');
+    const cells = row.split(',');
+    const set = (column: string, value: string): void => {
+      cells[columns.indexOf(column)] = value;
+    };
+    const parts = ['add1', 'add2', 'Suburb', 'State', 'Postcode', 'Country'];
+    for (const part of parts) {
+      set(`reghold${part}`, `holder ${part}`);
+      set(`regop${part}`, `operator ${part}`);
+    }
+    set('regopCommdate', '01/02/2020');
+    const { records } = await mapRows(
+      loadSourceConfig(CASA_CONFIG_PATH),
+      new Map([['acrftreg', Buffer.from(`${header}\n${cells.join(',')}\n`)]])
+    );
+    const r = records.get('22A')!;
+    expect(r.owner.address).toBe(parts.map((part) => `holder ${part}`).join(', '));
+    expect(r.operator.address).toBe(parts.map((part) => `operator ${part}`).join(', '));
+    expect(r.operator.detail).toBe('01/02/2020');
   });
 });

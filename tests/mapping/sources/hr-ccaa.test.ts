@@ -107,6 +107,8 @@ describe('CCAA Croatia fixture mapping (PDF)', () => {
       country: null,
       address: null,
       detail: null,
+      county: null,
+      region: null,
     };
     for (const r of hrRecords.values()) {
       expect(r.operator).toEqual(nullParty);

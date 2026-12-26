@@ -229,6 +229,7 @@ export async function mapRows(
   const rows = keepLatestSnapshot(config, parsedRows);
   assertJoinHits(config, joinMaps, rows);
   assertSourceIdColumns(config, rows, joinMaps);
+  assertMappedColumns(config, rows, joinMaps);
 
   const { records, stats } = mapRowSet(config, joinMaps, rows);
   // Before the "complete" log, which a throwing guard must not follow, and only without row failures
@@ -408,8 +409,33 @@ const mergeDuplicateRecord = (
   return merged;
 };
 
-// Null when any differing path is outside the policy: the caller falls to recency, which fails loud
-// rather than dropping upstream data.
+const isBlank = (value: unknown): boolean =>
+  value == null || value === '' || (Array.isArray(value) && value.length === 0);
+
+// A repeated row may also leave blank what its twin states (ANAC's first-party UF). The fuller row
+// is the base then, provided the two hold distinct values in a merge field: without that it is the
+// plain superset resolveRecency settles, and set_on_merge must not stamp it.
+const pickMergeBase = (
+  candidate: Aircraft,
+  incumbent: Aircraft,
+  outside: string[],
+  policy: MergeDuplicatesConfig
+): Aircraft | null => {
+  if (outside.length === 0) return incumbent;
+  // The stamp would overwrite the value just kept.
+  if (outside.some((path) => Object.hasOwn(policy.set_on_merge ?? {}, path))) return null;
+  const conflicting = policy.fields.some((field) => {
+    const [a, b] = [getPath(candidate, field), getPath(incumbent, field)];
+    return !isBlank(a) && !isBlank(b) && a !== b;
+  });
+  if (!conflicting) return null;
+  if (outside.every((path) => isBlank(getPath(candidate, path)))) return incumbent;
+  if (outside.every((path) => isBlank(getPath(incumbent, path)))) return candidate;
+  return null;
+};
+
+// Null when the rows conflict on a path outside the policy: the caller falls to recency, which fails
+// loud rather than dropping upstream data.
 const tryMergeDuplicate = (
   candidate: Aircraft,
   incumbent: Aircraft,
@@ -418,9 +444,13 @@ const tryMergeDuplicate = (
   const diff = new Set<string>();
   collectDiffPaths(candidate, incumbent, '', diff);
   if (diff.size === 0) return null;
-  if (![...diff].every((path) => isReconcilablePath(path, candidate, incumbent, policy)))
-    return null;
-  return { record: mergeDuplicateRecord(incumbent, candidate, policy), fields: [...diff] };
+  const outside = [...diff].filter(
+    (path) => !isReconcilablePath(path, candidate, incumbent, policy)
+  );
+  const base = pickMergeBase(candidate, incumbent, outside, policy);
+  if (base === null) return null;
+  const other = base === incumbent ? candidate : incumbent;
+  return { record: mergeDuplicateRecord(base, other, policy), fields: [...diff] };
 };
 
 interface MapRowContext {
@@ -445,8 +475,8 @@ function resolveCollision(ctx: CollisionContext): RowOutcome {
   const { candidate, incumbent, rawId, row, rowNumber, config } = ctx;
   const logCtx = { source: config.id, row: rowNumber, source_id: rawId };
 
-  // Raw rows can differ in an unmapped field (e.g. ANAC OPERADORES UF) yet map to the identical
-  // record; check the mapped record before recency, which would fail on a non-collision.
+  // Raw rows can differ in an unmapped field yet map to the identical record; check the mapped
+  // record before recency, which would fail on a non-collision.
   if (isDeepStrictEqual(candidate, incumbent)) {
     log('warn', 'map_skip', {
       ...logCtx,
@@ -570,9 +600,8 @@ function mapRow(row: Row, i: number, missingIdSkipped: number, ctx: MapRowContex
   }
 }
 
-// Scoped to the columns the merge reads (merge.fields plus set_on_merge targets): a stale value in
-// an unread column (TC STREET_NAME) must not manufacture a second party. A set_on_merge-only
-// difference still counts, since that column is read.
+// Scoped to the raw merge.fields columns plus set_on_merge targets: a difference anywhere else must
+// not manufacture a second party. A set_on_merge-only difference still counts.
 function countDistinctRows(group: Row[], relevantColumns: string[]): number {
   const signature = (row: Row): string =>
     JSON.stringify(relevantColumns.map((column) => row[column] ?? ''));
@@ -621,11 +650,19 @@ function resolveJoinGroup(config: SourceConfig, join: JoinConfig, key: string, g
 // scramble which belongs to which party.
 function composeColumns(row: Row, compose: Record<string, string[]>): Row {
   const composed: Row = { ...row };
-  for (const [name, columns] of Object.entries(compose))
+  for (const [name, columns] of Object.entries(compose)) {
+    if (Object.hasOwn(row, name))
+      throw new Error(`Composed column "${name}" would overwrite an upstream column`);
     composed[name] = columns
-      .map((column) => row[column] ?? '')
+      .map((column) => {
+        const value = row[column];
+        if (value === undefined)
+          throw new Error(`Composed column "${name}" reads missing column "${column}"`);
+        return value;
+      })
       .filter(Boolean)
       .join(', ');
+  }
   return composed;
 }
 
@@ -663,20 +700,47 @@ async function buildJoinMaps(
   return new Map(entries);
 }
 
+// Fields resolve from the row after joins merge in, where a join column is `<join>.<column>`. JSON
+// flattening omits null properties, so absence from the first row proves nothing: read every row.
+const knownColumns = (rows: Row[], joinMaps: Map<string, Map<string, Row>>): Set<string> => {
+  const known = new Set<string>();
+  for (const row of rows) for (const column of Object.keys(row)) known.add(column);
+  for (const [name, index] of joinMaps)
+    for (const joinRow of index.values())
+      for (const column of Object.keys(joinRow)) known.add(`${name}.${column}`);
+  return known;
+};
+
+// A renamed column otherwise reads as blank on every row: an address loses its city with no failed
+// row. JSON is exempt because its parser yields only the properties a record carries, and PDF
+// because its layouts differ in columns and extraction checks its own.
+const assertMappedColumns = (
+  config: SourceConfig,
+  rows: Row[],
+  joinMaps: Map<string, Map<string, Row>>
+): void => {
+  if (config.format === 'json' || config.format === 'pdf' || rows.length === 0) return;
+  const known = knownColumns(rows, joinMaps);
+  const missing = Object.entries(config.mapping).flatMap(([path, { field, fields }]) =>
+    [...(field ? [field] : []), ...(fields ?? [])]
+      .filter((column) => !known.has(column))
+      .map((column) => `${column} (${path})`)
+  );
+  if (missing.length > 0)
+    throw new Error(
+      `Source "${config.id}": mapped column(s) ${missing.join(', ')} not in the file — renamed upstream?`
+    );
+};
+
 // A renamed trailing column would read as blank on every row and silently turn each id into
-// `mark||`, where a renamed single-column source_id fails every row loudly. JSON flattening omits
-// null properties, so absence from the first row proves nothing: check every row.
+// `mark||`, where a renamed single-column source_id fails every row loudly.
 const assertSourceIdColumns = (
   config: SourceConfig,
   rows: Row[],
   joinMaps: Map<string, Map<string, Row>>
 ): void => {
   if (typeof config.source_id === 'string' || rows.length === 0) return;
-  // The id is resolved from the row after joins merge in, where a join column is `<join>.<column>`.
-  const known = new Set(rows.flatMap((row) => Object.keys(row)));
-  for (const [name, index] of joinMaps)
-    for (const joinRow of index.values())
-      for (const column of Object.keys(joinRow)) known.add(`${name}.${column}`);
+  const known = knownColumns(rows, joinMaps);
   const missing = config.source_id.filter((column) => !known.has(column));
   if (missing.length > 0)
     throw new Error(
@@ -968,6 +1032,8 @@ interface PartyFields {
   country: string | null;
   address: string | null;
   detail: string | null;
+  county: string | null;
+  region: string | null;
 }
 
 function partyFields(mapping: FieldMap, row: Row, prefix: string, source: string): PartyFields {
@@ -978,6 +1044,8 @@ function partyFields(mapping: FieldMap, row: Row, prefix: string, source: string
     country: scalarField(mapping, row, `${prefix}.country`, source),
     address: scalarField(mapping, row, `${prefix}.address`, source),
     detail: scalarField(mapping, row, `${prefix}.detail`, source),
+    county: scalarField(mapping, row, `${prefix}.county`, source),
+    region: scalarField(mapping, row, `${prefix}.region`, source),
   };
 }
 
@@ -1039,6 +1107,7 @@ function buildRecord(config: SourceConfig, row: Row, sourceId: string): unknown 
     legal_owner: partyFields(m, row, 'legal_owner', s),
     idera_authorised_party: scalarField(m, row, 'idera_authorised_party', s),
     idera_authorised_party_detail: scalarField(m, row, 'idera_authorised_party_detail', s),
+    fractional_ownership: scalarField(m, row, 'fractional_ownership', s),
     certification_date: scalarField(m, row, 'certification_date', s),
     airworthiness_date: scalarField(m, row, 'airworthiness_date', s),
     expiration_date: scalarField(m, row, 'expiration_date', s),

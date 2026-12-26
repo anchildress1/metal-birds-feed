@@ -89,6 +89,8 @@ describe('CAAT Thailand fixture mapping (PDF)', () => {
         country: null,
         address: null,
         detail: null,
+        county: null,
+        region: null,
       });
   });
 });

@@ -1,4 +1,4 @@
-import { asRecord } from './common.js';
+import { addressPart, asRecord } from './common.js';
 
 // `ICAO 24-bits adresse` is an array of single-key radix objects
 // ([{Desimal},{Binær},{Oktal},{Heksadesimal}]); take the hexadecimal one and zero-pad to 6 digits,
@@ -30,8 +30,6 @@ interface NoOwner {
   address: string;
 }
 
-const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
-
 const parseNoOwners = (value: string): NoOwner[] => {
   const v = value.trim();
   if (v.length === 0) return [];
@@ -50,9 +48,9 @@ const parseNoOwners = (value: string): NoOwner[] => {
       orgnr: typeof o.Organisasjonsnummer === 'string' ? o.Organisasjonsnummer.trim() : '',
       country: typeof o.Land === 'string' ? o.Land.trim() : '',
       address: [
-        text(o.Gateadresse),
-        `${text(o.Postnummer)} ${text(o.Poststed)}`.trim(),
-        text(o.Land),
+        addressPart(o.Gateadresse),
+        `${addressPart(o.Postnummer)} ${addressPart(o.Poststed)}`.trim(),
+        addressPart(o.Land),
       ]
         .filter(Boolean)
         .join(', '),

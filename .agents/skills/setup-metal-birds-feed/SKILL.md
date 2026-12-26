@@ -115,6 +115,10 @@ grep -c '^MBF_R2_[A-Z_]*=.\+' .env   # expect 4
 - Before the first PDF source runs, tell the user each five-page chunk that prints a mark is sent to
   Google, owner names and addresses included where the register prints them.
 
+Before the first refresh, tell the user their R2 bucket will hold every party detail a register
+publishes (addresses, identifiers, co-owners); the served feed carries only name, kind, state, and
+country.
+
 ## Phase 5 — First pull: one small source
 
 Set the existing empty `REFRESH_SOURCE=` line in `.env` to `nl-ilt` (`language: en`, no Gemini key).

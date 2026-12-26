@@ -145,9 +145,8 @@ mapping:
 
   # Not every owner is in New Zealand — the register carries owners in AU, HK, SI, GB and VU, and a
   # constant would write a false country for them. The address's trailing component is the country.
-  # `default: ~` rather than a throw
-  # because an owner moving to a new country is routine data, not upstream drift — it nulls and logs
-  # map_lookup_default, which stays legible at this volume.
+  # `default: ~` rather than a throw because an owner moving to a new country is routine data, not
+  # upstream drift — it nulls and logs map_lookup_default, which stays legible at this volume.
   owner.country:
     field: Owner Address
     transform: last_comma_segment_or_null

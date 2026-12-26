@@ -10,6 +10,8 @@ description: >
 ---
 
 - Staleness counts from `last_content_change`, never `last_run`: a run finding identical upstream records advances `last_run` only, so the issue stays open.
+- Any stored field counts, never-served ones included: an address-only change advances `last_content_change` with nothing new in the feed.
+- A commit that adds or remaps a stored field advances it once for each source publishing that field, with no upstream change. Before trusting a recent date, check `git --no-pager log -- sources/<id>.yaml src/schema.ts src/mapping`; that advance hides a stale register for one threshold window.
 - An open issue escalates a non-paused source to a daily refresh: its `last_run` should be from today's cron tick.
 
 ## 1. Read stored state

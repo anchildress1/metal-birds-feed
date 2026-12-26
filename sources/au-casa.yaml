@@ -160,6 +160,11 @@ mapping:
     fields: ['regopadd1', 'regopadd2', 'regopSuburb', 'regopState', 'regopPostcode', 'regopCountry']
     compound_transform: join_comma_or_null
 
+  # The date this operator commenced (DD/MM/YYYY as printed).
+  operator.detail:
+    field: regopCommdate
+    transform: trim_or_null
+
   idera_authorised_party:
     field: IDERA_Authorised_Party
     transform: trim_or_null

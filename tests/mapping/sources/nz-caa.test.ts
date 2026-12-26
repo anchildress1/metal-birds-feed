@@ -114,6 +114,8 @@ describe('CAA NZ fixture mapping', () => {
       country: null,
       address: null,
       detail: null,
+      county: null,
+      region: null,
     });
   });
 
@@ -135,6 +137,8 @@ describe('CAA NZ fixture mapping', () => {
         country: null,
         address: null,
         detail: null,
+        county: null,
+        region: null,
       });
       expect(r.engine).toEqual({
         manufacturer: null,

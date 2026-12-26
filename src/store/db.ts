@@ -6,7 +6,7 @@ import type { ArtifactRow, Bind } from './history.js';
 // Written into PRAGMA user_version and salted into the artifact's content_hash (writer.ts): a
 // DDL-only change that alters no serialized row would otherwise never bust the write-skip gate.
 // Salting the hash, not the state envelope, keeps record_count/upstream_hash valid through the migration.
-export const DB_SCHEMA_VERSION = 17;
+export const DB_SCHEMA_VERSION = 18;
 
 const bySourceId = (a: Aircraft, b: Aircraft): number => {
   if (a.source_id < b.source_id) return -1;
@@ -17,10 +17,25 @@ const bySourceId = (a: Aircraft, b: Aircraft): number => {
 // Fingerprint over the sorted records, independent of SQLite's byte layout (unstable run to run).
 // Unsalted: upstream_hash must not move on a schema bump, or it would read as a new publication
 // and reset the staleness clock. content_hash is the salted one (hashArtifact).
+// A field added to the schema is left out while null for the same reason: a source that publishes
+// nothing for it keeps its hash, and one that does counts a change to it as a new publication.
+const HASHED_WHEN_SET = new Set([
+  'address',
+  'detail',
+  'home_base_address',
+  'idera_authorised_party_detail',
+  'county',
+  'region',
+  'fractional_ownership',
+]);
+
 export const hashRecords = (records: Map<string, Aircraft>): string => {
   const hash = createHash('sha256');
   for (const record of [...records.values()].sort(bySourceId)) {
-    hash.update(`${record.source_id}\0${JSON.stringify(record)}\n`);
+    const published = JSON.stringify(record, (key, value: unknown) =>
+      value === null && HASHED_WHEN_SET.has(key) ? undefined : value
+    );
+    hash.update(`${record.source_id}\0${published}\n`);
   }
   return hash.digest('hex');
 };
@@ -83,23 +98,30 @@ const toColumns = (r: Aircraft): Record<FlatColumn, Bind> => ({
   owner_country: r.owner.country,
   owner_address: r.owner.address,
   owner_detail: r.owner.detail,
+  owner_county: r.owner.county,
+  owner_region: r.owner.region,
   operator_name: r.operator.name,
   operator_kind: r.operator.kind,
   operator_state: r.operator.state,
   operator_country: r.operator.country,
   operator_address: r.operator.address,
   operator_detail: r.operator.detail,
+  operator_county: r.operator.county,
+  operator_region: r.operator.region,
   legal_owner_name: r.legal_owner.name,
   legal_owner_kind: r.legal_owner.kind,
   legal_owner_state: r.legal_owner.state,
   legal_owner_country: r.legal_owner.country,
   legal_owner_address: r.legal_owner.address,
   legal_owner_detail: r.legal_owner.detail,
+  legal_owner_county: r.legal_owner.county,
+  legal_owner_region: r.legal_owner.region,
   propeller: r.propeller,
   home_base: r.home_base,
   home_base_address: r.home_base_address,
   idera_authorised_party: r.idera_authorised_party,
   idera_authorised_party_detail: r.idera_authorised_party_detail,
+  fractional_ownership: r.fractional_ownership,
   certification_date: r.certification_date,
   airworthiness_date: r.airworthiness_date,
   expiration_date: r.expiration_date,
@@ -157,23 +179,30 @@ const DDL = `CREATE TABLE aircraft (
   owner_country TEXT,
   owner_address TEXT,
   owner_detail TEXT,
+  owner_county TEXT,
+  owner_region TEXT,
   operator_name TEXT,
   operator_kind TEXT,
   operator_state TEXT,
   operator_country TEXT,
   operator_address TEXT,
   operator_detail TEXT,
+  operator_county TEXT,
+  operator_region TEXT,
   legal_owner_name TEXT,
   legal_owner_kind TEXT,
   legal_owner_state TEXT,
   legal_owner_country TEXT,
   legal_owner_address TEXT,
   legal_owner_detail TEXT,
+  legal_owner_county TEXT,
+  legal_owner_region TEXT,
   propeller TEXT,
   home_base TEXT,
   home_base_address TEXT,
   idera_authorised_party TEXT,
   idera_authorised_party_detail TEXT,
+  fractional_ownership TEXT,
   certification_date TEXT,
   airworthiness_date TEXT,
   expiration_date TEXT,
@@ -277,8 +306,11 @@ const MIGRATIONS: Record<number, Migration> = {
         ? { ...r, status: 'unknown' }
         : r
     ),
-  // Adds the party address and detail columns: live rows regenerate, closed rows never carried them.
+  // Adds the party address and detail, home base address and IDERA detail columns: live rows
+  // regenerate, closed rows never carried them.
   16: (rows) => rows,
+  // Adds the party county and region and the fractional ownership columns, on the same terms.
+  17: (rows) => rows,
 };
 
 /**

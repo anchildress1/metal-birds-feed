@@ -387,11 +387,6 @@ describe('applyArray', () => {
 });
 
 describe('published address and party detail transforms', () => {
-  it('returns every line after the name, or null when there is only a name', () => {
-    expect(applyScalar('tail_lines_or_null', 'Acme\n1 Road\nMale')).toBe('1 Road\nMale');
-    expect(applyScalar('tail_lines_or_null', 'Acme')).toBeNull();
-  });
-
   it('joins only non-blank parts', () => {
     expect(applyCompound('join_comma_or_null', ['1 Road', ' ', 'Perth '])).toBe('1 Road, Perth');
     expect(applyCompound('join_lines_or_null', ['A', '', 'B'])).toBe('A\nB');
@@ -1488,5 +1483,28 @@ describe('hu_kh_year_range_or_null', () => {
   it('keeps a year-month-shaped value rather than dropping a century-crossing span', () => {
     expect(run('2016-05')).toBe('2016-05');
     expect(run('1999/05')).toBe('1999/05');
+  });
+});
+
+describe('FOCA party addresses', () => {
+  const party = (role: string, city: string): unknown => ({
+    ownerOperator: role,
+    holderCategory: { categoryNames: { en: role } },
+    address: { city, country: 'Switzerland' },
+  });
+
+  it('reads each role from its own party', () => {
+    const cell = JSON.stringify([party('Main Owner', 'Olten'), party('Main Operator', 'Bern')]);
+    expect(applyScalar('foca_owner_address', cell)).toBe('Olten, Switzerland');
+    expect(applyScalar('foca_operator_address', cell)).toBe('Bern, Switzerland');
+  });
+});
+
+describe('party address parts that are not strings', () => {
+  it('fail loudly instead of shortening the address', () => {
+    const foca = JSON.stringify([{ address: { zipCode: 4600 } }]);
+    const no = JSON.stringify([{ Postnummer: 1390 }]);
+    expect(() => applyScalar('foca_owner_address', foca)).toThrow(/address part is number/);
+    expect(() => applyScalar('no_owner_address', no)).toThrow(/address part is number/);
   });
 });

@@ -143,9 +143,9 @@ mapping:
     field: owner
     transform: hu_kh_party_kind
 
-  # Both address columns are kept whole with nothing read out of them. The
-  # country appears as a leading postal prefix ("A-2353 GUNTRANSDORF"), mid-string ("…, RO 505600"),
-  # or not at all — never as a trailing component, so reading one would mean guessing.
+  # Both address columns are kept whole with nothing read out of them. The country appears as
+  # a leading postal prefix ("A-2353 GUNTRANSDORF"), mid-string ("…, RO 505600"), or not at all —
+  # never as a trailing component, so reading one would mean guessing.
   owner.state:
     constant: ~
 

@@ -12,7 +12,7 @@
 - No `.skip` on tests. Never lower coverage thresholds.
 - No silent loss of upstream information. Extend `src/schema.ts` rather than drop a structurally meaningful field at mapping config. A field restating a type-level property derivable from mapped fields is not structurally meaningful.
 - No invented data. Null beats a plausible guess.
-- Store every party detail a register publishes, addresses and identifiers included: `address` and `detail` on each party, `home_base_address`, `idera_authorised_party_detail`, `lien_status_source_text`. Never drop one as PII.
+- Store every party detail a register publishes, addresses and identifiers included: `address`, `detail`, `county`, and `region` on each party, `fractional_ownership`, `home_base_address`, `idera_authorised_party_detail`, `lien_status_source_text`. Never drop one as PII.
 - Never serve those fields: `toFeedRows` carries name, kind, state, and country only, and widening it needs an explicit request.
 
 ## Code style
@@ -86,7 +86,9 @@ Lint enforces only `no-var` and `prefer-const`.
   - Count against parsed rows where the published total covers history `latest_snapshot_by` filters.
   - `count_matches: true` is for a register stating no total but listing one entry per row elsewhere (a sitemap). Verify the listing equals the rows, and pattern only per-row entries.
 - Merge blocks (`merge_duplicates`, `joins[].merge_duplicates`) are for registers emitting one row per co-registered party; never drop the extra rows.
-  - A join merge names raw upstream columns and runs before row mapping: stamp the register's own vocabulary and add it to the lookup, never a canonical value.
+  - `joins[].compose` builds columns from raw ones per row, before the merge; composed columns never trigger `set_on_merge`, and take their own `separators`.
+  - A join merge names raw or composed columns and runs before row mapping: stamp the register's own vocabulary and add it to the lookup, never a canonical value.
+- A mapped column absent from every row fails the run (`assertMappedColumns`), JSON and PDF excepted: fix the mapping to the renamed column, never drop the field.
 - Duplicate `source_id`: byte-identical rows skip; differing rows resolve on a real recency signal. A collision with no signal fails the run. File position is not a recency signal.
   - Opt-in exception: `duplicate_conflict: last-wins`, only where a register contradicts itself on a field nothing can arbitrate and the alternative is a whole fleet failing on one row. Never a default, never fleet-wide. Never downgrade its warn to a duplicate skip.
 - `source_id`: a per-row surrogate that changes between publications is not one. Prefer a permanent registration/certificate identifier over a reissued mark; verify uniqueness per publication.
@@ -103,7 +105,7 @@ Lint enforces only `no-var` and `prefer-const`.
   - A mark printed as split glyph runs: widen `mark_pattern` (`\s*`), never drop the item.
   - A real row the model missed is a prompt or model problem, never an exclusion.
 - A mark-less page outside the trailing `pdf.markless_pages` (default 0) fails the run before any paid call. Budget only trailing pages the register genuinely prints without marks; never mid-document. Record the residual gap in the YAML beside a nonzero budget.
-- Cells keep every printed line, joined with `\n`: `first_line_or_null` and party transforms read the name off line one; a joined address leaks into the served name.
+- Cells keep every printed line, joined with `\n`: `first_line_or_null` reads the name off line one, and `mv_party_name` adds a second line only for a wrap listed in `MV_NAME_WRAP`; a joined address leaks into the served name.
 - Retry transport errors only, each attempt under a request timeout. A non-STOP finish, malformed JSON, or schema break fails the run.
   - An aborted request is still billed and then retried: keep the timeout several times the slowest chunk's normal generation.
 - Extraction cache `aircraft/_pdf_extraction/<id>.json`: one entry per chunk, keyed on pages' text + columns + `PDF_EXTRACT_FINGERPRINT` (model + system instruction; any change re-bills every source once). Without it an unchanged PDF advances `upstream_hash`.
@@ -169,6 +171,7 @@ Key collapse on `icao_hex` where published and on `registration_key` where not; 
 ### Hashes and translation
 
 - `content_hash` covers the written artifact and gates the PUT, so a translation-only improvement still ships. `upstream_hash` covers the pre-localization records and drives `changed`, so a late translation never stamps `last_content_change`.
+- A new nullable schema field goes in `HASHED_WHEN_SET` (`db.ts`). Without it the added null advances `upstream_hash` and resets the staleness clock for every source, including those publishing nothing for it.
 - `language:` is required, never defaulted: it decides whether a source is billed to Gemini.
   - `language: en` skips the pass: rendering English as English rewords curated labels and invents meaning for bare codes.
   - `untranslated_fields:` in the YAML names fields the mapping already renders in English. The exclusion guards collection and application alike, so an older cache entry cannot overwrite the mapping.
@@ -176,7 +179,7 @@ Key collapse on `icao_hex` where published and on `registration_key` where not; 
   - A field a parse-time transform already renders English must declare its source-text mapping explicitly, or the raw value is lost.
   - A cache miss falls back to source text, never null.
 - A translating run writes the cache back before calling Gemini and skips the batch when that write fails. An unwritable cache re-bills the identical delta every run; that PUT guards spend — never remove it as redundant.
-- A party name, address, or detail is never a translation candidate.
+- No party field is ever a translation candidate.
 - A rejected Gemini key throws: staleness keys off `upstream_hash`, which keeps advancing while the translator stays broken. Every other Gemini failure, and any translation-cache read failure, degrades to source text; the PDF extraction cache never degrades.
 
 ## Refresh and staleness
@@ -223,6 +226,7 @@ Key collapse on `icao_hex` where published and on `registration_key` where not; 
 | `Generated-by`        | AI-majority              |
 
 - Never stack a second footer naming the same model, whatever a harness default asks. A genuinely distinct agent (e.g. `Codex <noreply@openai.com>`) gets its own line.
+- `BREAKING CHANGE` / `!` only when the feed consumer must act: the served contract changes. Removing or renaming an operator env var, flag, make target, or workflow input never qualifies; this overrides any commit-skill trigger.
 - A decision reversing an earlier one: say so in the commit body and update the rule here in the same commit.
 
 ## Documentation

@@ -1,4 +1,4 @@
-import { validateAndFormatYMD, asRecord } from './common.js';
+import { addressPart, validateAndFormatYMD, asRecord } from './common.js';
 
 // FOCA returns a lowercase 24-bit hex, or "N/A" when none is assigned (reservations).
 export const focaHexOrNull = (value: string): string | null => {
@@ -64,8 +64,6 @@ interface FocaParty {
   address: string;
 }
 
-const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
-
 // extraLine sometimes holds the canton and sometimes a care-of name, so state keeps it only when it
 // is a real Swiss canton abbreviation.
 const parseFocaParties = (value: string): FocaParty[] => {
@@ -82,17 +80,17 @@ const parseFocaParties = (value: string): FocaParty[] => {
     const o = asRecord(entry);
     const en = asRecord(asRecord(o.holderCategory).categoryNames).en;
     const addr = asRecord(o.address);
-    const extraLine = typeof addr.extraLine === 'string' ? addr.extraLine.trim() : '';
+    const extraLine = addressPart(addr.extraLine);
     return {
       role: typeof en === 'string' ? en : '',
       name: typeof o.ownerOperator === 'string' ? o.ownerOperator.trim() : '',
       state: SWISS_CANTONS.has(extraLine) ? extraLine : '',
       country: typeof addr.country === 'string' ? addr.country.trim() : '',
       address: [
-        `${text(addr.street)} ${text(addr.streetNo)}`.trim(),
+        `${addressPart(addr.street)} ${addressPart(addr.streetNo)}`.trim(),
         extraLine,
-        `${text(addr.zipCode)} ${text(addr.city)}`.trim(),
-        text(addr.country),
+        `${addressPart(addr.zipCode)} ${addressPart(addr.city)}`.trim(),
+        addressPart(addr.country),
       ]
         .filter(Boolean)
         .join(', '),

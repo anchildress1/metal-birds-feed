@@ -5,6 +5,7 @@ import { loadSourceConfig } from '../../../src/config/loader.js';
 import type { EngineStats } from '../../../src/mapping/engine.js';
 import type { Aircraft } from '../../../src/schema.js';
 import { mapPdf } from '../pdf-harness.js';
+import { mvPartyAddress, mvPartyName } from '../../../src/mapping/transforms/mv-caa.js';
 
 describe('CAA Maldives fixture mapping (PDF)', () => {
   const MV_CONFIG = resolve(import.meta.dirname, '..', '..', '..', 'sources', 'mv-caa.yaml');
@@ -65,6 +66,8 @@ describe('CAA Maldives fixture mapping (PDF)', () => {
         country: null,
         address: null,
         detail: null,
+        county: null,
+        region: null,
       }));
     it('parses the D-MMM-YY dates', () => {
       expect(r.certification_date).toBe('2023-11-30');
@@ -81,8 +84,14 @@ describe('CAA Maldives fixture mapping (PDF)', () => {
     });
     it('leaves idera null — the column is absent from this layout', () =>
       expect(r.idera_authorised_party).toBeNull());
-    it('keeps owner and legal-owner addresses apart from the names', () =>
-      expect(Object.keys(r)).not.toContain('owner_street'));
+    it('keeps owner and legal-owner addresses apart from the names', () => {
+      expect(r.owner.address).toBe(
+        'Velana International Airport\nP.O. Box 2023\nRepublic of Maldives'
+      );
+      expect(r.legal_owner.address).toBe(
+        'Oesthavnsvej 37,\nDK-8000 Aarhus C,\nDenmark\nCVR 36448849'
+      );
+    });
   });
 
   // "N/A" is CAA declining to state a status on the superseded half of a re-marked airframe, not a
@@ -130,6 +139,9 @@ describe('CAA Maldives fixture mapping (PDF)', () => {
       expect(withIdera.length).toBeGreaterThan(0);
       expect(
         withIdera.every((r) => !/Street|Avenue|P\.?O\.? Box/i.test(r.idera_authorised_party!))
+      ).toBe(true);
+      expect(
+        withIdera.every((r) => r.idera_authorised_party_detail!.includes(r.idera_authorised_party!))
       ).toBe(true);
     });
   });
@@ -193,6 +205,19 @@ describe('CAA Maldives fixture mapping (PDF)', () => {
       expect(sixteen.get('187')!.legal_owner.name).toBe('Seaplane Holding Cayman Ltd.');
     });
 
+    it('joins a legal owner wrapped onto the second line, leaving no address', () => {
+      const { legal_owner } = sixteen.get('34')!;
+      expect(legal_owner.name).toBe(
+        'Leased to Air Maldives Mortgaged to Export Development & Corporation, Canada'
+      );
+      expect(legal_owner.address).toBeNull();
+    });
+
+    it('keeps the whole IDERA cell, reference and address included', () =>
+      expect(sixteen.get('203')!.idera_authorised_party_detail).toBe(
+        'Letter No: 201-ASD-D/MIS/2022/160\nAER, LLC\n3641-2 Higashikata\nFukaya, Saitama\n360-0041\nJapan'
+      ));
+
     it('takes the IDERA party after a reference whose date wraps onto its own line', () =>
       expect(sixteen.get('154')!.idera_authorised_party).toBe(
         'FTAI aircraft leasing Ireland (2025)'
@@ -200,5 +225,24 @@ describe('CAA Maldives fixture mapping (PDF)', () => {
 
     it('recovers the IDERA party of a top record whose letter line sits above its mark', () =>
       expect(sixteen.get('214')!.idera_authorised_party).toBe('AER, LLC'));
+  });
+});
+
+describe('mv-caa party cells whose name wraps', () => {
+  it.each([
+    ['GOAL Verwaltungsgesellschaft mBH & Co. Projekt', 'Nr. 71 KG'],
+    ['GOAL Verwaltungsgesellschaft mBH & Co.', 'Projekt Nr. 71 KG'],
+    ['Tunisavia - Société Tunisienne De Transports', 'Services Et Travaux Aériens'],
+    ['Bank of Utah, not in its individual capacity, but', 'solely as owner trustee'],
+  ])('reads %s / %s as one name', (first, second) => {
+    const cell = `${first}\n${second}\n50 South 200 East`;
+    expect(mvPartyName(cell)).toBe(`${first} ${second}`);
+    expect(mvPartyAddress(cell)).toBe('50 South 200 East');
+  });
+
+  it('leaves an address line starting "No" in the address', () => {
+    const cell = 'Island Aviation Services Limited\nNo 345, Majeedhee Magu';
+    expect(mvPartyName(cell)).toBe('Island Aviation Services Limited');
+    expect(mvPartyAddress(cell)).toBe('No 345, Majeedhee Magu');
   });
 });

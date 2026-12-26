@@ -284,6 +284,13 @@ const SourceConfigSchema = z
             })
             // Same overlap as the primary's merge: the stamp would overwrite the concatenation.
             .superRefine((m, ctx) => {
+              for (const column of Object.keys(m.separators ?? {}).filter(
+                (c) => !m.fields.includes(c)
+              ))
+                ctx.addIssue({
+                  code: 'custom',
+                  message: `joins[].merge_duplicates separators column "${column}" is not in fields`,
+                });
               for (const column of m.fields.filter((f) => f in (m.set_on_merge ?? {})))
                 ctx.addIssue({
                   code: 'custom',
