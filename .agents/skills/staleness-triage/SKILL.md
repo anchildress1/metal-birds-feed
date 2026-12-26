@@ -28,7 +28,7 @@ make state SOURCE=<id>   # bare `make state`: .env REFRESH_SOURCE, else every so
 | `days_since_change`   | whole days, floored; can read below `threshold_days` while overdue         |
 | `overdue`             | what the next CI evaluation decides: trust it over the two figures         |
 
-- `state_parse_failed` logged before the report → the nulls mean corrupt state, not none; the next successful refresh rewrites it.
+- `state_parse_failed` and a non-zero exit → corrupt stored state; the next successful refresh rewrites it.
 - Ignore the issue title's day count: written once at open, never updated.
 - `overdue=false` with the issue open → the next CI run closes it. Say so; change nothing.
 

@@ -34,7 +34,7 @@ export interface StateReportDeps {
 }
 
 const defaults = (): StateReportDeps => ({
-  readState: (source) => new R2ArtifactWriter(r2ConfigFromEnv()).readState(source),
+  readState: (source) => new R2ArtifactWriter(r2ConfigFromEnv()).readState(source, true),
   loadConfig: (source) => loadSourceConfig(resolve('sources', `${source}.yaml`)),
   now: new Date(),
 });

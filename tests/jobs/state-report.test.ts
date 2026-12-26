@@ -4,7 +4,9 @@ import type { SourceState } from '../../src/store/source-state.js';
 
 const { r2Constructor, r2ReadState } = vi.hoisted(() => ({
   r2Constructor: vi.fn(),
-  r2ReadState: vi.fn<(source: string) => Promise<null>>(() => Promise.resolve(null)),
+  r2ReadState: vi.fn<(source: string, strict?: boolean) => Promise<null>>(() =>
+    Promise.resolve(null)
+  ),
 }));
 vi.mock('../../src/store/writer.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/store/writer.js')>()),
@@ -145,7 +147,8 @@ describe('reportSourceState', () => {
       secretAccessKey: 's',
       bucketName: 'b',
     });
-    expect(r2ReadState).toHaveBeenCalledWith('xx-test');
+    // Strict: corrupt state must fail the report, not read as a healthy source.
+    expect(r2ReadState).toHaveBeenCalledWith('xx-test', true);
   });
 
   it('loads config from sources/ by default, rejecting an unknown source before reading state', async () => {

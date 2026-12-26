@@ -1026,6 +1026,22 @@ describe('R2ArtifactWriter — state', () => {
     expect(await writer.readState('faa')).toBeNull();
   });
 
+  it.each([
+    ['an empty body', ''],
+    ['invalid JSON', '{not json'],
+    ['a schema mismatch', '{"last_run":1}'],
+  ])('throws on %s when asked to rethrow corruption', async (_, body) => {
+    mockSend.mockResolvedValueOnce({ Body: { transformToString: () => Promise.resolve(body) } });
+    await expect(new R2ArtifactWriter(R2_CONFIG).readState('faa', true)).rejects.toThrow(
+      'aircraft/_state/faa.json'
+    );
+  });
+
+  it('still reads absent state as null when asked to rethrow corruption', async () => {
+    mockSend.mockRejectedValueOnce(noSuchKey());
+    expect(await new R2ArtifactWriter(R2_CONFIG).readState('faa', true)).toBeNull();
+  });
+
   it('rethrows a non-NoSuchKey state read error', async () => {
     mockSend.mockRejectedValueOnce(s3Error('AccessDenied', 403));
     const writer = new R2ArtifactWriter(R2_CONFIG, false);
