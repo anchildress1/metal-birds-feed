@@ -90,6 +90,7 @@ jobs:
           test "$package_version" = "$RELEASE_VERSION"
           test "$RELEASE_TAG" = "v$RELEASE_VERSION"
 
+      # Compiled ahead of the assemble step, which captures stdout and would hide a compiler error.
       - name: Build
         run: make build
 
@@ -100,10 +101,9 @@ jobs:
           MBF_R2_ACCESS_KEY_ID: ${{ secrets.MBF_R2_ACCESS_KEY_ID }}
           MBF_R2_SECRET_ACCESS_KEY: ${{ secrets.MBF_R2_SECRET_ACCESS_KEY }}
           MBF_R2_BUCKET_NAME: ${{ secrets.MBF_R2_BUCKET_NAME }}
-          MBF_FEED_DB_OUT: feed.sqlite
         run: |
           set -euo pipefail
-          status="$(node dist/cli/publish-feed.js)"
+          status="$(make -s assemble-feed)"
           jq -r '"changed=\(.changed)", "hash=\(.hash // "")"' <<<"$status" >> "$GITHUB_OUTPUT"
 
       # publishFeed prescribes a local `make refresh`, which is not the recovery from inside a release run.
