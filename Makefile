@@ -73,7 +73,7 @@ ingest: build ## Store a browser-downloaded register file (SOURCE=<id> FILE=drop
 record-extraction: build ## Re-record Gemini's response for a PDF source's fixtures (SOURCE=<id>)
 	@$(LOAD_ENV); node dist/cli/record-extraction.js "$${SOURCE:-}"
 
-state: build ## Show a source's stored refresh state against its staleness threshold (SOURCE=<id>, else .env REFRESH_SOURCE)
+state: build ## Show stored refresh state against the staleness threshold (SOURCE=<id>, else .env REFRESH_SOURCE, else all)
 	@$(LOAD_ENV); node dist/cli/source-state.js "$${SOURCE:-$${REFRESH_SOURCE:-}}"
 
 secret-scan: ## Scan staged changes for accidentally committed secrets

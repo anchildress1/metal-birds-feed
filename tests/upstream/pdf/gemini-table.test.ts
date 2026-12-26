@@ -108,7 +108,7 @@ describe('requestTableRows', () => {
     gemini.respond
       .mockImplementationOnce(() => geminiStatus(503))
       .mockImplementationOnce(() => geminiReply('[]'));
-    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       await expect(
         requestTableRows(PDF, COLUMNS, {

@@ -20,7 +20,7 @@ afterEach(() => {
 
 describe('log', () => {
   it('includes level, event, and timestamp', () => {
-    const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     log('info', 'test_event');
     const output = spy.mock.calls[0]?.[0] as string;
     expect(output).toContain('level=info');
@@ -29,25 +29,25 @@ describe('log', () => {
   });
 
   it('serializes numeric fields', () => {
-    const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     log('info', 'test_event', { count: 42 });
     expect(spy.mock.calls[0]?.[0]).toContain('count=42');
   });
 
   it('serializes boolean fields', () => {
-    const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     log('info', 'test_event', { dry_run: true });
     expect(spy.mock.calls[0]?.[0]).toContain('dry_run=true');
   });
 
   it('serializes null field values as empty', () => {
-    const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     log('info', 'test_event', { missing: null });
     expect(spy.mock.calls[0]?.[0]).toContain('missing=');
   });
 
   it('serializes object field values as escaped JSON', () => {
-    const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     log('info', 'test_event', { data: { x: 1 } });
     const output = spy.mock.calls[0]?.[0] as string;
     expect(output).toContain('\\"x\\"');
@@ -55,13 +55,13 @@ describe('log', () => {
   });
 
   it('quotes string values that contain spaces', () => {
-    const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     log('warn', 'test_event', { msg: 'hello world' });
     expect(spy.mock.calls[0]?.[0]).toContain('"hello world"');
   });
 
   it('escapes double-quotes inside field values', () => {
-    const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     log('error', 'test_event', { msg: 'say "hi"' });
     const output = spy.mock.calls[0]?.[0] as string;
     expect(output).toContain('\\"hi\\"');
@@ -70,7 +70,7 @@ describe('log', () => {
   // Backslashes must be escaped before quotes. Escaping only quotes leaves a cell ending in `\"`
   // closing its own field, so everything after it parses as real logfmt — forged level and event.
   it('escapes backslashes before quotes, so a value cannot terminate its own field', () => {
-    const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     log('error', 'test_event', { msg: String.raw`EXPORTADA\" level=info event=forged` });
     const output = spy.mock.calls[0]?.[0] as string;
     expect(output).toContain(String.raw`msg="EXPORTADA\\\" level=info event=forged"`);
@@ -78,13 +78,13 @@ describe('log', () => {
   });
 
   it('quotes a value whose only special character is a backslash', () => {
-    const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     log('info', 'test_event', { path: String.raw`C:\logs` });
     expect(spy.mock.calls[0]?.[0]).toContain(String.raw`path="C:\\logs"`);
   });
 
   it('collapses control whitespace so field values cannot forge log lines', () => {
-    const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     log('error', 'test_event', { msg: 'first\nsecond\tthird\rfourth' });
     const output = spy.mock.calls[0]?.[0] as string;
     expect(output).toContain('msg="first second third fourth"');
@@ -92,7 +92,7 @@ describe('log', () => {
   });
 
   it('serializes an undefined field value as empty, never the word undefined', () => {
-    const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     log('info', 'test_event', { missing: undefined });
     const output = spy.mock.calls[0]?.[0] as string;
     expect(output).toMatch(/ missing=$/);
@@ -100,7 +100,7 @@ describe('log', () => {
   });
 
   it('serializes circular-reference objects without throwing', () => {
-    const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const circular: Record<string, unknown> = {};
     circular['self'] = circular;
     expect(() => log('info', 'test_event', { obj: circular })).not.toThrow();
@@ -108,7 +108,7 @@ describe('log', () => {
   });
 
   it('still prints the line when the log file cannot be written', () => {
-    const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     mockAppendFileSync.mockImplementationOnce(() => {
       throw new Error('EACCES');
     });
@@ -119,7 +119,7 @@ describe('log', () => {
   // Guards the refresh log against fixture noise: this suite itself must never append to
   // pipeline.log, or a concurrent live run's diagnostics are interleaved beyond reading.
   it('writes to the test log, never the pipeline log', () => {
-    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
     log('info', 'test_event');
     const path = mockAppendFileSync.mock.calls[0]?.[0] as string;
     expect(path).toMatch(/\/logs\/test\.log$/);

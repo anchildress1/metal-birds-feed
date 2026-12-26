@@ -535,7 +535,7 @@ describe('localizeRecords', () => {
     translateBatch.mockImplementation(ok([[hash, 'Aircraft exported']]));
     const { writer, writeTranslationCache } = fakeWriter();
     (writer.writeTranslationCache as Mock).mockRejectedValue(new Error('AccessDenied'));
-    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
       const { records: result, stats } = await localizeRecords(

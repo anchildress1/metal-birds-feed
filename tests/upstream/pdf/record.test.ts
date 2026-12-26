@@ -49,7 +49,7 @@ describe('recordExtraction', () => {
   it('writes each fixture PDF’s validated per-chunk responses beside it, in chunk order', async () => {
     stage('mv-caa', { 'a.pdf': TWO_CHUNKS, 'b.pdf': ALSO_TWO_CHUNKS, 'notes.txt': 'skip me' });
 
-    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     // readdir order is filesystem-defined.
     const written = (await recordExtraction('mv-caa', root)).sort();
     const logged = logSpy.mock.calls.map((c) => String(c[0])).join('\n');

@@ -1,3 +1,3 @@
-import { reportSourceState } from '../jobs/state-report.js';
+import { printSourceStates } from '../jobs/state-report.js';
 
-await reportSourceState(process.argv[2] ?? '');
+await printSourceStates(process.argv[2] ?? '');

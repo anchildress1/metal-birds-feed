@@ -1,9 +1,12 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterAll, afterEach, beforeEach } from 'vitest';
+import { readdirSync } from 'node:fs';
 import type { SourceState } from '../../src/store/source-state.js';
 
 const { r2Constructor, r2ReadState } = vi.hoisted(() => ({
   r2Constructor: vi.fn(),
-  r2ReadState: vi.fn<(source: string) => Promise<null>>(() => Promise.resolve(null)),
+  r2ReadState: vi.fn<(source: string, strict?: boolean) => Promise<null>>(() =>
+    Promise.resolve(null)
+  ),
 }));
 vi.mock('../../src/store/writer.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/store/writer.js')>()),
@@ -15,7 +18,7 @@ vi.mock('../../src/store/writer.js', async (importOriginal) => ({
     readState = r2ReadState;
   },
 }));
-const { reportSourceState } = await import('../../src/jobs/state-report.js');
+const { printSourceStates, reportSourceState } = await import('../../src/jobs/state-report.js');
 
 const NOW = new Date('2026-11-14T12:00:00Z');
 const state = (lastChange: string): SourceState => ({
@@ -37,11 +40,11 @@ const deps = (s: SourceState | null, cadence?: number, paused?: boolean, manual?
   now: NOW,
 });
 
-const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+const logSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 afterEach(() => logSpy.mockClear());
 
 describe('reportSourceState', () => {
-  it('reports stored state against the threshold, and logs the report', async () => {
+  it('reports stored state against the threshold', async () => {
     const report = await reportSourceState(
       'xx-test',
       deps(state('2026-10-24T13:24:31.179Z'), 41, true)
@@ -58,7 +61,6 @@ describe('reportSourceState', () => {
       days_since_change: 20,
       overdue: false,
     });
-    expect(String(logSpy.mock.calls[0]?.[0])).toContain('event=source_state source=xx-test');
   });
 
   it('flags a source silent past 1.5x its cadence', async () => {
@@ -108,20 +110,17 @@ describe('reportSourceState', () => {
     expect(report).toMatchObject({ threshold_days: 61.5, days_since_change: 61, overdue: true });
   });
 
-  it.each([
-    ['', 'usage: make state SOURCE=<id>, or set REFRESH_SOURCE in .env'],
-    ['../xx-test', 'Invalid source id rejected'],
-  ])('rejects source id %j before reading state', async (id, message) => {
+  it('rejects an invalid source id before reading state', async () => {
     let read = false;
     await expect(
-      reportSourceState(id, {
+      reportSourceState('../xx-test', {
         ...deps(null, 41),
         readState: () => {
           read = true;
           return Promise.resolve(null);
         },
       })
-    ).rejects.toThrow(message);
+    ).rejects.toThrow('Invalid source id rejected');
     expect(read).toBe(false);
   });
 
@@ -148,7 +147,8 @@ describe('reportSourceState', () => {
       secretAccessKey: 's',
       bucketName: 'b',
     });
-    expect(r2ReadState).toHaveBeenCalledWith('xx-test');
+    // Strict: corrupt state must fail the report, not read as a healthy source.
+    expect(r2ReadState).toHaveBeenCalledWith('xx-test', true);
   });
 
   it('loads config from sources/ by default, rejecting an unknown source before reading state', async () => {
@@ -157,5 +157,46 @@ describe('reportSourceState', () => {
       'sources/xx-none.yaml'
     );
     expect(readState).not.toHaveBeenCalled();
+  });
+});
+
+describe('printSourceStates', () => {
+  const ids = readdirSync('sources')
+    .filter((f) => f.endsWith('.yaml'))
+    .map((f) => f.replace(/\.yaml$/, ''))
+    .sort((a, b) => a.localeCompare(b));
+  const write = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+  const printed = (): { source: string; overdue: boolean }[] =>
+    JSON.parse(write.mock.calls.map(([chunk]) => String(chunk)).join('')) as {
+      source: string;
+      overdue: boolean;
+    }[];
+  beforeEach(() => write.mockClear());
+  afterAll(() => write.mockRestore());
+
+  it('prints only the named source, as an array', async () => {
+    await printSourceStates(' xx-test ', deps(state('2026-09-01T00:00:00Z'), 41));
+    expect(printed()).toMatchObject([{ source: 'xx-test', overdue: true }]);
+  });
+
+  // A paused source is in no refresh job, so this is the only reading it gets.
+  it('prints every configured source when none is named, paused ones included', async () => {
+    await printSourceStates('', deps(null, 41, true));
+    expect(printed().map((r) => r.source)).toEqual(ids);
+  });
+
+  it('prints the readable sources, then fails naming the unreadable one', async () => {
+    const [broken, ...rest] = ids;
+    await expect(
+      printSourceStates('', {
+        ...deps(null, 41),
+        readState: (id) =>
+          id === broken ? Promise.reject(new Error('R2 503')) : Promise.resolve(null),
+      })
+    ).rejects.toThrow(`No stored-state reading for: ${broken}`);
+    expect(printed().map((r) => r.source)).toEqual(rest);
+    expect(String(logSpy.mock.calls[0]?.[0])).toContain(
+      `event=source_state_failed source=${broken} msg="R2 503"`
+    );
   });
 });
