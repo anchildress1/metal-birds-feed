@@ -18,7 +18,7 @@
 Lint enforces only `no-var` and `prefer-const`.
 
 - pnpm only, never npm or yarn. A dependency build script needs an `allowBuilds` decision in `pnpm-workspace.yaml`.
-- `src/` is grouped by pipeline stage; only `schema.ts` sits at the root. A new file joins its stage's directory, never the root.
+- New `src/` files go in their pipeline stage's directory. Only `schema.ts` sits at the root.
 - The service graph (`src/service/`) imports nothing outside its directory and runs unbuilt under Node type stripping: relative imports end `.ts`, and its npm dependencies go in `src/service/package.json`, the only ones the image installs. Elsewhere imports end `.js`.
 
 - A module-private helper called above its definition stays a `function` declaration: `engine.ts` relies on hoisting and `const` is a TDZ crash.
@@ -27,7 +27,7 @@ Lint enforces only `no-var` and `prefer-const`.
 ## Tests
 
 - `tests/` mirrors `src/`; never colocate — Vitest collects `tests/**` only, so a `src/*.test.ts` never runs.
-- A register's fixture assertions go in `tests/mapping/sources/<id>.test.ts`; `tests/mapping/engine.test.ts` holds engine behavior only. A PDF source maps through `tests/mapping/pdf-harness.ts`.
+- Fixture assertions: `tests/mapping/sources/<id>.test.ts`. Engine behavior: `tests/mapping/engine.test.ts`. PDF sources map through `tests/mapping/pdf-harness.ts`.
 - Keep Vitest's per-file isolation on: `vi.mock` registrations must not leak across files.
 - Run tests with `make test`. The gate thresholds lines, functions, statements and branches per file (`vitest.config.ts`).
 - A CLI entry point is a one-line shell in `src/cli/` (coverage-exempt) over an exported function (`mark-deployed.ts`) and carries no test; logic in the shell is untested logic.
@@ -60,7 +60,7 @@ Lint enforces only `no-var` and `prefer-const`.
 ## Engine
 
 - Use existing extension points; never edit row-mapping logic for one source. A new registry is a new YAML, plus a transform or parser path when needed.
-- A transform one register needs goes in `src/mapping/transforms/<id>.ts`; one that any register can use goes in `common.ts`. A register file never imports another's. Both register in `src/mapping/transforms.ts`.
+- Transforms: register-specific in `src/mapping/transforms/<id>.ts`, shared in `common.ts`, all wired in `src/mapping/transforms.ts`. Never import one register's file from another's.
 - Never retry a mapping failure; fix the mapping so a signal exists. A failed PDF chunk is never cached, so a rerun re-bills it and can pass by chance: diagnose, never rerun for a pass.
 
 ### Fetching
@@ -222,10 +222,12 @@ Key collapse on `icao_hex` where published and on `registration_key` where not; 
 
 ### Git hooks
 
-- In a clone running Entire, its hooks wrap lefthook's: `commit-msg` and `pre-push` in `.git/hooks/` are Entire's and chain to lefthook at `<hook>.pre-entire`.
-- Such a clone needs an untracked `lefthook-local.yml` holding `no_auto_install: true`, listed in `.git/info/exclude`. Without it lefthook tries to replace the wrappers on every `lefthook.yml` change.
-- `no_auto_install` does not cover an explicit `lefthook install`, which `make install` runs: it exits 1 while `<hook>.old` exists. Never delete the `.old` files to clear that error; the next install then succeeds and silently drops Entire. For dependencies alone, run `pnpm install --frozen-lockfile`.
-- If a wrapper is lost, ask the user to run `entire enable`. Never run it unasked.
+Applies when `.git/hooks/commit-msg` contains `Entire CLI`.
+
+- Require `no_auto_install: true` in `lefthook-local.yml`, listed in `.git/info/exclude`.
+- Never run `lefthook install` or `make install`; use `pnpm install --frozen-lockfile`.
+- Never delete `.git/hooks/*.old`: the next `lefthook install` then silently drops Entire.
+- Wrapper missing → ask the user to run `entire enable`. Never run it.
 
 ## Documentation
 
