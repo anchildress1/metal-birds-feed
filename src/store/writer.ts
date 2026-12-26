@@ -18,7 +18,8 @@ import {
 } from './history.js';
 import { log, errorMessage } from '../shared/logger.js';
 import { retry, type RetryOptions } from '../shared/retry.js';
-import { SourceStateSchema, type SourceState } from '../jobs/cadence.js';
+import type { R2Config } from './r2-config.js';
+import { SourceStateSchema, type SourceState } from './source-state.js';
 import {
   PdfExtractionSchema,
   type PdfExtraction,
@@ -78,13 +79,6 @@ export interface WriteStats {
   record_count: number;
   content_hash: string;
   upstream_hash: string;
-}
-
-export interface R2Config {
-  accountId: string;
-  accessKeyId: string;
-  secretAccessKey: string;
-  bucketName: string;
 }
 
 // Caught up only when the schema version matches and lastModified is not after state's last_run: a

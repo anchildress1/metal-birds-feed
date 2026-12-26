@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { SourceConfig } from '../../src/config/types.js';
 import type { Aircraft } from '../../src/schema.js';
-import type { SourceState } from '../../src/jobs/cadence.js';
+import type { SourceState } from '../../src/store/source-state.js';
 import { DB_SCHEMA_VERSION } from '../../src/store/db.js';
 
 const REAL_FETCH = globalThis.fetch;

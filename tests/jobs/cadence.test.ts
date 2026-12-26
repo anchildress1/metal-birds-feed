@@ -7,7 +7,8 @@ import {
   stalenessThresholdDays,
   STALENESS_MULTIPLIER,
 } from '../../src/jobs/cadence.js';
-import type { SourceState, StalenessEntry } from '../../src/jobs/cadence.js';
+import type { StalenessEntry } from '../../src/jobs/cadence.js';
+import type { SourceState } from '../../src/store/source-state.js';
 
 const HASH64 = 'a'.repeat(64);
 const HASH_UP = 'b'.repeat(64);

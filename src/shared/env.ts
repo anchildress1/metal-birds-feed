@@ -1,5 +1,3 @@
-import type { R2Config } from '../store/writer.js';
-
 export const requireEnv = (name: string): string => {
   const v = process.env[name];
   if (!v) throw new Error(`Missing required environment variable: ${name}`);
@@ -15,13 +13,6 @@ export const readPositiveIntegerEnv = (name: string, fallback: number): number =
   }
   return value;
 };
-
-export const r2ConfigFromEnv = (): R2Config => ({
-  accountId: requireEnv('MBF_R2_ACCOUNT_ID'),
-  accessKeyId: requireEnv('MBF_R2_ACCESS_KEY_ID'),
-  secretAccessKey: requireEnv('MBF_R2_SECRET_ACCESS_KEY'),
-  bucketName: requireEnv('MBF_R2_BUCKET_NAME'),
-});
 
 export function validateSourceId(sourceId: string): void {
   if (!/^[a-z0-9][a-z0-9-]*$/.test(sourceId))

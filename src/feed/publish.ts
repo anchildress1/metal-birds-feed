@@ -4,7 +4,7 @@ import { appendFile, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
 import { R2ArtifactWriter } from '../store/writer.js';
 import { mergeFeedRows, buildFeedDb, hashFeedRows, type FeedSlice } from './feed.js';
 import { log, errorMessage } from '../shared/logger.js';
-import { r2ConfigFromEnv } from '../shared/env.js';
+import { r2ConfigFromEnv } from '../store/r2-config.js';
 
 export const resolveFeedOutputPath = (input: string, root = resolve('.')): string => {
   if (input.includes('..')) throw new Error('Path traversal rejected: MBF_FEED_DB_OUT');

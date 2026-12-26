@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import type { SourceState } from '../../src/jobs/cadence.js';
+import type { SourceState } from '../../src/store/source-state.js';
 
 const { r2Constructor, r2ReadState } = vi.hoisted(() => ({
   r2Constructor: vi.fn(),

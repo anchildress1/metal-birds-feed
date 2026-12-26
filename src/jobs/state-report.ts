@@ -1,8 +1,10 @@
 import { resolve } from 'node:path';
-import { daysSinceChange, isOverdue, stalenessThresholdDays, type SourceState } from './cadence.js';
+import { daysSinceChange, isOverdue, stalenessThresholdDays } from './cadence.js';
+import type { SourceState } from '../store/source-state.js';
 import { loadSourceConfig } from '../config/loader.js';
 import { log } from '../shared/logger.js';
-import { r2ConfigFromEnv, validateSourceId } from '../shared/env.js';
+import { validateSourceId } from '../shared/env.js';
+import { r2ConfigFromEnv } from '../store/r2-config.js';
 import type { SourceConfig } from '../config/types.js';
 import { R2ArtifactWriter } from '../store/writer.js';
 

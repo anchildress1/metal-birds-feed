@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import type { SourceConfig } from '../../src/config/types.js';
-import type { SourceState } from '../../src/jobs/cadence.js';
+import type { SourceState } from '../../src/store/source-state.js';
 
 const {
   mockLoadSourceConfig,

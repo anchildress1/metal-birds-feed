@@ -5,7 +5,8 @@ import { loadSourceConfig } from '../config/loader.js';
 import { mapRows } from '../mapping/engine.js';
 import { assertRecordCountForWrite, R2ArtifactWriter } from '../store/writer.js';
 import { log } from '../shared/logger.js';
-import { r2ConfigFromEnv, validateSourceId } from '../shared/env.js';
+import { validateSourceId } from '../shared/env.js';
+import { r2ConfigFromEnv } from '../store/r2-config.js';
 
 // Register files carry owner addresses before mapping drops them; confining drops to one ignored
 // directory keeps them out of anything git might stage.

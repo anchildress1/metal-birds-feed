@@ -26,12 +26,7 @@ vi.mock('../../src/upstream/downloader.js', () => ({
 }));
 vi.mock('../../src/mapping/engine.js', () => ({ mapSnapshots: mockMapSnapshots }));
 vi.mock('../../src/shared/logger.js', () => ({ log: vi.fn() }));
-vi.mock('../../src/shared/env.js', async (importOriginal) => ({
-  r2ConfigFromEnv: () => ({}),
-  // The sandbox check under test stays the production one.
-  validateSourceId: (await importOriginal<typeof import('../../src/shared/env.js')>())
-    .validateSourceId,
-}));
+vi.mock('../../src/store/r2-config.js', () => ({ r2ConfigFromEnv: () => ({}) }));
 vi.mock('../../src/store/writer.js', () => ({
   R2ArtifactWriter: class {
     constructor(...args: unknown[]) {

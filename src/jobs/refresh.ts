@@ -11,9 +11,11 @@ import { publishFeed } from '../feed/publish.js';
 import { closeWithLogging, createWithLogging, type GitHubCtx } from './staleness-issues.js';
 import { hashRecords } from '../store/db.js';
 import { log, errorMessage } from '../shared/logger.js';
-import { r2ConfigFromEnv, requireEnv, validateSourceId } from '../shared/env.js';
+import { requireEnv, validateSourceId } from '../shared/env.js';
+import { r2ConfigFromEnv } from '../store/r2-config.js';
 import { shouldSkip, buildStalenessEntry, buildSummaryMarkdown } from './cadence.js';
-import type { AlarmConfig, SourceState, StalenessEntry } from './cadence.js';
+import type { AlarmConfig, StalenessEntry } from './cadence.js';
+import type { SourceState } from '../store/source-state.js';
 
 async function readDropFiles(
   writer: R2ArtifactWriter,

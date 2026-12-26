@@ -4,7 +4,7 @@ import type { Aircraft } from '../../src/schema.js';
 import type { FeedRow } from '../../src/service/feed-row.js';
 import type { FeedSlice } from '../../src/feed/feed.js';
 import type { HistorySummary } from '../../src/store/history.js';
-import type { SourceState } from '../../src/jobs/cadence.js';
+import type { SourceState } from '../../src/store/source-state.js';
 import { hashRecords, readArtifactRows, toRow, DB_SCHEMA_VERSION } from '../../src/store/db.js';
 import {
   R2ArtifactWriter,
