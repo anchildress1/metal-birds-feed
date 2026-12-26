@@ -30,7 +30,8 @@ Lint enforces only `no-var` and `prefer-const`.
 - Fixture assertions: `tests/mapping/sources/<id>.test.ts`. Engine behavior: `tests/mapping/engine.test.ts`. PDF sources map through `tests/mapping/pdf-harness.ts`.
 - Keep Vitest's per-file isolation on: `vi.mock` registrations must not leak across files.
 - Run tests with `make test`. The gate thresholds lines, functions, statements and branches per file (`vitest.config.ts`).
-- A CLI entry point is a one-line shell in `src/cli/` (coverage-exempt) over an exported function (`mark-deployed.ts`) and carries no test; logic in the shell is untested logic.
+- A CLI entry point is one map entry in `src/cli/main.ts` (coverage-exempt) over an exported function, and carries no test; logic in the entry is untested logic.
+- Only the Makefile runs `dist/cli/main.js`. Workflows call `make -s <target>`.
 - `fixtures/<source>/` is CI ground truth: real upstream rows, changed only with a schema or config change. `extraction/` also changes with the PDF model or prompt.
   - Keep organization names and every technical value verbatim.
   - Verify a row shape against the live file before adding it. Never fabricate one.

@@ -65,7 +65,7 @@ jobs:
           FORCE_REFRESH: ${{ inputs.force || 'false' }}
         run: |
           set -euo pipefail
-          plan="$(node dist/cli/list-sources.js)"
+          plan="$(make -s list-sources)"
           jq -r '"sources=\(.sources | tojson)", "gemini_sources=\(.gemini_sources | tojson)"' \
             <<<"$plan" >> "$GITHUB_OUTPUT"
 
@@ -115,7 +115,7 @@ jobs:
           REFRESH_SOURCE: ${{ matrix.source }}
           DRY_RUN: ${{ inputs.dry_run || 'false' }}
           FORCE_REFRESH: ${{ inputs.force || 'false' }}
-        run: node dist/cli/refresh.js > result.json
+        run: make -s refresh > result.json
 
       # A crash before the result is printed leaves the file empty, and jq then writes nothing.
       - name: Summarize refresh failures
@@ -198,7 +198,7 @@ jobs:
           MBF_R2_SECRET_ACCESS_KEY: ${{ secrets.MBF_R2_SECRET_ACCESS_KEY }}
           MBF_R2_BUCKET_NAME: ${{ secrets.MBF_R2_BUCKET_NAME }}
           SOURCE: ${{ inputs.source }}
-        run: node dist/cli/source-state.js "$SOURCE" > state.json
+        run: make -s state > state.json
 
       - name: Summarize source staleness
         if: ${{ !cancelled() && steps.state.outcome != 'skipped' }}

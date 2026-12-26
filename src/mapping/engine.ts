@@ -227,7 +227,7 @@ export async function mapRows(
   // actually be mapped and stats.total counts them rather than the whole accumulated history.
   const parsedRows = await parsePrimary(primaryBuf, config, pdfCache);
   const rows = keepLatestSnapshot(config, parsedRows);
-  assertJoinHits(config, joinMaps, rows, 'the file');
+  assertJoinHits(config, joinMaps, rows);
   assertSourceIdColumns(config, rows, joinMaps);
 
   const { records, stats } = mapRowSet(config, joinMaps, rows);
@@ -245,63 +245,6 @@ export async function mapRows(
     );
   log('info', 'map_complete', { source: config.id, ...stats });
   return { records, stats };
-}
-
-export interface Snapshot {
-  snapshot: string;
-  records: Map<string, Aircraft>;
-  stats: EngineStats;
-}
-
-// Failed rows are counted, not thrown: the caller decides whether a bad publication is skipped.
-export async function mapSnapshots(
-  config: SourceConfig,
-  files: Map<string, Buffer>,
-  publishedTotal?: string
-): Promise<Snapshot[]> {
-  const column = config.latest_snapshot_by;
-  if (column === undefined)
-    throw new Error(`Source "${config.id}" has no latest_snapshot_by; there are no snapshots`);
-  unmatchedLookups.delete(config.id);
-  dateTallies.delete(config.id);
-  const joinMaps = await buildJoinMaps(config, files);
-  const primaryBuf = files.get(config.primary);
-  if (!primaryBuf)
-    throw new Error(`Primary file "${config.primary}" not found in downloaded files`);
-  const rows = await parsePrimary(primaryBuf, config);
-  assertSourceIdColumns(config, rows, joinMaps);
-
-  const bySnapshot = new Map<string, Row[]>();
-  for (const row of rows) {
-    const value = row[column] ?? '';
-    if (value === '')
-      throw new Error(`Source "${config.id}": a row has no ${column} value; cannot place it`);
-    const group = bySnapshot.get(value);
-    if (group) group.push(row);
-    else bySnapshot.set(value, [row]);
-  }
-  const ordered = [...bySnapshot].sort(([a], [b]) => a.localeCompare(b));
-  // Only the newest publication is checked: an older one can predate join keys, but a join that
-  // missed every row of the newest would seed an incomplete fleet.
-  const [newest, newestRows] = ordered.at(-1) ?? [];
-  if (newest !== undefined && newestRows)
-    assertJoinHits(config, joinMaps, newestRows, `publication ${newest}`);
-  const snapshots = ordered.map(([snapshot, group]) => {
-    const mapped = mapRowSet(config, joinMaps, group);
-    // Per publication: pooled across the history, one drifted publication hides behind the clean ones.
-    assertDateRejections(config.id, snapshot);
-    return { snapshot, ...mapped };
-  });
-  reportUnmatchedLookups(config.id);
-  // A truncated download is indistinguishable from a short publication history, and seeding from
-  // it would be permanent; the failed-row tolerance above does not extend to the count.
-  assertRecordCount(
-    config,
-    primaryBuf,
-    { parsed: rows.length, mapped: snapshots.at(-1)?.records.size ?? 0 },
-    publishedTotal
-  );
-  return snapshots;
 }
 
 type RowOutcome =
@@ -775,8 +718,7 @@ function isAllowedMissingSourceIdRow(
 const assertJoinHits = (
   config: SourceConfig,
   joinMaps: Map<string, Map<string, Row>>,
-  rows: Row[],
-  scope: string
+  rows: Row[]
 ): void => {
   if (rows.length === 0) return;
   for (const join of config.joins) {
@@ -784,7 +726,7 @@ const assertJoinHits = (
     const anyHit = rows.some((row) => map?.has(row[join.on] ?? ''));
     if (!anyHit)
       throw new Error(
-        `Source "${config.id}": join "${join.name}" matched 0 of ${rows.length} rows in ${scope} — join key drifted upstream or the join file is broken`
+        `Source "${config.id}": join "${join.name}" matched 0 of ${rows.length} rows in the file — join key drifted upstream or the join file is broken`
       );
   }
 };
@@ -847,7 +789,7 @@ function tallyDateCell(
   if (tally.samples.size < DATE_REJECT_SAMPLES) tally.samples.add(raw);
 }
 
-function assertDateRejections(source: string, publication?: string): void {
+function assertDateRejections(source: string): void {
   const forSource = dateTallies.get(source);
   dateTallies.delete(source);
   if (forSource === undefined) return;
@@ -856,7 +798,6 @@ function assertDateRejections(source: string, publication?: string): void {
     if (t.rejected === 0) continue;
     const detail = {
       source,
-      ...(publication === undefined ? {} : { publication }),
       field: t.field,
       transform: t.transform,
       rejected: t.rejected,
@@ -870,8 +811,7 @@ function assertDateRejections(source: string, publication?: string): void {
     else log('warn', 'map_date_rejected', detail);
   }
   if (drifted.length === 0) return;
-  const where = publication === undefined ? '' : ' publication ' + publication;
-  throw new Error(`Source "${source}"${where}: date format drift — ${drifted.join('; ')}`);
+  throw new Error(`Source "${source}": date format drift — ${drifted.join('; ')}`);
 }
 
 function resolveLookup(
