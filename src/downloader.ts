@@ -50,8 +50,7 @@ function approvedUrl(url: string, origins: string[]): URL {
   // A malformed Location or captured URL is deterministic: retrying it only repeats the failure.
   const target = URL.parse(url);
   if (
-    target === null ||
-    target.protocol !== 'https:' ||
+    target?.protocol !== 'https:' ||
     target.username ||
     target.password ||
     !origins.includes(target.origin)
@@ -219,8 +218,8 @@ const contentLengthOf = (res: Response): number | null => {
   const encoding = res.headers.get('content-encoding');
   if (encoding !== null && encoding.toLowerCase() !== 'identity') return null;
   const raw = res.headers.get('content-length');
-  const bytes = raw === null ? Number.NaN : Number(raw);
-  return Number.isFinite(bytes) ? bytes : null;
+  // Number() reads '' as 0 and accepts signs and fractions: only the plain HTTP digit form is a size.
+  return raw !== null && /^\d+$/.test(raw) ? Number(raw) : null;
 };
 
 const overLimit = (what: string, max: number): TerminalError =>
@@ -377,7 +376,7 @@ const resolveDownloadUrl = async (
       return new URL(captured, res.url || discoverUrl).toString();
     },
     opts,
-    [new URL(discoverUrl).origin, ...(config.allowed_origins ?? [])]
+    [new URL(config.url).origin, new URL(discoverUrl).origin, ...(config.allowed_origins ?? [])]
   );
 };
 

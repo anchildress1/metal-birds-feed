@@ -26,7 +26,7 @@ const lowercase = (value: string): string => value.trim().toLowerCase();
 // Number(), not parseInt/parseFloat: parse* accept a numeric prefix ("1,800" -> 1, "180 HP" -> 180),
 // turning a thousands-separated or unit-suffixed cell into a plausible wrong value. Gated on decimal
 // notation (exponent allowed) because Number() also reads hex ("0x10") and binary as numbers.
-const DECIMAL = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
+const DECIMAL = /^[+-]?(\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?$/i;
 const decimalOrNaN = (value: string): number => (DECIMAL.test(value) ? Number(value) : Number.NaN);
 
 const fixedWingByEngines = (raw: string): string | null => {
@@ -104,6 +104,8 @@ const brValidityDateOrNull = (value: string): string | null => {
   );
 };
 
+const ISO_TIME_TAIL = /^[T ]\d{2}(:\d{2}(:\d{2}(\.\d+)?)?)?(Z|[+-]\d{2}(:?\d{2})?)?$/;
+
 // NL ILT publishes TZ-shifted ISO datetimes ("2016-02-09T05:00:00.000Z" for a 2016-02-09 record);
 // keep the calendar date and discard time/zone.
 const isoDateOnlyOrNull = (value: string): string | null => {
@@ -111,8 +113,9 @@ const isoDateOnlyOrNull = (value: string): string | null => {
   if (v.length === 0) return null;
   const head = v.length >= 10 ? v.slice(0, 10) : v;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(head)) return null;
-  // Past the date only a time part may follow: "2016-02-09garbage" is drift, not a date.
-  if (v.length > 10 && !/^[T ]/.test(v.slice(10))) return null;
+  // Past the date only a full time part may follow: "2016-02-09garbage" and "2016-02-09Tjunk" are
+  // drift, not dates.
+  if (v.length > 10 && !ISO_TIME_TAIL.test(v.slice(10))) return null;
   return validateAndFormatYMD(head.slice(0, 4), head.slice(5, 7), head.slice(8, 10));
 };
 

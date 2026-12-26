@@ -266,6 +266,18 @@ describe('download — stream vs buffer dispatch', () => {
     expect(files.has('master')).toBe(true);
   });
 
+  it.each(['', '-1', '1.5', '0x10'])(
+    'streams when Content-Length is the non-integer form %p',
+    async (header) => {
+      const res = streamZipResponse(header);
+      setFetch(mock().mockResolvedValue(res));
+
+      await download(FAA_DOWNLOAD_CONFIG);
+
+      expect(res.arrayBuffer).not.toHaveBeenCalled();
+    }
+  );
+
   it('throws without retrying when a stream-mode response has no body', async () => {
     const fn = mock().mockResolvedValue({
       ok: true,
@@ -678,6 +690,28 @@ describe('download — discover_url + discover_pattern', () => {
 
     const cfg: DownloadConfig = { ...DISCOVER_CONFIG, discover_pattern: 'href="[^"]+\\.ods"' };
     await expect(download(cfg)).rejects.toThrow(/captured no URL/i);
+  });
+
+  it('lets the discovery request follow a redirect to the download url origin', async () => {
+    const html = '<a href="latest.ods">latest</a>';
+    const fn = mock<(url: string, init?: RequestInit) => Promise<Response>>();
+    fn.mockResolvedValueOnce(
+      new Response(null, { status: 302, headers: { location: 'https://files.example.test/index' } })
+    );
+    fn.mockResolvedValueOnce(
+      new Response(html, { headers: { 'content-length': String(html.length) } })
+    );
+    fn.mockResolvedValueOnce(new Response('ods', { headers: { 'content-length': '3' } }));
+    setFetch(fn);
+
+    const cfg: DownloadConfig = {
+      ...DISCOVER_CONFIG,
+      url: 'https://files.example.test/old-fallback.ods',
+      discover_pattern: 'href="([^"]+\\.ods)"',
+    };
+    await download(cfg);
+
+    expect(fn.mock.calls[1]?.[0]).toBe('https://files.example.test/index');
   });
 
   it('resolves a relative URL against the discover_url base', async () => {

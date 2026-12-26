@@ -200,16 +200,26 @@ describe('applyScalar', () => {
       expect(applyScalar('iso_date_only_or_null', '2026-02-30T00:00:00Z')).toBeNull());
     it('returns null for an impossible month and day', () =>
       expect(applyScalar('iso_date_only_or_null', '2020-13-40T00:00:00Z')).toBeNull());
-    it.each(['2016-02-09garbage', '2016-02-0912', '2016-02-09x'])(
-      'returns null for a valid date followed by %p',
-      (v) => {
-        expect(applyScalar('iso_date_only_or_null', v)).toBeNull();
-        expect(applyScalar('iso_year_or_null', v)).toBeNull();
-      }
-    );
-    it.each(['2016-02-09', '2016-02-09T05:00:00.000Z', '2016-02-09 05:00:00'])(
-      'keeps the calendar date of %p',
-      (v) => expect(applyScalar('iso_date_only_or_null', v)).toBe('2016-02-09')
+    it.each([
+      '2016-02-09garbage',
+      '2016-02-0912',
+      '2016-02-09x',
+      '2016-02-09Tgarbage',
+      '2016-02-09 12junk',
+      '2016-02-09T',
+      '2016-02-09T05:00:00Zjunk',
+    ])('returns null for a valid date followed by %p', (v) => {
+      expect(applyScalar('iso_date_only_or_null', v)).toBeNull();
+      expect(applyScalar('iso_year_or_null', v)).toBeNull();
+    });
+    it.each([
+      '2016-02-09',
+      '2016-02-09T05:00:00.000Z',
+      '2016-02-09 05:00:00',
+      '2016-02-09T05:00',
+      '2016-02-09T05:00:00+02:00',
+    ])('keeps the calendar date of %p', (v) =>
+      expect(applyScalar('iso_date_only_or_null', v)).toBe('2016-02-09')
     );
   });
 
