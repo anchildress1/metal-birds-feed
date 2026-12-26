@@ -143,13 +143,12 @@ export async function main(): Promise<void> {
       return next;
     })
   );
-  let failed = false;
-  for (const [i, result] of results.entries()) {
-    if (result.status === 'fulfilled') continue;
-    failed = true;
-    log('error', 'pipeline_failed', { source: sources[i], msg: errorMessage(result.reason) });
-  }
-  if (failed) {
+  const failures = results.flatMap((result, i) =>
+    result.status === 'rejected' ? [{ source: sources[i], error: errorMessage(result.reason) }] : []
+  );
+  for (const { source, error } of failures) log('error', 'pipeline_failed', { source, msg: error });
+  process.stdout.write(`${JSON.stringify({ failures })}\n`);
+  if (failures.length > 0) {
     process.exit(1);
     return;
   }

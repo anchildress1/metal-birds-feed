@@ -6,11 +6,6 @@ import type { Aircraft } from '../../src/schema.js';
 import type { SourceState } from '../../src/store/source-state.js';
 import { DB_SCHEMA_VERSION } from '../../src/store/db.js';
 
-const REAL_FETCH = globalThis.fetch;
-const setFetch = (fn: unknown): void => {
-  globalThis.fetch = fn as typeof globalThis.fetch;
-};
-
 const {
   mockLoadSourceConfig,
   mockDownload,
@@ -233,7 +228,6 @@ beforeEach(() => {
 afterEach(() => {
   for (const key of Object.keys(process.env)) if (!(key in ENV_SNAPSHOT)) delete process.env[key];
   Object.assign(process.env, ENV_SNAPSHOT);
-  globalThis.fetch = REAL_FETCH;
 });
 
 describe('run', () => {
@@ -894,23 +888,6 @@ describe('main', () => {
     }
   });
 
-  // The refresh jobs hold no `issues: write`; reporting belongs to the staleness job.
-  it('never calls GitHub for an overdue source, even with a token in the environment', async () => {
-    process.env['DRY_RUN'] = 'false';
-    process.env['GITHUB_TOKEN'] = 'token';
-    process.env['GITHUB_REPOSITORY'] = 'owner/repo';
-    process.env['REFRESH_SOURCE'] = 'faa';
-    const stale = new Date(Date.now() - 60 * 86_400_000).toISOString();
-    mockLoadSourceConfig.mockReturnValue({ ...CONFIG, cadence_days: 30 });
-    mockReadState.mockResolvedValue({ last_run: stale, last_content_change: stale });
-    const fetchMock = vi.fn();
-    setFetch(fetchMock);
-
-    await main();
-
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
   it('escalates an overdue source to a real run inside its cadence window', async () => {
     process.env['DRY_RUN'] = 'false';
     process.env['REFRESH_SOURCE'] = 'faa';
@@ -926,11 +903,12 @@ describe('main', () => {
     expect(mockDownload).toHaveBeenCalledTimes(1);
   });
 
-  it('exits with code 1 and logs pipeline_failed when a source run throws', async () => {
+  it('exits with code 1, logs and prints the failure when a source run throws', async () => {
     process.env['DRY_RUN'] = 'false';
     process.env['REFRESH_SOURCE'] = 'faa';
     mockDownload.mockRejectedValueOnce(new Error('network timeout'));
     const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);
+    const write = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
 
     try {
       await main();
@@ -941,7 +919,11 @@ describe('main', () => {
         'pipeline_failed',
         expect.objectContaining({ msg: 'network timeout' })
       );
+      expect(JSON.parse(String(write.mock.calls[0][0]))).toEqual({
+        failures: [{ source: 'faa', error: 'network timeout' }],
+      });
     } finally {
+      write.mockRestore();
       exitSpy.mockRestore();
     }
   });

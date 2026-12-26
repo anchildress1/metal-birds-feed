@@ -104,6 +104,7 @@ jobs:
         run: make build
 
       - name: Run refresh pipeline
+        id: refresh
         env:
           MBF_R2_ACCOUNT_ID: ${{ secrets.MBF_R2_ACCOUNT_ID }}
           MBF_R2_ACCESS_KEY_ID: ${{ secrets.MBF_R2_ACCESS_KEY_ID }}
@@ -114,7 +115,22 @@ jobs:
           REFRESH_SOURCE: ${{ matrix.source }}
           DRY_RUN: ${{ inputs.dry_run || 'false' }}
           FORCE_REFRESH: ${{ inputs.force || 'false' }}
-        run: node dist/cli/refresh.js
+        run: node dist/cli/refresh.js > result.json
+
+      # A crash before the result is printed leaves the file empty, and jq then writes nothing.
+      - name: Summarize refresh failures
+        if: ${{ failure() && steps.refresh.outcome == 'failure' }}
+        run: |
+          set -euo pipefail
+          jq -r '
+            def cell: gsub("\\|"; "\\|") | gsub("[\r\n]+"; " ");
+            select(.failures != []) |
+            "## ❌ Refresh failures",
+            "",
+            "| Source | Error |",
+            "| --- | --- |",
+            (.failures[] | "| \(.source | cell) | \(.error | cell) |")
+          ' result.json >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload refresh logs
         uses: actions/upload-artifact@v7 # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
