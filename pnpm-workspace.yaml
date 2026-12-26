@@ -1,8 +1,7 @@
 packages:
   - src/service
 allowBuilds:
-  # Its postinstall takes over git hooks behind `make install`, dropping Entire where present.
-  lefthook: false
+  lefthook: true
   protobufjs: false
 blockExoticSubdeps: true
 minimumReleaseAge: 10080

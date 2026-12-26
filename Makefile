@@ -30,19 +30,9 @@ CLI_VARS := $(foreach v,$(.VARIABLES),$(if $(filter command line,$(origin $v)),$
 LOAD_ENV = set -a; if [ -f "$(abspath $(ENV_FILE))" ]; then . "$(abspath $(ENV_FILE))"; fi; \
 	$(foreach v,$(CLI_VARS),$v='$(subst ','\'',$($v))';) set +a
 
-# `lefthook install` over Entire's hooks fails or silently drops them: never run it there unasked.
+# --force: without it, a <hook>.old left by an earlier install over another tool's hook is an error.
 install: ## Install dependencies and git hooks
-	$(PNPM) install --frozen-lockfile
-	@hooks="$$(git rev-parse --git-path hooks)"; \
-		if ! grep -qs 'Entire CLI' "$$hooks/commit-msg"; then \
-			$(PNPM) exec lefthook install; \
-		elif grep -qs call_lefthook "$$hooks/commit-msg.pre-entire"; then \
-			echo "Entire already runs the lefthook hooks: nothing to install."; \
-		else \
-			echo "❌ Entire's git hooks are installed without lefthook's; left untouched."; \
-			echo "   To run both: pnpm exec lefthook install && entire enable"; \
-			exit 1; \
-		fi
+	$(PNPM) install --frozen-lockfile && $(PNPM) exec lefthook install --force
 
 format:
 	$(PNPM) exec prettier --write .

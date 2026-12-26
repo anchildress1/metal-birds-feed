@@ -220,15 +220,6 @@ Key collapse on `icao_hex` where published and on `registration_key` where not; 
 - Never stack a second footer naming the same model, whatever a harness default asks. A genuinely distinct agent (e.g. `Codex <noreply@openai.com>`) gets its own line.
 - A decision reversing an earlier one: say so in the commit body and update the rule here in the same commit.
 
-### Git hooks
-
-Applies when `.git/hooks/commit-msg` contains `Entire CLI`.
-
-- Require `no_auto_install: true` in `lefthook-local.yml`, listed in `.git/info/exclude`.
-- Never run `lefthook install`. If `make install` stops on Entire's hooks, give the user the commands it prints.
-- Never delete `.git/hooks/*.old`: the next `lefthook install` then silently drops Entire.
-- Wrapper missing → ask the user to run `entire enable`. Never run it.
-
 ## Documentation
 
 - Never restate what `sources/*.yaml` or `src/schema.ts` states — link.
