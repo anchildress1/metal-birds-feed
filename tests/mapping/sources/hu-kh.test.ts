@@ -186,7 +186,7 @@ describe('Közlekedési Hatóság Hungary fixture mapping (PDF)', () => {
 
   // The fixture never renders two spaces, so the rows above leave `\s*` unexercised.
   it('matches a mark however many spaces the glyph runs put around the hyphen', () => {
-    // A config check only: tests/pdf/extract.test.ts pins that extraction compiles it this way.
+    // A config check only: tests/upstream/pdf/extract.test.ts pins that extraction compiles it this way.
     const pattern = new RegExp(`^(?:${loadSourceConfig(HU_CONFIG).pdf!.mark_pattern})$`);
     for (const mark of ['HA-GZQ', 'HA- GZQ', 'HA -GZQ', 'HA  -  GZQ', 'HA-YFKA', 'HA - 742'])
       expect(pattern.test(mark)).toBe(true);

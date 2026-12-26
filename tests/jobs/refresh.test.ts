@@ -117,7 +117,7 @@ const HISTORY = { firstSeen: new Map([['1', '2026-06-01']]), start: '2026-01-01'
 const EMPTY_SLICE = { history_start: '2026-01-01', rows: [] };
 type BeforeCommit = (history: typeof HISTORY) => Promise<void>;
 
-// toFeedRows is the real implementation here (src/feed.js is not mocked), so any record reaching a
+// toFeedRows is the real implementation here (src/feed/feed.ts is not mocked), so any record reaching a
 // non-dry-run write needs the full canonical shape, not a stub.
 const aircraft = (overrides: Partial<Aircraft> = {}): Aircraft => ({
   source: 'faa',
