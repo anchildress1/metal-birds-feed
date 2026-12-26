@@ -231,7 +231,9 @@ Key collapse on `icao_hex` where published and on `registration_key` where not; 
 
 ### Onboarding surfaces
 
-- A change to `make` targets, `.env.example`, or a required env var updates all three or none: `docs/getting-started.md` · `docs/getting-started-with-ai.md` · the setup skill.
+- Surfaces: `docs/getting-started.md` · `docs/getting-started-with-ai.md` · the setup skill.
+- A changed `make` target or `.env.example` entry updates every surface that mentions it. Never add a mention only to match the others.
+- A new or changed required setup step or env var goes in all three.
 - The setup skill's one real copy is under `.agents/` (what Codex scans). `.claude/skills/` holds a tracked relative symlink. Edit the `.agents/` copy; never replace the symlink with a second real file.
 - `.gitignore` keeps `.claude/*` + `!.claude/skills/`. Ignoring `.claude/` kills the negation — git cannot re-include under an excluded directory — and the symlink vanishes from every clone with nothing failing.
 
