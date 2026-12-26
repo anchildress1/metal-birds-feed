@@ -2,3 +2,10 @@ title = "metal-birds-feed"
 
 [extend]
 useDefault = true
+
+# Public Anthropic API beta flag that trips generic-api-key when it appears in agent transcripts.
+[[allowlists]]
+description = "Anthropic API beta flag, not a credential"
+targetRules = ["generic-api-key"]
+regexTarget = "secret"
+regexes = ['''^interleaved-thinking-2025-05-14$''']
