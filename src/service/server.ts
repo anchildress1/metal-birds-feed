@@ -1,16 +1,16 @@
-import { Database } from 'bun:sqlite';
-import { loadServiceConfig, resolveDatabaseFile } from './config.js';
-import { createRateLimiter, makeRunQuery, serveRequest } from './serve-core.js';
+import { DatabaseSync } from 'node:sqlite';
+import { loadServiceConfig, resolveDatabaseFile } from './config.ts';
+import { createFeedServer, createRateLimiter, makeRunQuery } from './serve-core.ts';
 
 // Runtime shell, like the pipeline's CLI bootstrap: no test imports it.
 
 const config = loadServiceConfig();
 
-const runQuery = makeRunQuery(new Database(resolveDatabaseFile(config.dbPath), { readonly: true }));
+const runQuery = makeRunQuery(
+  new DatabaseSync(resolveDatabaseFile(config.dbPath), { readOnly: true })
+);
 const checkLimit = createRateLimiter(config.rateLimit, config.rateWindowMs, Date.now);
 
-Bun.serve({
-  port: config.port,
-  fetch: (request) => serveRequest(request, config.token, checkLimit, runQuery),
-});
-console.log(`feed service listening on :${config.port}`);
+createFeedServer(config.token, checkLimit, runQuery).listen(config.port, () =>
+  console.log(`feed service listening on :${config.port}`)
+);

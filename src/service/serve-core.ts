@@ -1,13 +1,15 @@
-import type { Database } from 'bun:sqlite';
+import { createAdaptorServer, type ServerType } from '@hono/node-server';
+import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import {
   HttpError,
   routeRequest,
   type FeedRow,
   type RunQuery,
   type CheckLimit,
-} from './handler.js';
+} from './handler.ts';
 
 const MAX_BODY_BYTES = 16_384;
+const MAX_DISCARD_BYTES = 4 * 1024 * 1024;
 
 // Fixed-window in-process limiter. The endpoint has a single legitimate consumer, so one global
 // window is enough to cap a leaked token; `now` is injected for testability. Per-instance under
@@ -30,38 +32,54 @@ export const createRateLimiter = (
   };
 };
 
-// SQLite-backed query for the injected handler. bun:sqlite binds the spread params positionally into
+// SQLite-backed query for the injected handler. node:sqlite binds the spread params positionally into
 // the `?` placeholders buildSelect emits.
 export const makeRunQuery =
-  (db: Database): RunQuery =>
+  (db: DatabaseSync): RunQuery =>
   (sql, params) =>
-    Promise.resolve(db.query(sql).all(...params) as FeedRow[]);
+    Promise.resolve(
+      db
+        .prepare(sql)
+        .all(...(params as SQLInputValue[]))
+        .map((row) => ({ ...row }) as unknown as FeedRow)
+    );
+
+const readChunk = async (
+  reader: ReadableStreamDefaultReader<unknown>
+): Promise<Uint8Array | undefined> => {
+  const result: unknown = await reader.read();
+  if (typeof result !== 'object' || result === null)
+    throw new Error('request body stream returned an invalid result');
+  if (Reflect.get(result, 'done') === true) return undefined;
+  const chunk: unknown = Reflect.get(result, 'value');
+  if (!(chunk instanceof Uint8Array))
+    throw new Error('request body stream returned an invalid chunk');
+  return chunk;
+};
 
 const readJsonBody = async (request: Request): Promise<unknown> => {
-  if (request.body === null) return undefined;
   const declaredLength = Number(request.headers.get('content-length') ?? 0);
   if (Number.isFinite(declaredLength) && declaredLength > MAX_BODY_BYTES)
     throw new HttpError(413, 'request body too large');
+  // Checked second: reading `body` starts the stream, and the adapter cannot then drain a rejection.
+  if (request.body === null) return undefined;
 
   const reader = request.body.getReader();
   const decoder = new TextDecoder();
   let totalBytes = 0;
   let text = '';
   try {
-    while (true) {
-      // Sequential by design: each stream read depends on the previous chunk and enforces the cap
-      // before retaining more request data.
-      const result: unknown = await reader.read();
-      if (typeof result !== 'object' || result === null)
-        throw new Error('request body stream returned an invalid result');
-      if (Reflect.get(result, 'done') === true) break;
-      const chunk: unknown = Reflect.get(result, 'value');
-      if (!(chunk instanceof Uint8Array))
-        throw new Error('request body stream returned an invalid chunk');
+    // Sequential by design: each stream read depends on the previous chunk and enforces the cap
+    // before retaining more request data.
+    let chunk = await readChunk(reader);
+    // An over-cap stream is read on, unretained: the adapter cannot drain one abandoned part way
+    // and resets the connection. Past the discard bound that reset is the right outcome.
+    while (chunk !== undefined && totalBytes <= MAX_DISCARD_BYTES) {
       totalBytes += chunk.byteLength;
-      if (totalBytes > MAX_BODY_BYTES) throw new HttpError(413, 'request body too large');
-      text += decoder.decode(chunk, { stream: true });
+      if (totalBytes <= MAX_BODY_BYTES) text += decoder.decode(chunk, { stream: true });
+      chunk = await readChunk(reader);
     }
+    if (totalBytes > MAX_BODY_BYTES) throw new HttpError(413, 'request body too large');
     text += decoder.decode();
   } finally {
     // Release the stream on every exit — a 413 cap breach or stream error would otherwise leave the
@@ -95,3 +113,13 @@ export const serveRequest = async (
   );
   return Response.json(result.body, { status: result.status });
 };
+
+// The adapter drains a body the handler never reads, so a rejection cannot stall the connection.
+export const createFeedServer = (
+  token: string | undefined,
+  checkLimit: CheckLimit,
+  runQuery: RunQuery
+): ServerType =>
+  createAdaptorServer({
+    fetch: (request) => serveRequest(request, token, checkLimit, runQuery),
+  });

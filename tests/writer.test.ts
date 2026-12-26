@@ -1,11 +1,14 @@
-import { describe, it, expect, mock, beforeEach, spyOn } from 'bun:test';
-import { Database } from 'bun:sqlite';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { DatabaseSync } from 'node:sqlite';
 import type { Aircraft } from '../src/schema.js';
 import type { FeedRow } from '../src/feed-row.js';
 import type { FeedSlice } from '../src/feed.js';
 import type { HistorySummary } from '../src/history.js';
 import type { SourceState } from '../src/cadence.js';
 import { hashRecords, readArtifactRows, toRow, DB_SCHEMA_VERSION } from '../src/db.js';
+import { R2ArtifactWriter, isArtifactCaughtUp, isTransientS3Error } from '../src/writer.js';
+import { FEED_SLICE_VERSION } from '../src/feed.js';
+import { NoSuchKey } from '@aws-sdk/client-s3';
 
 const FEED_ROW: FeedRow = {
   icao_hex: 'a1b2c3',
@@ -45,10 +48,12 @@ const FEED_ROW: FeedRow = {
 
 const TODAY = '2026-10-12';
 
-const mockSend = mock();
-const s3ClientConfig: { value: unknown } = { value: undefined };
+const { mockSend, s3ClientConfig } = vi.hoisted(() => {
+  const config: { value: unknown } = { value: undefined };
+  return { mockSend: vi.fn(), s3ClientConfig: config };
+});
 
-void mock.module('@aws-sdk/client-s3', () => ({
+vi.mock('@aws-sdk/client-s3', () => ({
   S3Client: class {
     send = mockSend;
     constructor(config: unknown) {
@@ -57,17 +62,29 @@ void mock.module('@aws-sdk/client-s3', () => ({
   },
   GetObjectCommand: class {
     readonly _kind = 'get';
-    constructor(public input: { Bucket: string; Key: string }) {}
+    input: { Bucket: string; Key: string };
+    constructor(input: { Bucket: string; Key: string }) {
+      this.input = input;
+    }
   },
   PutObjectCommand: class {
     readonly _kind = 'put';
-    constructor(
-      public input: { Bucket: string; Key: string; Body: Uint8Array | string; ContentType: string }
-    ) {}
+    input: { Bucket: string; Key: string; Body: Uint8Array | string; ContentType: string };
+    constructor(input: {
+      Bucket: string;
+      Key: string;
+      Body: Uint8Array | string;
+      ContentType: string;
+    }) {
+      this.input = input;
+    }
   },
   HeadObjectCommand: class {
     readonly _kind = 'head';
-    constructor(public input: { Bucket: string; Key: string }) {}
+    input: { Bucket: string; Key: string };
+    constructor(input: { Bucket: string; Key: string }) {
+      this.input = input;
+    }
   },
   NoSuchKey: class NoSuchKey extends Error {
     constructor() {
@@ -76,11 +93,6 @@ void mock.module('@aws-sdk/client-s3', () => ({
     }
   },
 }));
-
-const { R2ArtifactWriter, isArtifactCaughtUp, isTransientS3Error } =
-  await import('../src/writer.js');
-const { FEED_SLICE_VERSION } = await import('../src/feed.js');
-const { NoSuchKey } = await import('@aws-sdk/client-s3');
 
 const s3Error = (message: string, httpStatusCode: number): Error =>
   Object.assign(new Error(message), { $metadata: { httpStatusCode } });
@@ -239,8 +251,11 @@ describe('R2ArtifactWriter — write', () => {
     expect(put).toBeDefined();
     expect(put!.input.ContentType).toBe('application/vnd.sqlite3');
     // The PUT body is a real, queryable SQLite database.
-    const db = Database.deserialize(put!.input.Body as Uint8Array);
-    const row = db.query('SELECT registration FROM aircraft WHERE icao_hex = ?').get('a4e294') as {
+    const db = new DatabaseSync(':memory:');
+    db.deserialize(put!.input.Body as Uint8Array);
+    const row = db
+      .prepare('SELECT registration FROM aircraft WHERE icao_hex = ?')
+      .get('a4e294') as {
       registration: string;
     };
     expect(row.registration).toBe('N12345');
@@ -557,7 +572,7 @@ describe('R2ArtifactWriter — write', () => {
       puts++;
       return Promise.reject(s3Error('internal', 500));
     });
-    const timeoutSpy = spyOn(globalThis, 'setTimeout').mockImplementation(((fn: () => void) => {
+    const timeoutSpy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: () => void) => {
       fn();
       return 0;
     }) as unknown as typeof setTimeout);
@@ -610,12 +625,12 @@ describe('R2ArtifactWriter — write', () => {
           transformToByteArray: () =>
             Promise.resolve(
               (() => {
-                const db = new Database(':memory:');
-                db.run(`PRAGMA user_version = ${DB_SCHEMA_VERSION}`);
-                db.run(
+                const db = new DatabaseSync(':memory:');
+                db.exec(`PRAGMA user_version = ${DB_SCHEMA_VERSION}`);
+                db.exec(
                   'CREATE TABLE aircraft (source_id TEXT, first_seen TEXT, removed_on TEXT, missing_since TEXT)'
                 );
-                db.run("INSERT INTO aircraft VALUES ('Z', '2025-01-01', '2025-02-01', NULL)");
+                db.exec("INSERT INTO aircraft VALUES ('Z', '2025-01-01', '2025-02-01', NULL)");
                 return db.serialize();
               })()
             ),
@@ -632,10 +647,10 @@ describe('R2ArtifactWriter — write', () => {
 
     it('seeds over a version-13 artifact, which has no history to lose', async () => {
       mockSend.mockReset();
-      const old = new Database(':memory:');
-      old.run('PRAGMA user_version = 13');
-      old.run('CREATE TABLE aircraft (source_id TEXT PRIMARY KEY)');
-      old.run("INSERT INTO aircraft VALUES ('A')");
+      const old = new DatabaseSync(':memory:');
+      old.exec('PRAGMA user_version = 13');
+      old.exec('CREATE TABLE aircraft (source_id TEXT PRIMARY KEY)');
+      old.exec("INSERT INTO aircraft VALUES ('A')");
       const bytes = old.serialize();
       mockSend.mockResolvedValueOnce({
         Body: { transformToByteArray: () => Promise.resolve(bytes) },
@@ -870,7 +885,7 @@ describe('R2ArtifactWriter — write', () => {
     it('does not run beforeCommit when a guard rejects the write', async () => {
       mockAbsentArtifact();
       const writer = new R2ArtifactWriter(R2_CONFIG, false);
-      const beforeCommit = mock(() => Promise.resolve());
+      const beforeCommit = vi.fn(() => Promise.resolve());
 
       await expect(
         writer.write(new Map(), 'faa', null, HASH_UP, TODAY, beforeCommit)
@@ -885,7 +900,7 @@ describe('R2ArtifactWriter — write', () => {
       const first = await writer.write(both, 'faa', null, HASH_UP, TODAY);
       serve(writtenBytes());
       mockSend.mockResolvedValueOnce(artifactHeaderResponse());
-      const beforeCommit = mock(() => Promise.resolve());
+      const beforeCommit = vi.fn(() => Promise.resolve());
 
       await writer.write(both, 'faa', priorFor(first.content_hash), HASH_UP, TODAY, beforeCommit);
 
@@ -897,7 +912,7 @@ describe('R2ArtifactWriter — write', () => {
       mockSend.mockRejectedValueOnce(noSuchKey());
       mockAbsentArtifact();
       const writer = new R2ArtifactWriter(R2_CONFIG, false);
-      const logSpy = spyOn(console, 'log').mockImplementation(() => {});
+      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
 
       try {
         await writer.write(both, 'faa', priorFor('x'), HASH_UP, TODAY);
@@ -1139,7 +1154,7 @@ describe('R2ArtifactWriter — translation cache', () => {
           Promise.resolve(JSON.stringify({ version: 0, entries: { [HASH64]: 'stale' } })),
       },
     });
-    const logSpy = spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
       const writer = new R2ArtifactWriter(R2_CONFIG, false);
       expect(await writer.readTranslationCache('faa')).toEqual(emptyCache);
@@ -1211,7 +1226,7 @@ describe('R2ArtifactWriter — readArtifactHeader', () => {
   it('returns null when the artifact is absent', async () => {
     mockSend.mockRejectedValueOnce(noSuchKey());
     const writer = new R2ArtifactWriter(R2_CONFIG, false);
-    const logSpy = spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
       expect(await writer.readArtifactHeader('faa')).toBeNull();
       // A real NoSuchKey is expected (unlike an unreadable-but-present artifact) and must not log.
@@ -1225,7 +1240,7 @@ describe('R2ArtifactWriter — readArtifactHeader', () => {
   it('returns null and logs on a non-absent read failure', async () => {
     mockSend.mockRejectedValueOnce(s3Error('Access Denied', 403));
     const writer = new R2ArtifactWriter(R2_CONFIG, false);
-    const logSpy = spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
       expect(await writer.readArtifactHeader('faa')).toBeNull();
       // A 404 and an R2 outage are indistinguishable by outcome here — the message is the only
@@ -1339,7 +1354,7 @@ describe('R2ArtifactWriter — feed intermediates', () => {
           ),
       },
     });
-    const logSpy = spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
       expect(await new R2ArtifactWriter(R2_CONFIG, false).readFeedRows('faa')).toBeNull();
       const line = logSpy.mock.calls
@@ -1368,7 +1383,7 @@ describe('R2ArtifactWriter — feed intermediates', () => {
   it('reports missing and logs when the slice read fails hard', async () => {
     mockSend.mockRejectedValue(s3Error('Not Found', 404));
     const writer = new R2ArtifactWriter(R2_CONFIG, false);
-    const logSpy = spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
       expect(await writer.feedRowsExist('faa')).toBe(false);
       expect(logSpy.mock.calls.map((call) => String(call[0])).join('\n')).toContain(
@@ -1478,7 +1493,7 @@ describe('R2ArtifactWriter — deployed feed hash', () => {
   // republish an unchanged feed.
   it('rethrows a non-NoSuchKey error and logs it', async () => {
     mockSend.mockRejectedValue(s3Error('denied', 403));
-    const logSpy = spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
       await expect(new R2ArtifactWriter(R2_CONFIG, false).readDeployedFeedHash()).rejects.toThrow(
         'denied'
@@ -1526,7 +1541,7 @@ describe('R2ArtifactWriter — manual drop', () => {
     mockSend.mockRejectedValue(
       Object.assign(new Error('denied'), { $metadata: { httpStatusCode: 403 } })
     );
-    const logSpy = spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
       await expect(new R2ArtifactWriter(R2_CONFIG, false).readDrop('th-caat')).rejects.toThrow(
         'denied'

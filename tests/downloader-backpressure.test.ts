@@ -1,11 +1,12 @@
-import { afterEach, beforeEach, expect, it, mock } from 'bun:test';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Duplex, PassThrough } from 'node:stream';
 import { setImmediate } from 'node:timers/promises';
 import { crc32 } from 'node:zlib';
+import { download } from '../src/downloader.js';
 
 const entryBytes = Buffer.from('registration\nN123AB\n');
-const writeBytes = mock<(bytes: Uint8Array) => void>();
-const finalize = mock<() => void>();
+const writeBytes = vi.fn<(bytes: Uint8Array) => void>();
+const finalize = vi.fn<() => void>();
 let releaseWrite: () => void;
 const createParser = () =>
   new Duplex({
@@ -29,16 +30,17 @@ const createParser = () =>
       callback();
     },
   });
+const state = vi.hoisted((): { parser: unknown } => ({ parser: undefined }));
 let parser = createParser();
 beforeEach(() => {
   writeBytes.mockClear();
   finalize.mockClear();
   parser = createParser();
+  state.parser = parser;
 });
 
 // Control the external ZIP parser's backpressure with a real writable stream.
-void mock.module('unzipper', () => ({ Parse: () => parser, Open: {} }));
-const { download } = await import('../src/downloader.js');
+vi.mock('unzipper', () => ({ Parse: () => state.parser, Open: {} }));
 const realFetch = globalThis.fetch;
 afterEach(() => {
   globalThis.fetch = realFetch;
@@ -49,16 +51,13 @@ const config = {
   entries: { master: 'MASTER.txt' },
 };
 const setBody = (body: ReadableStream<Uint8Array>) => {
-  globalThis.fetch = Object.assign(
-    mock(() => Promise.resolve(new Response(body))),
-    { preconnect: realFetch.preconnect }
-  );
+  globalThis.fetch = vi.fn(() => Promise.resolve(new Response(body)));
 };
 
 it('pauses reading ZIP bytes until the parser drains and preserves chunk order', async () => {
   const chunks = [new Uint8Array([1, 2]), new Uint8Array([3, 4])];
   let chunkIndex = 0;
-  const pull = mock((controller: ReadableStreamDefaultController<Uint8Array>) => {
+  const pull = vi.fn((controller: ReadableStreamDefaultController<Uint8Array>) => {
     const next = chunks[chunkIndex++];
     if (next) controller.enqueue(next);
     else controller.close();
@@ -87,7 +86,7 @@ it('pauses reading ZIP bytes until the parser drains and preserves chunk order',
 it.each(['reading', 'draining'] as const)(
   'cancels the response and releases its lock when parsing fails while %s',
   async (boundary) => {
-    const cancel = mock(() => Promise.resolve());
+    const cancel = vi.fn(() => Promise.resolve());
     const body = new ReadableStream<Uint8Array>(
       {
         start(controller) {

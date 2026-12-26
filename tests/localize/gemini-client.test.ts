@@ -1,4 +1,4 @@
-import { describe, it, expect, mock, beforeEach, afterEach } from 'bun:test';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { setImmediate } from 'node:timers/promises';
 import { ApiError } from '@google/genai';
 import { z } from 'zod';
@@ -45,7 +45,7 @@ describe('translateBatch', () => {
     await translateBatch(items, { apiKey: 'k' });
 
     const [req] = gemini.sent;
-    expect(req.url).toEndWith('/models/gemini-3.1-flash-lite:generateContent');
+    expect(req.url).toMatch(/\/models\/gemini-3\.1-flash-lite:generateContent$/);
     expect(req.headers['x-goog-api-key']).toBe('k');
     expect(JSON.parse(String(req.body.contents[0].parts[0].text))).toEqual(items);
     expect(req.body.generationConfig).toEqual({
@@ -86,7 +86,7 @@ describe('translateBatch', () => {
   });
 
   it('splits batches larger than the chunk cap into separate calls', async () => {
-    const rateLimitSleep = mock(() => Promise.resolve());
+    const rateLimitSleep = vi.fn(() => Promise.resolve());
     gemini.respond.mockImplementation((req: SentRequest) => {
       const items = sentItems(req);
       return textResponse(items.map((i) => ({ id: i.id, text: `EN:${i.text}` })));
@@ -217,7 +217,7 @@ describe('translateBatch', () => {
 
     it("fires once per successful chunk with that chunk's translations and requested items", async () => {
       gemini.respond.mockImplementation(echo);
-      const onChunkTranslated = mock<ChunkCallback>(() => Promise.resolve());
+      const onChunkTranslated = vi.fn<ChunkCallback>(() => Promise.resolve());
 
       await translateBatch(manyItems(201), {
         apiKey: 'k',
@@ -240,8 +240,8 @@ describe('translateBatch', () => {
       async (boundary) => {
         const blocked = Promise.withResolvers<void>();
         const interval = Promise.withResolvers<void>();
-        const rateLimitSleep = mock(() => interval.promise);
-        const onChunkTranslated = mock<ChunkCallback>(async () => {
+        const rateLimitSleep = vi.fn(() => interval.promise);
+        const onChunkTranslated = vi.fn<ChunkCallback>(async () => {
           if (boundary === 'checkpoint') await blocked.promise;
         });
         gemini.respond.mockImplementation(async (req: SentRequest) => {
@@ -283,12 +283,26 @@ describe('translateBatch', () => {
       }
     );
 
+    it('paces requests on a real timer when no sleep is injected', async () => {
+      gemini.respond.mockImplementation(echo);
+
+      const started = performance.now();
+      const { translated } = await translateBatch(manyItems(201), {
+        apiKey: 'k',
+        requestsPerMinute: 600,
+      });
+
+      expect(translated.size).toBe(201);
+      // 600 requests a minute is one every 100 ms; timers may fire a millisecond early.
+      expect(performance.now() - started).toBeGreaterThanOrEqual(99);
+    });
+
     it('does not fire for a chunk that failed', async () => {
       gemini.respond.mockImplementation((req: SentRequest) => {
         const items = sentItems(req);
         return items.some((i) => i.id === 'id0') ? geminiStatus(400) : echo(req);
       });
-      const onChunkTranslated = mock<ChunkCallback>(() => Promise.resolve());
+      const onChunkTranslated = vi.fn<ChunkCallback>(() => Promise.resolve());
 
       const { errors } = await translateBatch(manyItems(201), {
         apiKey: 'k',
@@ -304,7 +318,7 @@ describe('translateBatch', () => {
 
     it('swallows a throwing callback so no chunk result is lost or double-recorded', async () => {
       gemini.respond.mockImplementation(echo);
-      const onChunkTranslated = mock(() => Promise.reject(new Error('cache write failed')));
+      const onChunkTranslated = vi.fn(() => Promise.reject(new Error('cache write failed')));
 
       const { translated, errors } = await translateBatch(manyItems(201), {
         apiKey: 'k',
@@ -319,7 +333,7 @@ describe('translateBatch', () => {
   });
 
   it('retries a retryable failure then succeeds', async () => {
-    const rateLimitSleep = mock(() => Promise.resolve());
+    const rateLimitSleep = vi.fn(() => Promise.resolve());
     gemini.respond
       .mockImplementationOnce(() => geminiStatus(503))
       .mockImplementationOnce(() => textResponse([{ id: 'a', text: 'ok' }]));

@@ -1,6 +1,13 @@
-import { describe, it, expect } from 'bun:test';
-import { Database } from 'bun:sqlite';
-import { createRateLimiter, makeRunQuery, serveRequest } from '../../src/service/serve-core.js';
+import { connect } from 'node:net';
+import { describe, it, expect, vi } from 'vitest';
+import type { AddressInfo } from 'node:net';
+import { DatabaseSync } from 'node:sqlite';
+import {
+  createRateLimiter,
+  makeRunQuery,
+  serveRequest,
+  createFeedServer,
+} from '../../src/service/serve-core.js';
 import { buildFeedDb, toFeedRows } from '../../src/feed.js';
 import type { Aircraft } from '../../src/schema.js';
 
@@ -60,6 +67,12 @@ const make = (id: string, hex: string): Aircraft =>
     remarks: null,
   }) satisfies Aircraft;
 
+const open = (bytes: Uint8Array): DatabaseSync => {
+  const db = new DatabaseSync(':memory:');
+  db.deserialize(bytes);
+  return db;
+};
+
 // Every row dated to the history start, so first_seen ranks nothing.
 const datedAtStart = (records: Aircraft[]) => ({
   firstSeen: new Map(records.map((r): [string, string] => [r.source_id, '2026-01-01'])),
@@ -67,7 +80,7 @@ const datedAtStart = (records: Aircraft[]) => ({
 });
 const feedRows = (records: Aircraft[]) => toFeedRows(records, datedAtStart(records)).rows;
 
-const testDb = (): Database => Database.deserialize(buildFeedDb(feedRows([make('1', 'a1b2c3')])));
+const testDb = (): DatabaseSync => open(buildFeedDb(feedRows([make('1', 'a1b2c3')])));
 
 const post = (token: string | null, body: unknown): Request =>
   new Request('https://feed.local/feed', {
@@ -128,7 +141,7 @@ describe('serveRequest', () => {
   // real feed DB catches the two drifting apart, which comparing a function to itself cannot.
   it('finds every stored registration by any punctuation of the same mark', async () => {
     const stored = ['C-FABC', 'LY-AYP', 'N12345', 'VH-XYZ'];
-    const db = Database.deserialize(
+    const db = open(
       buildFeedDb(
         feedRows(
           stored.map((registration, i) => ({ ...make(String(i), `a1b2c${i}`), registration }))
@@ -216,6 +229,27 @@ describe('serveRequest', () => {
     expect(await res.json()).toEqual({ error: 'request body too large' });
   });
 
+  it.each([
+    ['a chunk that is not bytes', (c: ReadableStreamDefaultController) => c.enqueue('text')],
+    ['a stream that errors', (c: ReadableStreamDefaultController) => c.error(new Error('reset'))],
+  ])('500s %s', async (_label, start) => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const res = await withDb(
+        new Request('https://feed.local/feed', {
+          method: 'POST',
+          headers: { authorization: 'Bearer secret' },
+          body: new ReadableStream({ start }),
+          duplex: 'half',
+        })
+      );
+
+      expect(res.status).toBe(500);
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
   it('413s a streamed body that exceeds the byte cap without a content-length header', async () => {
     const req = new Request('https://feed.local/feed', {
       method: 'POST',
@@ -229,6 +263,29 @@ describe('serveRequest', () => {
     expect(await res.json()).toEqual({ error: 'request body too large' });
   });
 
+  it('gives up on an over-cap stream that never ends', async () => {
+    const cancel = vi.fn();
+    const chunk = new Uint8Array(64 * 1024);
+    const req = new Request('https://feed.local/feed', {
+      method: 'POST',
+      headers: { authorization: 'Bearer secret' },
+      // Yields to the event loop so a lost bound times out instead of starving the timer.
+      body: new ReadableStream({
+        pull: async (c) => {
+          await new Promise((resolve) => setImmediate(resolve));
+          c.enqueue(chunk);
+        },
+        cancel,
+      }),
+      duplex: 'half',
+    });
+
+    const res = await withDb(req);
+
+    expect(res.status).toBe(413);
+    expect(cancel).toHaveBeenCalled();
+  });
+
   it('405s a GET', async () => {
     const req = new Request('https://feed.local/feed', {
       method: 'GET',
@@ -237,4 +294,90 @@ describe('serveRequest', () => {
     const res = await withDb(req);
     expect(res.status).toBe(405);
   });
+});
+
+// Through a real socket: the adapter builds the Request and owns the unread-body cleanup.
+describe('createFeedServer', () => {
+  const listen = async (checkLimit = () => Promise.resolve(true)) => {
+    const db = testDb();
+    const server = createFeedServer('secret', checkLimit, makeRunQuery(db));
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address() as AddressInfo;
+    const close = () => {
+      server.close();
+      db.close();
+    };
+    return { port, url: `http://127.0.0.1:${port}`, close };
+  };
+  const auth = { authorization: 'Bearer secret' };
+
+  it('answers a lookup', async () => {
+    const { url, close } = await listen();
+    try {
+      const res = await fetch(`${url}/feed`, {
+        method: 'POST',
+        headers: auth,
+        body: JSON.stringify({ hexes: ['a1b2c3'] }),
+      });
+
+      expect(res.status).toBe(200);
+      expect(Object.keys((await res.json()) as object)).toContain('a1b2c3');
+    } finally {
+      close();
+    }
+  });
+
+  it('413s a streamed body over the cap that declares no length', async () => {
+    const { url, close } = await listen();
+    try {
+      const res = await fetch(`${url}/feed`, {
+        method: 'POST',
+        headers: auth,
+        body: new Blob(['x'.repeat(256 * 1024)]).stream(),
+        duplex: 'half',
+      });
+
+      expect(res.status).toBe(413);
+      expect(await res.json()).toEqual({ error: 'request body too large' });
+    } finally {
+      close();
+    }
+  });
+
+  // A raw socket: fetch would hide whether the connection survived to the second response.
+  const size = 2 * 1024 * 1024;
+  const body = 'x'.repeat(size);
+  const declared = `Content-Length: ${size}\r\n\r\n${body}`;
+  const chunked = `Transfer-Encoding: chunked\r\n\r\n${size.toString(16)}\r\n${body}\r\n0\r\n\r\n`;
+  const bearer = 'Authorization: Bearer secret\r\n';
+
+  it.each([
+    ['refused without a token', '', declared, 401],
+    ['refused on its declared length', bearer, declared, 413],
+    ['cut off at the cap mid-stream', bearer, chunked, 413],
+  ])(
+    'answers the next request after a 2 MB body was %s',
+    async (_label, header, payload, status) => {
+      const { port, close } = await listen();
+      const socket = connect(port);
+      try {
+        let received = '';
+        const both = new Promise<void>((resolve, reject) => {
+          socket.on('error', reject);
+          socket.on('data', (chunk) => {
+            received += String(chunk);
+            if (received.includes('HTTP/1.1 405')) resolve();
+          });
+        });
+        socket.write(`POST /feed HTTP/1.1\r\nHost: x\r\n${header}${payload}`);
+        socket.write('GET /feed HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer secret\r\n\r\n');
+        await both;
+
+        expect(received).toContain(`HTTP/1.1 ${status}`);
+      } finally {
+        socket.destroy();
+        close();
+      }
+    }
+  );
 });

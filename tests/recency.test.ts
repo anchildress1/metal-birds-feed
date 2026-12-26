@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it } from 'vitest';
 import { RECENCY_DATE_FIELDS, latestKnownDate } from '../src/recency.js';
 import type { Aircraft } from '../src/schema.js';
 

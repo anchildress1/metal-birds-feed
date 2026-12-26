@@ -1,49 +1,69 @@
-import { describe, it, expect, mock, spyOn, beforeEach, afterEach } from 'bun:test';
-import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { SourceConfig } from '../src/types/config.js';
 import type { Aircraft } from '../src/schema.js';
 import type { SourceState } from '../src/cadence.js';
 import { DB_SCHEMA_VERSION } from '../src/db.js';
-import { isArtifactCaughtUp } from '../src/writer.js';
 
 const REAL_FETCH = globalThis.fetch;
 const setFetch = (fn: unknown): void => {
   globalThis.fetch = fn as typeof globalThis.fetch;
 };
 
-const mockLoadSourceConfig = mock();
-const mockDownload = mock();
-const mockFetchPublishedTotal = mock();
-const mockMapRows = mock();
-const mockR2Write = mock();
-const mockR2Constructor = mock();
-const mockReadState = mock();
-const mockWriteState = mock();
-const mockReadArtifactHeader = mock();
-const mockFeedRowsExist = mock();
-const mockWriteFeedRows = mock();
-const mockReadFeedRows = mock();
-const mockReadDeployedFeedHash = mock();
-const mockReadDrop = mock();
-const mockPdfExtractionCache = mock();
-const mockWriteDeployedFeedHash = mock();
-const mockLog = mock();
-const mockLocalizeRecords = mock();
+const {
+  mockLoadSourceConfig,
+  mockDownload,
+  mockFetchPublishedTotal,
+  mockMapRows,
+  mockR2Write,
+  mockR2Constructor,
+  mockReadState,
+  mockWriteState,
+  mockReadArtifactHeader,
+  mockFeedRowsExist,
+  mockWriteFeedRows,
+  mockReadFeedRows,
+  mockReadDeployedFeedHash,
+  mockReadDrop,
+  mockPdfExtractionCache,
+  mockWriteDeployedFeedHash,
+  mockLog,
+  mockLocalizeRecords,
+} = vi.hoisted(() => ({
+  mockLoadSourceConfig: vi.fn(),
+  mockDownload: vi.fn(),
+  mockFetchPublishedTotal: vi.fn(),
+  mockMapRows: vi.fn(),
+  mockR2Write: vi.fn(),
+  mockR2Constructor: vi.fn(),
+  mockReadState: vi.fn(),
+  mockWriteState: vi.fn(),
+  mockReadArtifactHeader: vi.fn(),
+  mockFeedRowsExist: vi.fn(),
+  mockWriteFeedRows: vi.fn(),
+  mockReadFeedRows: vi.fn(),
+  mockReadDeployedFeedHash: vi.fn(),
+  mockReadDrop: vi.fn(),
+  mockPdfExtractionCache: vi.fn(),
+  mockWriteDeployedFeedHash: vi.fn(),
+  mockLog: vi.fn(),
+  mockLocalizeRecords: vi.fn(),
+}));
 
-void mock.module('../src/config/loader.js', () => ({ loadSourceConfig: mockLoadSourceConfig }));
-void mock.module('../src/downloader.js', () => ({
+vi.mock('../src/config/loader.js', () => ({ loadSourceConfig: mockLoadSourceConfig }));
+vi.mock('../src/downloader.js', () => ({
   download: mockDownload,
   fetchPublishedTotal: mockFetchPublishedTotal,
 }));
-void mock.module('../src/engine.js', () => ({ mapRows: mockMapRows }));
-void mock.module('../src/localize/localize.js', () => ({ localizeRecords: mockLocalizeRecords }));
-void mock.module('../src/logger.js', () => ({
+vi.mock('../src/engine.js', () => ({ mapRows: mockMapRows }));
+vi.mock('../src/localize/localize.js', () => ({ localizeRecords: mockLocalizeRecords }));
+vi.mock('../src/logger.js', () => ({
   log: mockLog,
   errorMessage: (err: unknown) => (err instanceof Error ? err.message : String(err)),
 }));
-void mock.module('../src/writer.js', () => ({
+vi.mock('../src/writer.js', async (importOriginal) => ({
   R2ArtifactWriter: class {
     constructor(...args: unknown[]) {
       mockR2Constructor(...args);
@@ -66,7 +86,8 @@ void mock.module('../src/writer.js', () => ({
   MIN_RETAIN_RATIO: 0.5,
   // The real implementation, not a mock — it's pure logic pipeline.ts's cadence gate depends on,
   // and exercising it for real is what the cadence-gate tests below actually verify.
-  isArtifactCaughtUp,
+  isArtifactCaughtUp: (await importOriginal<typeof import('../src/writer.js')>())
+    .isArtifactCaughtUp,
 }));
 
 const { main, evaluatePausedStaleness, run, writeDiscoveredSources } =
@@ -285,7 +306,7 @@ describe('run', () => {
   });
 
   it("hands the engine the writer's extraction cache for the source", async () => {
-    const cache = { read: mock(), write: mock() };
+    const cache = { read: vi.fn(), write: vi.fn() };
     mockPdfExtractionCache.mockReturnValue(cache);
 
     await run('hr-ccaa');
@@ -812,7 +833,7 @@ describe('main', () => {
           ? Promise.reject(new Error('register 404'))
           : Promise.resolve(new Map([['master', Buffer.from('')]]))
       );
-      const exitSpy = spyOn(process, 'exit').mockImplementation(() => undefined as never);
+      const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);
       try {
         await main();
         expect(exitSpy).toHaveBeenCalledWith(1);
@@ -854,7 +875,8 @@ describe('main', () => {
           : null
       )
     );
-    const fetchMock = mock()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve([]) })
       .mockResolvedValueOnce({ ok: true });
     setFetch(fetchMock);
@@ -864,7 +886,8 @@ describe('main', () => {
     expect(mockDownload.mock.calls).toHaveLength(0);
     const [[, createCall]] = [fetchMock.mock.calls[1]] as [[string, RequestInit]];
     const body = JSON.parse(createCall.body as string) as { title: string };
-    expect(body.title).toStartWith(`[staleness] ${parked} `);
+    const prefix = `[staleness] ${parked} `;
+    expect(body.title.slice(0, prefix.length)).toBe(prefix);
   });
 
   it('closes the issue of a paused source back within its threshold', async () => {
@@ -886,7 +909,8 @@ describe('main', () => {
           : null
       )
     );
-    const fetchMock = mock()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce({
         ok: true,
         json: () =>
@@ -917,11 +941,12 @@ describe('main', () => {
       content_hash: HASH64,
     });
     mockDownload.mockRejectedValue(new Error('unable to verify the first certificate'));
-    const fetchMock = mock()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve([]) })
       .mockResolvedValueOnce({ ok: true });
     setFetch(fetchMock);
-    const exitSpy = spyOn(process, 'exit').mockImplementation(() => undefined as never);
+    const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);
 
     try {
       await main();
@@ -946,12 +971,13 @@ describe('main', () => {
       content_hash: HASH64,
     });
     mockDownload.mockRejectedValue(new Error('register 404'));
-    const fetchMock = mock()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve([]) })
       .mockResolvedValueOnce({ ok: true });
     setFetch(fetchMock);
     // main() exits non-zero on a failed source; stub it so the runner survives to assert.
-    const exitSpy = spyOn(process, 'exit').mockImplementation(() => undefined as never);
+    const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);
 
     try {
       await main();
@@ -997,9 +1023,9 @@ describe('main', () => {
     process.env['GITHUB_TOKEN'] = 'token';
     process.env['GITHUB_REPOSITORY'] = 'owner/repo';
     process.env['REFRESH_SOURCE'] = '../../etc/passwd';
-    const fetchMock = mock().mockResolvedValue({ ok: true, json: () => Promise.resolve([]) });
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve([]) });
     setFetch(fetchMock);
-    const exitSpy = spyOn(process, 'exit').mockImplementation(() => undefined as never);
+    const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);
 
     try {
       await main();
@@ -1026,7 +1052,8 @@ describe('main', () => {
       record_count: 0,
       content_hash: 'h',
     });
-    const fetchMock = mock()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve([]) }) // list open issues
       .mockResolvedValueOnce({ ok: true }); // create issue
     setFetch(fetchMock);
@@ -1052,7 +1079,8 @@ describe('main', () => {
       last_content_change: 'not-a-valid-date',
     });
     mockR2Write.mockResolvedValueOnce({ changed: false, record_count: 0, content_hash: 'h' });
-    const fetchMock = mock()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve([]) })
       .mockResolvedValueOnce({ ok: true });
     setFetch(fetchMock);
@@ -1082,7 +1110,8 @@ describe('main', () => {
       last_content_change: oldChange,
       content_hash: HASH64,
     });
-    const fetchMock = mock()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve([]) }) // list open issues
       .mockResolvedValueOnce({ ok: true }); // create issue
     setFetch(fetchMock);
@@ -1108,7 +1137,8 @@ describe('main', () => {
       last_content_change: new Date(Date.now() - 25 * 86_400_000).toISOString(),
       content_hash: HASH64,
     });
-    const fetchMock = mock()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve([]) }) // list open issues
       .mockResolvedValueOnce({ ok: true }); // create issue
     setFetch(fetchMock);
@@ -1137,7 +1167,7 @@ describe('main', () => {
       last_content_change: oldChange,
       content_hash: HASH64,
     });
-    const fetchMock = mock().mockResolvedValueOnce({ ok: false, status: 500 });
+    const fetchMock = vi.fn().mockResolvedValueOnce({ ok: false, status: 500 });
     setFetch(fetchMock);
 
     await main();
@@ -1163,7 +1193,8 @@ describe('main', () => {
       last_content_change: oldChange,
       content_hash: HASH64,
     });
-    const fetchMock = mock()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve([]) }) // list open issues
       .mockResolvedValueOnce({ ok: false, status: 422 }); // create issue
     setFetch(fetchMock);
@@ -1190,7 +1221,8 @@ describe('main', () => {
       last_content_change: oldChange,
       content_hash: HASH64,
     });
-    const fetchMock = mock()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve([]) })
       .mockRejectedValueOnce(new Error('socket reset'));
     setFetch(fetchMock);
@@ -1219,7 +1251,8 @@ describe('main', () => {
       record_count: 1,
       content_hash: 'h',
     });
-    const fetchMock = mock()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce({
         ok: true,
         json: () =>
@@ -1248,7 +1281,8 @@ describe('main', () => {
       last_content_change: recent,
       content_hash: HASH64,
     });
-    const fetchMock = mock()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce({
         ok: true,
         json: () =>
@@ -1277,7 +1311,7 @@ describe('main', () => {
       content_hash: HASH64,
     });
     mockR2Write.mockResolvedValueOnce({ changed: false, record_count: 1, content_hash: 'h' });
-    const fetchMock = mock().mockResolvedValue({
+    const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       json: () =>
         Promise.resolve([{ number: 7, title: '[staleness] faa has not updated in 60 days' }]),
@@ -1307,7 +1341,8 @@ describe('main', () => {
       record_count: 1,
       content_hash: 'h',
     });
-    const fetchMock = mock()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce({
         ok: true,
         json: () =>
@@ -1343,7 +1378,7 @@ describe('main', () => {
       record_count: 1,
       content_hash: 'h',
     });
-    const fetchMock = mock().mockRejectedValueOnce(new Error('DNS failure'));
+    const fetchMock = vi.fn().mockRejectedValueOnce(new Error('DNS failure'));
     setFetch(fetchMock);
 
     await main();
@@ -1371,7 +1406,7 @@ describe('main', () => {
       record_count: 1,
       content_hash: 'h',
     });
-    const fetchMock = mock().mockResolvedValueOnce({
+    const fetchMock = vi.fn().mockResolvedValueOnce({
       ok: true,
       // Only a sibling source's issue is open; `faa` must not match `faa-uas`.
       json: () =>
@@ -1390,7 +1425,7 @@ describe('main', () => {
     process.env['GITHUB_TOKEN'] = 'token';
     process.env['GITHUB_REPOSITORY'] = 'owner/repo';
     process.env['REFRESH_SOURCE'] = 'faa';
-    const fetchMock = mock();
+    const fetchMock = vi.fn();
     setFetch(fetchMock);
 
     await main();
@@ -1402,7 +1437,7 @@ describe('main', () => {
     process.env['DRY_RUN'] = 'false';
     process.env['REFRESH_SOURCE'] = 'faa';
     mockDownload.mockRejectedValueOnce(new Error('network timeout'));
-    const exitSpy = spyOn(process, 'exit').mockImplementation(() => undefined as never);
+    const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);
 
     try {
       await main();
@@ -1424,7 +1459,7 @@ describe('main', () => {
     const summaryPath = join(tmpdir(), `mbf-summary-${Date.now()}.md`);
     process.env['GITHUB_STEP_SUMMARY'] = summaryPath;
     mockDownload.mockRejectedValueOnce(new Error('We encountered an internal error.'));
-    const exitSpy = spyOn(process, 'exit').mockImplementation(() => undefined as never);
+    const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);
 
     try {
       await main();
@@ -1446,7 +1481,7 @@ describe('main', () => {
     const summaryPath = join(tmpdir(), `mbf-summary-escape-${process.pid}.md`);
     process.env['GITHUB_STEP_SUMMARY'] = summaryPath;
     mockDownload.mockRejectedValueOnce(new Error('a|b\nc'));
-    const exitSpy = spyOn(process, 'exit').mockImplementation(() => undefined as never);
+    const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);
 
     try {
       await main();
@@ -1500,7 +1535,7 @@ describe('main', () => {
       record_count: 1,
       content_hash: 'h',
     });
-    const fetchMock = mock().mockResolvedValueOnce({ ok: false, status: 403 });
+    const fetchMock = vi.fn().mockResolvedValueOnce({ ok: false, status: 403 });
     setFetch(fetchMock);
 
     await main();
@@ -1515,7 +1550,7 @@ describe('main', () => {
 
   it('does not mutate GitHub staleness issues during dry-run', async () => {
     const staleTimestamp = new Date(Date.now() - 60 * 86_400_000).toISOString();
-    const fetchMock = mock();
+    const fetchMock = vi.fn();
     setFetch(fetchMock);
     process.env['REFRESH_SOURCE'] = 'faa';
     process.env['GITHUB_TOKEN'] = 'token';
@@ -1537,7 +1572,9 @@ describe('main', () => {
   });
 
   it('publishes every configured source when REFRESH_SOURCE narrows the refresh', async () => {
-    const outputPath = join('tests', `.feed-${process.pid}.sqlite`);
+    // Own directory: test files run in parallel, and feed-publish.test.ts sweeps `tests/.feed-*`.
+    const outputDir = mkdtempSync(join('tests', '.pipeline-'));
+    const outputPath = join(outputDir, 'feed.sqlite');
     process.env['DRY_RUN'] = 'false';
     process.env['REFRESH_SOURCE'] = 'faa';
     process.env['MBF_FEED_DB_OUT'] = outputPath;
@@ -1554,7 +1591,7 @@ describe('main', () => {
       expect(mockReadFeedRows.mock.calls.map((call) => String(call[0]))).toEqual(expectedSources);
       expect(readFileSync(outputPath).subarray(0, 6).toString()).toBe('SQLite');
     } finally {
-      rmSync(outputPath, { force: true });
+      rmSync(outputDir, { recursive: true, force: true });
     }
   });
 });

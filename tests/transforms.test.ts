@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'bun:test';
+import { describe, it, expect } from 'vitest';
 import { applyScalar, applyArray, applyCompound } from '../src/transforms.js';
 
 describe('applyScalar', () => {
@@ -80,7 +80,7 @@ describe('applyScalar', () => {
       expect(applyScalar('date_yyyymmdd_or_null', '20230231')).toBeNull());
     it('handles whitespace', () =>
       expect(applyScalar('date_yyyymmdd_or_null', ' 20231015 ')).toBe('2023-10-15'));
-    it.each(['20230015', '20230100'])('returns null for the zero month or day in %p', (value) =>
+    it.each(['20230015', '20230100'])('returns null for the zero month or day in %j', (value) =>
       expect(applyScalar('date_yyyymmdd_or_null', value)).toBeNull()
     );
   });
@@ -180,7 +180,7 @@ describe('applyScalar', () => {
     it('returns null for blank', () =>
       expect(applyScalar('tc_full_registration', '   ')).toBeNull());
     it('returns null for empty', () => expect(applyScalar('tc_full_registration', '')).toBeNull());
-    it.each(['A', 'AB', 'ABCDE'])('returns null for a %p mark of an impossible length', (mark) =>
+    it.each(['A', 'AB', 'ABCDE'])('returns null for a %j mark of an impossible length', (mark) =>
       expect(applyScalar('tc_full_registration', mark)).toBeNull()
     );
   });
@@ -208,7 +208,7 @@ describe('applyScalar', () => {
       '2016-02-09 12junk',
       '2016-02-09T',
       '2016-02-09T05:00:00Zjunk',
-    ])('returns null for a valid date followed by %p', (v) => {
+    ])('returns null for a valid date followed by %j', (v) => {
       expect(applyScalar('iso_date_only_or_null', v)).toBeNull();
       expect(applyScalar('iso_year_or_null', v)).toBeNull();
     });
@@ -218,16 +218,16 @@ describe('applyScalar', () => {
       '2016-02-09 05:00:00',
       '2016-02-09T05:00',
       '2016-02-09T05:00:00+02:00',
-    ])('keeps the calendar date of %p', (v) =>
+    ])('keeps the calendar date of %j', (v) =>
       expect(applyScalar('iso_date_only_or_null', v)).toBe('2016-02-09')
     );
   });
 
   describe('numeric transforms reject non-decimal forms', () => {
-    it.each(['0x10', '0b11', 'Infinity', '1,800', '2x'] as const)('int_or_null rejects %p', (v) =>
+    it.each(['0x10', '0b11', 'Infinity', '1,800', '2x'] as const)('int_or_null rejects %j', (v) =>
       expect(applyScalar('int_or_null', v)).toBeNull()
     );
-    it.each(['0x10', 'NaN'] as const)('float_or_null rejects %p', (v) =>
+    it.each(['0x10', 'NaN'] as const)('float_or_null rejects %j', (v) =>
       expect(applyScalar('float_or_null', v)).toBeNull()
     );
     it('excel_serial_year_or_null rejects hex', () =>
@@ -1194,7 +1194,7 @@ describe('hr_ccaa_owner_country', () => {
   it('normalizes a wrapped country name before mapping it', () =>
     expect(run('1 Example Street, Republika\nIrska')).toBe('IE'));
 
-  it.each(['10 000 Zagreb', 'Dublin 15', ''])('drops a non-country address tail %p', (value) =>
+  it.each(['10 000 Zagreb', 'Dublin 15', ''])('drops a non-country address tail %j', (value) =>
     expect(run(`1 Example Street, ${value}`)).toBeNull()
   );
 });
@@ -1323,7 +1323,7 @@ describe('hu_kh_registration', () => {
     ['HA -MEI', 'HA-MEI'],
     ['HA - 742', 'HA-742'],
     ['HA- 4004', 'HA-4004'],
-  ])('strips the stray internal spaces the glyph runs introduce in %p', (value, expected) =>
+  ])('strips the stray internal spaces the glyph runs introduce in %j', (value, expected) =>
     expect(run(value)).toBe(expected)
   );
   it('keeps a 4-character suffix (gliders and balloons carry one)', () =>
@@ -1360,7 +1360,7 @@ describe('hu_kh_date_or_null', () => {
   it('expands a two-digit year at or above the pivot into the 1900s', () =>
     expect(run('80.12.31')).toBe('1980-12-31'));
   it.each(['202.05.26', '2024.0713', 'T010.11.02', 'VÉGRH-IG', 'Végrehajt.', '-', ''])(
-    'returns null for the non-date %p the register prints in these columns',
+    'returns null for the non-date %j the register prints in these columns',
     (value) => expect(run(value)).toBeNull()
   );
   it('returns null for an impossible calendar date', () => expect(run('2022.02.30')).toBeNull());
@@ -1382,11 +1382,11 @@ describe('hu_kh_party_kind', () => {
     'Beispiel GmbH',
     'Example Inc',
     'MAM AIRCRAFT LEASING DESIGNATED ACTIVITY COMPANY',
-  ])('classifies the joint-stock or foreign corporate form %p as corporation', (value) =>
+  ])('classifies the joint-stock or foreign corporate form %j as corporation', (value) =>
     expect(run(value)).toBe('corporation')
   );
   it.each(['PÉLDA Bt.', 'PÉLDA KKT'])(
-    'classifies the partnership form %p as partnership',
+    'classifies the partnership form %j as partnership',
     (value) => expect(run(value)).toBe('partnership')
   );
   it.each([
@@ -1396,11 +1396,11 @@ describe('hu_kh_party_kind', () => {
     'PÉLDA SZÖVETKEZET',
     'PÉLDA ALAPÍTVÁNY',
     'AERO-WASP LÉGISZOLGÁLTATÓ EGYÉNI CÉG',
-  ])('classifies the association-style form %p as other', (value) =>
+  ])('classifies the association-style form %j as other', (value) =>
     expect(run(value)).toBe('other')
   );
   it.each(['ORSZÁGOS RENDŐR-FŐKAPITÁNYSÁG', 'MAGYAR ÁLLAM', 'PÉLDA MINISZTÉRIUM'])(
-    'classifies the state body %p as government',
+    'classifies the state body %j as government',
     (value) => expect(run(value)).toBe('government')
   );
   it('classifies a Honvéd flying club as an association, not as government', () =>
@@ -1409,7 +1409,7 @@ describe('hu_kh_party_kind', () => {
     'Dr. Kalmár Sándor Flóris( 1/3); Dr. Barla-Szabó István (2/3)',
     'MARTIN HEGER (99%) ; AVIA-RENT KFT (1%)',
     'TURCSÁN RÓBERT 50%; HARSFALVI PÉTER 50%',
-  ])('classifies the shared ownership %p as co-owner', (value) =>
+  ])('classifies the shared ownership %j as co-owner', (value) =>
     expect(run(value)).toBe('co-owner')
   );
   it('classifies an egyéni vállalkozó (sole trader) as individual', () =>
@@ -1435,7 +1435,7 @@ describe('hu_kh_party_kind', () => {
     expect(run('PÉLDA KKT')).toBe('partnership');
   });
   it.each(['HRUBOS ATTILA RAJMUND', 'BANK OF UTAH', 'MAGYAR MŰSZAKI ÉS KÖZLEKEDÉSI MÚZEUM'])(
-    'leaves %p unclassified rather than guessing individual',
+    'leaves %j unclassified rather than guessing individual',
     (value) => expect(run(value)).toBeNull()
   );
   it('returns null for an empty cell', () => expect(run('')).toBeNull());
@@ -1445,12 +1445,12 @@ describe('hu_kh_year_range_or_null', () => {
   const run = (v: string): string | null => applyScalar('hu_kh_year_range_or_null', v);
 
   it.each(['1957/58', '1959-61', '1955/200', '1957 / 58', '1957/8', '1999/00'])(
-    'keeps the published span %p verbatim',
+    'keeps the published span %j verbatim',
     (value) => expect(run(value)).toBe(value)
   );
   it('keeps the trailing dot the register adds to some year cells, verbatim', () =>
     expect(run('1957/58.')).toBe('1957/58.'));
-  it.each(['2016', '2019.', '', 'n/a'])('returns null for %p, which is not a span', (value) =>
+  it.each(['2016', '2019.', '', 'n/a'])('returns null for %j, which is not a span', (value) =>
     expect(run(value)).toBeNull()
   );
   it('returns null for a date that happens to contain a slash', () =>

@@ -1,4 +1,4 @@
-import { Database } from 'bun:sqlite';
+import { DatabaseSync } from 'node:sqlite';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { Aircraft } from './schema.js';
@@ -397,22 +397,21 @@ const assertUniqueKeys = (rows: FeedRow[], column: 'registration_key' | 'icao_he
 export const buildFeedDb = (rows: FeedRow[]): Uint8Array => {
   assertUniqueKeys(rows, 'registration_key');
   assertUniqueKeys(rows, 'icao_hex');
-  const db = new Database(':memory:');
+  const db = new DatabaseSync(':memory:');
   try {
-    db.run('PRAGMA journal_mode = OFF');
-    db.run(`PRAGMA user_version = ${FEED_DB_VERSION}`);
-    db.run(DDL);
-    db.run('CREATE INDEX idx_feed_country ON feed (country)');
+    db.exec('PRAGMA journal_mode = OFF');
+    db.exec(`PRAGMA user_version = ${FEED_DB_VERSION}`);
+    db.exec(DDL);
+    db.exec('CREATE INDEX idx_feed_country ON feed (country)');
     // Unique: NULLs never collide, so hex-less rows and cleared marks coexist.
-    db.run('CREATE UNIQUE INDEX idx_feed_icao_hex ON feed (icao_hex)');
-    db.run('CREATE UNIQUE INDEX idx_feed_registration_key ON feed (registration_key)');
+    db.exec('CREATE UNIQUE INDEX idx_feed_icao_hex ON feed (icao_hex)');
+    db.exec('CREATE UNIQUE INDEX idx_feed_registration_key ON feed (registration_key)');
     const insert = db.prepare(
       `INSERT OR REPLACE INTO feed (${COLUMNS.join(', ')}) VALUES (${COLUMNS.map(() => '?').join(', ')})`
     );
-    const insertAll = db.transaction((batch: FeedRow[]) => {
-      for (const row of batch) insert.run(...COLUMNS.map((c) => row[c]));
-    });
-    insertAll(rows);
+    db.exec('BEGIN');
+    for (const row of rows) insert.run(...COLUMNS.map((c) => row[c]));
+    db.exec('COMMIT');
     return db.serialize();
   } finally {
     db.close();

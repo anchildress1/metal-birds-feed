@@ -1,11 +1,11 @@
-// Pure request logic for the feed service, kept out of the Bun.serve runtime entry
-// (src/service/server.ts) so it typechecks, lints, and is unit-tested in the main Bun suite. The
+// Pure request logic for the feed service, kept out of the HTTP runtime entry
+// (src/service/server.ts) so it typechecks, lints, and is unit-tested in the main test suite. The
 // server injects a SQLite-backed RunQuery and the rate-limit CheckLimit; the decisions live here.
 
 import { createHash, timingSafeEqual } from 'node:crypto';
-import type { FeedRow } from '../feed-row.js';
-import { registrationKey, REGISTRATION_KEY_RE } from '../registration.js';
-import { attributionFor } from './attributions.js';
+import type { FeedRow } from '../feed-row.ts';
+import { registrationKey, REGISTRATION_KEY_RE } from '../registration.ts';
+import { attributionFor } from './attributions.ts';
 
 // Re-exported so the service + tests import the row shape from one place; the query is SELECT *, so
 // FeedRow is the single typed description of a returned row.
@@ -36,11 +36,11 @@ export interface RouteResult {
 }
 
 export class HttpError extends Error {
-  constructor(
-    readonly status: number,
-    message: string
-  ) {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
     super(message);
+    this.status = status;
   }
 }
 

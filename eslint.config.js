@@ -30,13 +30,5 @@ export default defineConfig(
     rules: {
       'sonarjs/cognitive-complexity': ['error', 15],
     },
-  },
-  {
-    // bun-types types expect().rejects/.resolves as sync Matchers returning void, so the
-    // runtime-required await on async assertions reads as await-of-non-thenable. Scoped off here.
-    files: ['tests/**/*.ts'],
-    rules: {
-      '@typescript-eslint/await-thenable': 'off',
-    },
   }
 );

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, spyOn, mock } from 'bun:test';
+import { describe, it, expect, beforeAll, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { TextDecoder } from 'node:util';
@@ -9,8 +9,8 @@ import type { PdfExtraction } from '../src/pdf/extract.js';
 import { recordedTableRows } from './pdf/recorded-extraction.js';
 
 // PDF fixtures map from their recorded Gemini responses; the text-layer mark check still runs live.
-const requestTableRows = mock(recordedTableRows);
-void mock.module('../src/pdf/gemini-table.js', () => ({
+const requestTableRows = vi.fn(recordedTableRows);
+vi.doMock('../src/pdf/gemini-table.js', () => ({
   requestTableRows,
   PDF_EXTRACT_FINGERPRINT: 'recorded',
 }));
@@ -951,7 +951,7 @@ describe('engine — negative and edge cases', () => {
     // 'valueOf' is an inherited Object.prototype member; without hasOwn the lookup returns that
     // function, owner.kind becomes a Function, and the row fails schema validation.
     const files = new Map([['primary', Buffer.from('ID,REG,KIND\n1,N1,valueOf\n', 'utf8')]]);
-    const logSpy = spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
       const { records: r, stats } = await mapRows(config, files);
       expect(stats.failed).toBe(0);
@@ -3210,7 +3210,7 @@ describe('CAAT Thailand fixture mapping (PDF)', () => {
   it("extracts through the caller's cache: stores every chunk, then maps from it with no call", async () => {
     const config = loadSourceConfig(TH_CONFIG);
     const files = new Map([['register', readFileSync(TH_PDF)]]);
-    const write = mock<(e: PdfExtraction) => Promise<void>>(() => Promise.resolve());
+    const write = vi.fn<(e: PdfExtraction) => Promise<void>>(() => Promise.resolve());
     await mapRows(config, files, undefined, { read: () => Promise.resolve(null), write });
     const stored = write.mock.calls[0][0];
     expect(Object.keys(stored.entries)).toHaveLength(1);
@@ -4633,7 +4633,7 @@ describe('unmatched lookup reporting', () => {
   // A value is a property of the register; only the row count varies, and repeating the line buried the errors.
   it('reports one line per distinct unmatched value, carrying the row count', async () => {
     const rows = ['ID,REG,KIND', '1,N1,Mystery', '2,N2,Mystery', '3,N3,Mystery', '4,N4,Other'];
-    const logSpy = spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
       await mapRows(config, new Map([['f', Buffer.from(rows.join('\n'))]]));
       const lines = logSpy.mock.calls
@@ -4651,7 +4651,7 @@ describe('unmatched lookup reporting', () => {
     const rows = ['ID,REG,KIND', '1,N1,Mystery'];
     const buf = new Map([['f', Buffer.from(rows.join('\n'))]]);
     await mapRows(config, buf);
-    const logSpy = spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
       await mapRows(config, buf);
       const line = logSpy.mock.calls
@@ -4673,7 +4673,7 @@ describe('unmatched lookup reporting', () => {
       record_count: { pattern: 'TOTAL=(\\d+)' },
     } as typeof config;
     const rows = ['ID,REG,KIND,NOTE', '1,N1,Mystery,TOTAL=99'];
-    const logSpy = spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
       await expect(
         mapRows(counted, new Map([['f', Buffer.from(rows.join('\n'))]]))
@@ -4791,7 +4791,7 @@ describe('date rejection ratio guard', () => {
   });
 
   it('nulls a minority of rejected cells, ignoring default, and warns once with counts', async () => {
-    const logSpy = spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
       const { records, stats } = await run([
         'junk',
@@ -4819,7 +4819,7 @@ describe('date rejection ratio guard', () => {
   });
 
   it('counts neither blank nor null_values cells', async () => {
-    const logSpy = spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
       // Counting the blanks would put the rejection under half and hide it as a warn.
       await expect(run(['junk', '', '  ', 'NONE', 'NONE'])).rejects.toThrow(/rejected 1 of 1/);
@@ -4833,7 +4833,7 @@ describe('date rejection ratio guard', () => {
   });
 
   it('leaves a non-date transform returning null alone', async () => {
-    const logSpy = spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
       const { records, stats } = await run(['03/09/2001'], 'unknown');
       expect(stats.failed).toBe(0);
@@ -4901,7 +4901,7 @@ describe('latest_snapshot_by', () => {
   });
 
   it('reports what it dropped', async () => {
-    const logSpy = spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
       await parse(['ID,REG,ST,PUB', '1,N1,A,2025-04-29', '2,N2,A,2026-03-09']);
       const line = logSpy.mock.calls
@@ -5027,7 +5027,7 @@ describe('Közlekedési Hatóság Hungary fixture mapping (PDF)', () => {
 
   beforeAll(async () => {
     const config = loadSourceConfig(HU_CONFIG);
-    const logSpy = spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
       const result = await mapPdf(config, new Map([['register', readFileSync(HU_PDF)]]));
       huRecords = result.records;

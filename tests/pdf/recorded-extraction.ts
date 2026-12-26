@@ -6,7 +6,7 @@ import { splitPdf } from '../../src/pdf/chunks.js';
 const FIXTURES = resolve(import.meta.dirname, '..', '..', 'fixtures');
 const sha = (b: Buffer): string => createHash('sha256').update(b).digest('hex');
 
-// Built lazily: a top-level await races Bun's mock.module evaluation.
+// Built lazily: splitPdf may be mocked by the importing test, so it must not run at import time.
 const loadRecorded = async (): Promise<Map<string, unknown>> => {
   const recorded = new Map<string, unknown>();
   await Promise.all(

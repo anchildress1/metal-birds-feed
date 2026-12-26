@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'bun:test';
+import { describe, it, expect } from 'vitest';
 import { PDFDocument } from 'pdf-lib';
 import { PAGES_PER_CHUNK, splitPdf } from '../../src/pdf/chunks.js';
 

@@ -1,4 +1,4 @@
-import { TextDecoder } from 'node:util';
+import { isDeepStrictEqual, TextDecoder } from 'node:util';
 import type {
   SourceConfig,
   FieldMapping,
@@ -403,7 +403,7 @@ const collectDiffPaths = (a: unknown, b: unknown, prefix: string, out: Set<strin
     const bv = (b as Record<string, unknown> | undefined)?.[key];
     const path = prefix ? `${prefix}.${key}` : key;
     if (isLeaf(av) || isLeaf(bv)) {
-      if (!Bun.deepEquals(av, bv)) out.add(path);
+      if (!isDeepStrictEqual(av, bv)) out.add(path);
     } else collectDiffPaths(av, bv, path, out);
   }
 };
@@ -493,7 +493,7 @@ function resolveCollision(ctx: CollisionContext): RowOutcome {
 
   // Raw rows can differ in an unmapped field (e.g. ANAC OPERADORES UF) yet map to the identical
   // record; check the mapped record before recency, which would fail on a non-collision.
-  if (Bun.deepEquals(candidate, incumbent)) {
+  if (isDeepStrictEqual(candidate, incumbent)) {
     log('warn', 'map_skip', {
       ...logCtx,
       reason:
@@ -572,7 +572,7 @@ function mapRow(row: Row, i: number, missingIdSkipped: number, ctx: MapRowContex
 
   // Byte-identical re-publish (e.g. ANAC's RAB ships some marks twice) — skip.
   const priorRow = seenRows.get(rawId);
-  if (priorRow && Bun.deepEquals(priorRow, merged)) {
+  if (priorRow && isDeepStrictEqual(priorRow, merged)) {
     log('warn', 'map_skip', {
       source: config.id,
       row: i + 2,
@@ -632,7 +632,7 @@ function resolveJoinGroup(config: SourceConfig, join: JoinConfig, key: string, g
 
   const merge = join.merge_duplicates;
   if (!merge) {
-    if (group.some((row) => !Bun.deepEquals(first, row)))
+    if (group.some((row) => !isDeepStrictEqual(first, row)))
       throw new Error(
         `Source "${config.id}": join "${join.name}" has conflicting duplicate key "${key}"`
       );

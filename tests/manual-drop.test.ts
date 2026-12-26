@@ -1,24 +1,35 @@
-import { describe, it, expect, mock, beforeEach, afterEach } from 'bun:test';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import type { SourceConfig } from '../src/types/config.js';
 import type { SourceState } from '../src/cadence.js';
-import { assertRecordCountForWrite } from '../src/writer.js';
 
-const mockLoadSourceConfig = mock();
-const mockMapRows = mock();
-const mockWriteDrop = mock();
-const mockR2Constructor = mock();
-const mockReadState = mock();
-const mockPdfExtractionCache = mock();
+const {
+  mockLoadSourceConfig,
+  mockMapRows,
+  mockWriteDrop,
+  mockR2Constructor,
+  mockReadState,
+  mockPdfExtractionCache,
+  mockLog,
+} = vi.hoisted(() => ({
+  mockLoadSourceConfig: vi.fn(),
+  mockMapRows: vi.fn(),
+  mockWriteDrop: vi.fn(),
+  mockR2Constructor: vi.fn(),
+  mockReadState: vi.fn(),
+  mockPdfExtractionCache: vi.fn(),
+  mockLog: vi.fn<(level: string, event: string, ctx?: unknown) => void>(),
+}));
 
-void mock.module('../src/config/loader.js', () => ({ loadSourceConfig: mockLoadSourceConfig }));
-void mock.module('../src/engine.js', () => ({ mapRows: mockMapRows }));
-const mockLog = mock<(level: string, event: string, ctx?: unknown) => void>();
-void mock.module('../src/logger.js', () => ({ log: mockLog }));
-void mock.module('../src/writer.js', () => ({
-  assertRecordCountForWrite,
+vi.mock('../src/config/loader.js', () => ({ loadSourceConfig: mockLoadSourceConfig }));
+vi.mock('../src/engine.js', () => ({ mapRows: mockMapRows }));
+vi.mock('../src/logger.js', () => ({ log: mockLog }));
+vi.mock('../src/writer.js', async (importOriginal) => ({
+  // The real guard, so ingest is held to exactly what a refresh would accept.
+  assertRecordCountForWrite: (await importOriginal<typeof import('../src/writer.js')>())
+    .assertRecordCountForWrite,
   R2ArtifactWriter: class {
     constructor(...args: unknown[]) {
       mockR2Constructor(...args);
@@ -191,7 +202,7 @@ describe('ingest', () => {
   it.each([
     [true, 'drop_validated'],
     [false, 'drop_stored'],
-  ])('logs a dry-run=%p ingest as %s', async (dryRun, event) => {
+  ])('logs a dry-run=%s ingest as %s', async (dryRun, event) => {
     mockLog.mockClear();
     await ingest('th-caat', FILE, dryRun);
 

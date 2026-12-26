@@ -3,8 +3,12 @@
 /*
 !/Dockerfile
 !/feed.sqlite
+!/package.json
+!/pnpm-lock.yaml
+!/pnpm-workspace.yaml
 !/src/
 /src/*
 !/src/service/
+/src/service/node_modules/
 !/src/feed-row.ts
 !/src/registration.ts

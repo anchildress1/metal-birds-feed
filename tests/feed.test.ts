@@ -1,5 +1,5 @@
-import { describe, it, expect, spyOn } from 'bun:test';
-import { Database } from 'bun:sqlite';
+import { describe, it, expect, vi } from 'vitest';
+import { DatabaseSync } from 'node:sqlite';
 import type { Aircraft } from '../src/schema.js';
 import { registrationKey } from '../src/registration.js';
 import {
@@ -16,6 +16,12 @@ import {
   FEED_DB_VERSION,
 } from '../src/feed.js';
 import type { HistorySummary } from '../src/history.js';
+
+const open = (bytes: Uint8Array): DatabaseSync => {
+  const db = new DatabaseSync(':memory:');
+  db.deserialize(bytes);
+  return db;
+};
 
 // Every row predates history, so first_seen ranks nothing unless a test sets it.
 const NO_HISTORY: HistorySummary = { firstSeen: new Map(), start: '2026-01-01' };
@@ -336,7 +342,7 @@ describe('toFeedRows', () => {
     ).toThrow(/no first_seen for live row 1/));
 
   it('reports a dropped key rather than absorbing it', () => {
-    const logSpy = spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
       sliceRows([
         make('1', null, { registration: 'LY-AXX', model: 'AN-2' }),
@@ -574,14 +580,14 @@ describe('buildFeedDb', () => {
       make('1', 'a1b2c3', { year_manufactured: 1998, seats: 4, cruise_speed_ktas: 122 }),
       make('2', '4d5e6f', { registration: 'N2', country: 'US' }),
     ]);
-    const db = Database.deserialize(buildFeedDb(rows));
+    const db = open(buildFeedDb(rows));
     try {
-      const hit = db.query('SELECT * FROM feed WHERE icao_hex = ?').get('a1b2c3') as Record<
+      const hit = db.prepare('SELECT * FROM feed WHERE icao_hex = ?').get('a1b2c3') as Record<
         string,
         unknown
       >;
       expect(hit).toMatchObject({ registration: 'N1', year_manufactured: 1998, seats: 4 });
-      expect(db.query('SELECT count(*) AS n FROM feed').get()).toEqual({ n: 2 });
+      expect(db.prepare('SELECT count(*) AS n FROM feed').get()).toEqual({ n: 2 });
     } finally {
       db.close();
     }
@@ -592,10 +598,10 @@ describe('buildFeedDb', () => {
       sliceRows([make('1', 'a1b2c3', { country: 'US' })]),
       sliceRows([make('2', '4d5e6f', { country: 'CA', registration: 'C-2' })]),
     ]);
-    const db = Database.deserialize(buildFeedDb(rows));
+    const db = open(buildFeedDb(rows));
     try {
       const found = db
-        .query('SELECT icao_hex FROM feed WHERE icao_hex IN (?, ?)')
+        .prepare('SELECT icao_hex FROM feed WHERE icao_hex IN (?, ?)')
         .all('a1b2c3', '4d5e6f');
       expect(found).toHaveLength(2);
     } finally {
@@ -604,9 +610,9 @@ describe('buildFeedDb', () => {
   });
 
   it('builds an empty table from no rows', () => {
-    const db = Database.deserialize(buildFeedDb([]));
+    const db = open(buildFeedDb([]));
     try {
-      expect(db.query('SELECT count(*) AS n FROM feed').get()).toEqual({ n: 0 });
+      expect(db.prepare('SELECT count(*) AS n FROM feed').get()).toEqual({ n: 0 });
     } finally {
       db.close();
     }
@@ -622,14 +628,14 @@ describe('buildFeedDb', () => {
       sliceRows([make('3', 'a1b2c3', { registration: 'CC-ABC' })]),
       sliceRows([make('4', '4d5e6f', { registration: 'C-CABC' })]),
     ]);
-    const db = Database.deserialize(buildFeedDb(rows));
+    const db = open(buildFeedDb(rows));
     try {
-      expect(db.query('SELECT count(*) AS n FROM feed').get()).toEqual({ n: 4 });
-      expect(db.query('SELECT count(*) AS n FROM feed WHERE icao_hex IS NULL').get()).toEqual({
+      expect(db.prepare('SELECT count(*) AS n FROM feed').get()).toEqual({ n: 4 });
+      expect(db.prepare('SELECT count(*) AS n FROM feed WHERE icao_hex IS NULL').get()).toEqual({
         n: 2,
       });
       expect(
-        db.query('SELECT count(*) AS n FROM feed WHERE registration_key IS NULL').get()
+        db.prepare('SELECT count(*) AS n FROM feed WHERE registration_key IS NULL').get()
       ).toEqual({ n: 2 });
     } finally {
       db.close();
@@ -638,14 +644,14 @@ describe('buildFeedDb', () => {
 
   it('reaches a hex-less aircraft by mark and never by the hex route', () => {
     const rows = merge([sliceRows([make('1', null, { registration: 'PH-ABC' })])]);
-    const db = Database.deserialize(buildFeedDb(rows));
+    const db = open(buildFeedDb(rows));
     try {
       const byMark = db
-        .query('SELECT registration FROM feed WHERE registration_key IN (?)')
+        .prepare('SELECT registration FROM feed WHERE registration_key IN (?)')
         .all('PHABC');
       expect(byMark).toEqual([{ registration: 'PH-ABC' }]);
       // SQL IN never matches NULL, so the hex route cannot surface it without a second filter.
-      expect(db.query('SELECT * FROM feed WHERE icao_hex IN (?)').all('PHABC')).toEqual([]);
+      expect(db.prepare('SELECT * FROM feed WHERE icao_hex IN (?)').all('PHABC')).toEqual([]);
     } finally {
       db.close();
     }
@@ -664,9 +670,9 @@ describe('buildFeedDb', () => {
   it('pins the producer shape marker', () => {
     // Bump for a column change and for a value-domain widening on a column the feed carries: a canonical
     // enum once gained values while only db.ts was bumped.
-    const db = Database.deserialize(buildFeedDb([]));
+    const db = open(buildFeedDb([]));
     try {
-      expect(db.query('PRAGMA user_version').get()).toEqual({ user_version: 11 });
+      expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 11 });
       expect(FEED_DB_VERSION).toBe(11);
       expect(FEED_SLICE_VERSION).toBe(4);
     } finally {

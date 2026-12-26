@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'bun:test';
+import { describe, it, expect } from 'vitest';
 import {
   emptyTranslationCache,
   hashTranslatable,
@@ -104,7 +104,7 @@ describe('TranslationCacheSchema', () => {
 
   // An empty translation would survive the `?? text` fallback (it is not nullish) and blank a
   // populated upstream field, leaving only *_source_text with the content.
-  it.each(['', '   '])('rejects a blank translation: %p', (blank) => {
+  it.each(['', '   '])('rejects a blank translation: %j', (blank) => {
     expect(
       TranslationCacheSchema.safeParse({
         version: TRANSLATION_CACHE_VERSION,
@@ -114,7 +114,7 @@ describe('TranslationCacheSchema', () => {
     ).toBe(false);
   });
 
-  it.each([0, -1, 1.5])('rejects a failure count of %p', (count) => {
+  it.each([0, -1, 1.5])('rejects a failure count of %s', (count) => {
     expect(
       TranslationCacheSchema.safeParse({
         version: TRANSLATION_CACHE_VERSION,

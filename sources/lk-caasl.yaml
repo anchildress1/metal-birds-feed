@@ -13,7 +13,7 @@ download:
   url: https://www.caa.lk/en/downloads/sl-aircraft-register
   format: file
   # caa.lk sends a superseded Sectigo chain instead of the DV R36 intermediate its certificate names;
-  # browsers repair it from the certificate's AIA URL, Bun does not.
+  # browsers repair it from the certificate's AIA URL, Node does not.
   ca_file: lk-caasl.pem
   discover_url: https://www.caa.lk/en/downloads/sl-aircraft-register
   discover_pattern: 'href="([^"]*[Cc]ivil_[Aa]ircraft_[Rr]egistered_in_[Ss]ri_[Ll]anka[^"]*\.pdf)"'
