@@ -666,6 +666,20 @@ function composeColumns(row: Row, compose: Record<string, string[]>): Row {
   return composed;
 }
 
+// The merge writes its columns onto the row, so assertMappedColumns would find a renamed one present
+// and blank. Checked on the first keyed row: a CSV gives every row the same columns.
+function assertMergeColumns(config: SourceConfig, join: JoinConfig, row: Row | undefined): void {
+  const merge = join.merge_duplicates;
+  if (!merge || !row) return;
+  const missing = [...merge.fields, ...Object.keys(merge.set_on_merge ?? {})].filter(
+    (column) => !Object.hasOwn(row, column)
+  );
+  if (missing.length > 0)
+    throw new Error(
+      `Source "${config.id}": join "${join.name}" merges missing column(s) ${missing.join(', ')} — renamed upstream?`
+    );
+}
+
 async function buildJoinMaps(
   config: SourceConfig,
   files: Map<string, Buffer>
@@ -690,6 +704,7 @@ async function buildJoinMaps(
         if (group) group.push(composed);
         else groups.set(key, [composed]);
       }
+      assertMergeColumns(config, join, groups.values().next().value?.[0]);
       const index = new Map<string, Row>();
       for (const [key, group] of groups) {
         index.set(key, resolveJoinGroup(config, join, key, group));

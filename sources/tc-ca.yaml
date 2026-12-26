@@ -127,7 +127,8 @@ joins:
         - TRADE_NAME
         - CARE_OF
         - OWNER_NAME_OLD_FORMAT
-        # Always the last two: address status (A active, I inactive), then mail recipient (Y or N).
+        # Address status (A active, I inactive), then mail recipient (Y or N). TC fills both on every
+        # row, so they close each party's entry.
         - ACTIVE_FLAG
         - MAIL_RECIPIENT
       # Composed so that a region differing between repeated rows is never read as a second party.

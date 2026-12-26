@@ -425,6 +425,15 @@ describe('engine — negative and edge cases', () => {
       expect(records.get('1')?.manufacturer).toBe('1 A St, Bath; York');
     });
 
+    it.each([
+      ['K,MAKER,KIND\n1,Cessna,a\n1,Piper,a\n', 'EXTRA'],
+      ['K,EXTRA,TYPE\n1,Cessna,a\n1,Piper,a\n', 'KIND'],
+    ])('fails when a merged column is renamed upstream: %j', async (csv, column) => {
+      const files = new Map([primary(), ['jf', Buffer.from(csv, 'utf8')]]);
+      const config = merging({ fields: ['EXTRA'], set_on_merge: { KIND: 'x' } });
+      await expect(mapRows(config, files)).rejects.toThrow(`merges missing column(s) ${column} `);
+    });
+
     it('does not call a party distinct on a composed column alone', async () => {
       const files = new Map([
         primary(),
