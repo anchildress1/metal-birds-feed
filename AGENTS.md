@@ -59,6 +59,7 @@ Lint enforces only `no-var` and `prefer-const`.
 ## Engine
 
 - Use existing extension points; never edit row-mapping logic for one source. A new registry is a new YAML, plus a transform or parser path when needed.
+- A transform one register needs goes in `src/mapping/transforms/<id>.ts`; one that any register can use goes in `common.ts`. A register file never imports another's. Both register in `src/mapping/transforms.ts`.
 - Never retry a mapping failure; fix the mapping so a signal exists. A failed PDF chunk is never cached, so a rerun re-bills it and can pass by chance: diagnose, never rerun for a pass.
 
 ### Fetching
