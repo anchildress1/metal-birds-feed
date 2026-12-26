@@ -37,6 +37,42 @@ describe('BR-ANAC fixture mapping', () => {
     expect(brRecords.size).toBe(10);
   });
 
+  // The file publishes some marks twice, differing only inside a party cell.
+  describe('a mark published twice', () => {
+    const [banner, header, row] = brBuffer('dados_aeronaves.csv').toString('utf8').split('\n');
+    const mapTwin = async (twin: string, reversed = false) => {
+      const pair = reversed ? [twin, row] : [row, twin];
+      const { records, stats } = await mapRows(
+        loadSourceConfig(BR_CONFIG_PATH),
+        new Map([['aircraft', Buffer.from([banner, header, ...pair].join('\n'))]])
+      );
+      return { record: records.get('PPJPG'), stats };
+    };
+    const edit = (from: string | RegExp, to: string): string => {
+      const twin = row.replace(from, to);
+      expect(twin).not.toBe(row);
+      return twin;
+    };
+
+    it('keeps both operator cells', async () => {
+      const { record, stats } = await mapTwin(edit('""SAE"":""N""', '""SAE"":""S""'));
+      expect(stats.failed).toBe(0);
+      expect(record?.operator.detail?.split('\n')).toHaveLength(2);
+    });
+
+    it.each([false, true])('keeps both owner cells and the stated UF (reversed: %s)', async (r) => {
+      const { record, stats } = await mapTwin(edit('""MT""', '""Indisponível""'), r);
+      expect(stats.failed).toBe(0);
+      expect(record?.owner.detail?.split('\n')).toHaveLength(2);
+      expect(record?.owner.state).toBe('MT');
+    });
+
+    it('fails when the copies conflict on another field', async () => {
+      const { stats } = await mapTwin(edit('""MT""', '""SP""'));
+      expect(stats.failed).toBe(1);
+    });
+  });
+
   describe('PPJPG — single-engine piston, individual owner, valid', () => {
     let r: Aircraft;
     beforeAll(() => {
@@ -108,6 +144,12 @@ describe('BR-ANAC fixture mapping', () => {
       expect(brRecords.get('PPJCR')?.owner.name).toBe('SERGIO MURILO LEANDRO COSTA'));
   });
 
+  it('keeps every co-owner with its identifier in owner.detail', () => {
+    const detail = brRecords.get('PPJCR')!.owner.detail!;
+    expect(JSON.parse(detail)).toHaveLength(3);
+    expect(detail).toContain('DOCUMENTO');
+  });
+
   describe('PPAPA — helicopter, undisclosed operator', () => {
     let r: Aircraft;
     beforeAll(() => {
@@ -118,7 +160,16 @@ describe('BR-ANAC fixture mapping', () => {
     it('maps MOTOR TURBOEIXO to turbo-shaft', () => expect(r.engine.type).toBe('turbo-shaft'));
     it('records the owner but nulls the Indisponível operator entirely', () => {
       expect(r.owner.name).toBe('HBR AVIACAO S.A');
-      expect(r.operator).toEqual({ name: null, kind: null, state: null, country: 'BR' });
+      expect(r.operator).toEqual({
+        name: null,
+        kind: null,
+        state: null,
+        country: 'BR',
+        address: null,
+        detail: '[{"NOME":"Indisponível","DOCUMENTO":"Indisponível","UF":"Indisponível"}]',
+        county: null,
+        region: null,
+      });
     });
     it('leaves dates and unpublished capacity fields null', () => {
       expect(r.certification_date).toBeNull();

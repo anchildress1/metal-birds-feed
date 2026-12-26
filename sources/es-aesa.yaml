@@ -62,9 +62,7 @@ mapping:
   country:
     constant: ES
 
-  # Amateur-built (AFI) rows name the natural-person builder here; kept verbatim. A bare personal
-  # name is not the PII this project drops (that is street/postal/care-of address detail) — the same
-  # allowance that keeps owner/operator names.
+  # Amateur-built (AFI) rows name the natural-person builder here; kept verbatim.
   manufacturer:
     field: mfr
     transform: collapse_ws_or_null
@@ -133,7 +131,7 @@ mapping:
     constant: ~
 
   # The public register publishes no owner, operator, or legal-owner party — technical fields only.
-  # Every party slot stays null (nothing to drop; there is no PII in this source).
+  # Every party slot stays null.
   owner.name:
     constant: ~
 

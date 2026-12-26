@@ -72,17 +72,24 @@ describe('FAA fixture mapping', () => {
       expect(r.engine.horsepower).toBe(150);
     });
 
-    it('maps owner without PII', () => {
+    it('maps the registered owner', () => {
       expect(r.owner.name).toBe('JOHN DOE');
       expect(r.owner.kind).toBe('individual');
       expect(r.owner.state).toBe('KS');
       expect(r.owner.country).toBe('US');
-      expect(r).not.toHaveProperty('street');
-      expect(r).not.toHaveProperty('zip');
     });
 
     it('defaults operator and IDERA to null when source does not publish them', () => {
-      expect(r.operator).toEqual({ name: null, kind: null, state: null, country: null });
+      expect(r.operator).toEqual({
+        name: null,
+        kind: null,
+        state: null,
+        country: null,
+        address: null,
+        detail: null,
+        county: null,
+        region: null,
+      });
       expect(r.idera_authorised_party).toBeNull();
     });
 
@@ -211,5 +218,36 @@ describe('FAA fixture mapping', () => {
 
     it('maps status D to expired', () => expect(r.status).toBe('expired'));
     it('has corporation owner', () => expect(r.owner.kind).toBe('corporation'));
+  });
+});
+
+describe('FAA owner address and co-registrants', () => {
+  it('joins the address parts and lists the other names', async () => {
+    const [header, row] = fixtureBuffer('MASTER.txt').toString('utf8').split(/\r?\n/);
+    const columns = header.split(',');
+    const cells = row.split(',');
+    const set = (column: string, value: string): void => {
+      cells[columns.indexOf(column)] = value;
+    };
+    set('STREET', '1 Ramp Rd');
+    set('STREET2', 'Hangar 2');
+    set('COUNTY', '173');
+    set('REGION', '3');
+    set('FRACT OWNER', 'Y');
+    for (const n of [1, 2, 3, 4, 5]) set(`OTHER NAMES(${n})`, `ROE ${n}`);
+    const { records } = await mapRows(
+      loadSourceConfig(CONFIG_PATH),
+      new Map([
+        ['master', Buffer.from(`${header}\n${cells.join(',')}\n`)],
+        ['acftref', fixtureBuffer('ACFTREF.txt')],
+        ['engine', fixtureBuffer('ENGINE.txt')],
+      ])
+    );
+    const { owner, fractional_ownership } = records.get('00001001')!;
+    expect(owner.address).toBe('1 Ramp Rd, Hangar 2, WICHITA, KS, 67201, US');
+    expect(owner.detail).toBe('ROE 1\nROE 2\nROE 3\nROE 4\nROE 5');
+    expect(owner.county).toBe('173');
+    expect(owner.region).toBe('3');
+    expect(fractional_ownership).toBe('Y');
   });
 });

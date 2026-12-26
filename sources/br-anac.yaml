@@ -24,6 +24,13 @@ skip_rows: 1
 # MARCAS is the permanent registration mark and ANAC's stable per-aircraft key.
 source_id: MARCAS
 
+# ANAC publishes some marks twice, the copies differing inside the party cells (which one carries a
+# co-party's UF). Both cells are kept, and a field only one copy states
+# is taken from it; conflicting values in any other mapped field are still a collision.
+merge_duplicates:
+  fields: ['owner.detail', 'operator.detail']
+  separator: "\n"
+
 mapping:
   registration:
     field: MARCAS
@@ -178,6 +185,11 @@ mapping:
   owner.country:
     constant: BR
 
+  # Every registrant with its CPF (masked upstream) or CNPJ, and share; `name` keeps only the first.
+  owner.detail:
+    field: PROPRIETARIOS
+    transform: trim_or_null
+
   operator.name:
     field: OPERADORES
     transform: br_party_name
@@ -192,6 +204,10 @@ mapping:
 
   operator.country:
     constant: BR
+
+  operator.detail:
+    field: OPERADORES
+    transform: trim_or_null
 
   certification_date:
     field: DT_MATRICULA

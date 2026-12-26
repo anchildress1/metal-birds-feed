@@ -27,23 +27,11 @@ describe('NO-CAA fixture mapping', () => {
     expect(noStats).toEqual({ total: 7, ok: 7, failed: 0, skipped: 0, duplicateSkipped: 0 });
   });
 
-  it('drops owner address and registration-date PII from the output records', () => {
-    // The fixture input carries these public-register fields; the engine must not surface any of
-    // them (field names or distinctive street values) in the canonical record.
-    const prohibited = [
-      'Gateadresse',
-      'Postnummer',
-      'Poststed',
-      'Eier siden',
-      'Strandengveien',
-      'Fugleviklunden',
-    ];
-    for (const r of noRecords.values()) {
-      const json = JSON.stringify(r);
-      for (const token of prohibited) expect(json).not.toContain(token);
-      expect(Object.keys(r.owner).sort()).toEqual(['country', 'kind', 'name', 'state']);
-      expect(Object.keys(r.operator).sort()).toEqual(['country', 'kind', 'name', 'state']);
-    }
+  it('keeps the primary owner address and every co-owner entry', () => {
+    const { owner } = noRecords.get('LN-ABA')!;
+    expect(owner.address).toBe('Strandengveien 30 B, 1390 Vollen, Norge');
+    expect(JSON.parse(owner.detail!)).toHaveLength(4);
+    expect(owner.detail).toContain('Fugleviklunden');
   });
 
   describe('LN-ABA — amateur-built fixed-wing, co-ownership', () => {
@@ -70,7 +58,7 @@ describe('NO-CAA fixture mapping', () => {
     });
     it('preserves every airworthiness category in operational_classes', () =>
       expect(r.operational_classes).toEqual(['Amateur Built', 'Experimental']));
-    it('records co-ownership and drops street/PII', () => {
+    it('records co-ownership', () => {
       expect(r.owner.kind).toBe('co-owner');
       expect(r.owner.country).toBe('Norge');
       expect(r.owner.state).toBeNull();
@@ -89,7 +77,16 @@ describe('NO-CAA fixture mapping', () => {
       expect(r.owner.kind).toBe('corporation');
     });
     it('leaves operator empty when the feed lists none', () =>
-      expect(r.operator).toEqual({ name: null, kind: null, state: null, country: null }));
+      expect(r.operator).toEqual({
+        name: null,
+        kind: null,
+        state: null,
+        country: null,
+        address: null,
+        detail: null,
+        county: null,
+        region: null,
+      }));
   });
 
   describe('LN-OAB — helicopter with a distinct operator', () => {
@@ -141,5 +138,17 @@ describe('NO-CAA fixture mapping', () => {
       expect(r.icao_type_code).toBeNull();
       expect(r).not.toHaveProperty('street');
     }
+  });
+});
+
+describe('NO-CAA operator organisation number', () => {
+  it('keeps the number in the operator detail', async () => {
+    const { records } = await mapRows(
+      loadSourceConfig(NO_CONFIG_PATH),
+      new Map([['aircraft', readFileSync(resolve(NO_FIXTURES, 'input', 'nlr.json'))]])
+    );
+    const details = [...records.values()].map((r) => r.operator.detail);
+    expect(details).toContain('850447772');
+    expect(details).toContain('996517284');
   });
 });

@@ -122,14 +122,23 @@ describe('CAA Latvia fixture mapping', () => {
     });
   });
 
-  it('every Latvia record carries country=LV and owner.country=LV with no PII or engine data', () => {
+  it('every Latvia record carries country=LV and owner.country=LV with no engine data', () => {
     for (const r of lvRecords.values()) {
       expect(r.country).toBe('LV');
       expect(r.owner.country).toBe('LV');
       expect(r.owner.name).toBeNull();
       expect(r.owner.kind).toBeNull();
       expect(r.owner.state).toBeNull();
-      expect(r.operator).toEqual({ name: null, kind: null, state: null, country: null });
+      expect(r.operator).toEqual({
+        name: null,
+        kind: null,
+        state: null,
+        country: null,
+        address: null,
+        detail: null,
+        county: null,
+        region: null,
+      });
       expect(r.engine).toEqual({
         manufacturer: null,
         model: null,

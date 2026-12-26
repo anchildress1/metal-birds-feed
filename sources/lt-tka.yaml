@@ -223,13 +223,16 @@ mapping:
     transform: trim_or_null
 
   # "NĖRA" is Lithuanian for "none" — the register stating the aircraft has no base, not an
-  # aerodrome by that name. `bazes_adresas` (the base's street address) is dropped as PII, and
-  # `geometrija` is always empty.
+  # aerodrome by that name. `geometrija` is always empty.
   home_base:
     field: baze
     transform: trim_or_null
     null_values:
       - 'NĖRA'
+
+  home_base_address:
+    field: bazes_adresas
+    transform: trim_or_null
 
   # The register publishes the party's type only, never a name or address.
   owner.name:

@@ -126,6 +126,14 @@ mapping:
     field: Eier(e)
     transform: no_owner_country
 
+  owner.address:
+    field: Eier(e)
+    transform: no_owner_address
+
+  owner.detail:
+    field: Eier(e)
+    transform: trim_or_null
+
   operator.name:
     field: Operatør
     transform: trim_or_null
@@ -135,6 +143,10 @@ mapping:
       - Operatør
       - Organisasjonsnummer operatør
     compound_transform: no_operator_kind
+
+  operator.detail:
+    field: Organisasjonsnummer operatør
+    transform: trim_or_null
 
   operator.state:
     constant: ~

@@ -139,11 +139,11 @@ mapping:
   engine.thrust_lbs:
     constant: ~
 
-  # Registered owner. Address lines (street/city/postal) are PII and dropped here — only the name
-  # is kept. Registrants on a national register are Maldivian entities, so country is constant MV.
+  # Registered owner. The cell is the name, wrapping onto a second line when long, then the address.
+  # Registrants on a national register are Maldivian entities, so country is constant MV.
   owner.name:
     field: owner
-    transform: first_line_or_null
+    transform: mv_party_name
 
   owner.kind:
     constant: ~
@@ -153,6 +153,10 @@ mapping:
 
   owner.country:
     constant: MV
+
+  owner.address:
+    field: owner
+    transform: mv_party_address
 
   # The register's basis is "Operator of Aircraft" (registrant is the operator); a distinct operator
   # party is not published separately, so operator.* stays null and the registrant maps to owner.*.
@@ -168,12 +172,12 @@ mapping:
   operator.country:
     constant: ~
 
-  # Legal owner = the title-holder / lessor, distinct from the registrant. Name kept; address is
+  # Legal owner = the title-holder / lessor, distinct from the registrant. The address is
   # free-text with inconsistent formatting (postal lines, no clean country token), so country is
   # not reliably extractable and stays null rather than being fabricated.
   legal_owner.name:
     field: legal_owner
-    transform: first_line_or_null
+    transform: mv_party_name
 
   legal_owner.kind:
     constant: ~
@@ -184,13 +188,21 @@ mapping:
   legal_owner.country:
     constant: ~
 
-  # IDERA cell holds a letter ref, the authorised-party name, then its postal address. Only the
-  # party name is kept; the address block is PII and dropped at this boundary. The
-  # thirteen-column layout prints no IDERA column, so the cell is absent there and this resolves
-  # to null.
+  legal_owner.address:
+    field: legal_owner
+    transform: mv_party_address
+
+  # IDERA cell holds a letter ref, the authorised-party name, then its postal address. The name
+  # field takes the party's first line, so a wrapped name is complete only in `_detail`, which keeps
+  # the whole cell. The thirteen-column layout prints no IDERA column, so the cell is absent there
+  # and this resolves to null.
   idera_authorised_party:
     field: idera
     transform: mv_idera_party
+
+  idera_authorised_party_detail:
+    field: idera
+    transform: trim_or_null
 
   certification_date:
     field: date_issue
@@ -228,10 +240,15 @@ mapping:
   cancellation_reason:
     constant: ~
 
-  # Mortgagee name (or "None"); org address dropped.
+  # First line of the mortgagee's name (or "None"); the source text keeps the whole cell, a wrapped
+  # name and the address included.
   lien_status:
     field: mortgage
     transform: first_line_or_null
+
+  lien_status_source_text:
+    field: mortgage
+    transform: trim_or_null
 
   interdiction_code:
     constant: ~

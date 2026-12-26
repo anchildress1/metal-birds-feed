@@ -1,7 +1,7 @@
 import { lastCommaSegmentOrNull } from './common.js';
 
 // A few foreign owners state their country as the final comma segment of the free-text address;
-// return only those observed spellings, dropping every other trailing segment as PII without a
+// return only those observed spellings, nulling every other trailing segment without a
 // lookup-default warning.
 const HR_CCAA_COUNTRY_CODES: Record<string, string> = {
   Ireland: 'IE',

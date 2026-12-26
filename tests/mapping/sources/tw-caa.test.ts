@@ -49,7 +49,16 @@ describe('CAA Taiwan fixture mapping (binary .xls)', () => {
     it('maps 航空公司 to operator with country=TW and leaves owner null', () => {
       expect(r.operator.name).toBe('民航局');
       expect(r.operator.country).toBe('TW');
-      expect(r.owner).toEqual({ name: null, kind: null, state: null, country: null });
+      expect(r.owner).toEqual({
+        name: null,
+        kind: null,
+        state: null,
+        country: null,
+        address: null,
+        detail: null,
+        county: null,
+        region: null,
+      });
     });
   });
 
@@ -96,7 +105,16 @@ describe('CAA Taiwan fixture mapping (binary .xls)', () => {
     for (const r of twRecords.values()) {
       expect(r.country).toBe('TW');
       expect(r.operator.country).toBe('TW');
-      expect(r.owner).toEqual({ name: null, kind: null, state: null, country: null });
+      expect(r.owner).toEqual({
+        name: null,
+        kind: null,
+        state: null,
+        country: null,
+        address: null,
+        detail: null,
+        county: null,
+        region: null,
+      });
       expect(r.engine).toEqual({
         manufacturer: null,
         model: null,

@@ -56,12 +56,42 @@ const make = (id: string, hex: string | null, reg: string): Aircraft => ({
     horsepower: null,
     thrust_lbs: null,
   },
-  owner: { name: null, kind: null, state: null, country: null },
-  operator: { name: null, kind: null, state: null, country: null },
-  legal_owner: { name: null, kind: null, state: null, country: null },
+  owner: {
+    name: null,
+    kind: null,
+    state: null,
+    country: null,
+    address: null,
+    detail: null,
+    county: null,
+    region: null,
+  },
+  operator: {
+    name: null,
+    kind: null,
+    state: null,
+    country: null,
+    address: null,
+    detail: null,
+    county: null,
+    region: null,
+  },
+  legal_owner: {
+    name: null,
+    kind: null,
+    state: null,
+    country: null,
+    address: null,
+    detail: null,
+    county: null,
+    region: null,
+  },
   propeller: null,
   home_base: null,
+  home_base_address: null,
   idera_authorised_party: null,
+  idera_authorised_party_detail: null,
+  fractional_ownership: null,
   certification_date: null,
   airworthiness_date: null,
   expiration_date: null,
@@ -113,12 +143,42 @@ const populated: Aircraft = {
     horsepower: 80,
     thrust_lbs: 5000,
   },
-  owner: { name: 'Beispiel, Anna', kind: 'co-owner', state: 'SO', country: 'Switzerland' },
-  operator: { name: 'Betrieb AG', kind: 'corporation', state: 'BE', country: 'Germany' },
-  legal_owner: { name: 'Leasing Trust Ltd', kind: 'corporation', state: 'ZH', country: 'Ireland' },
+  owner: {
+    name: 'Beispiel, Anna',
+    kind: 'co-owner',
+    state: 'SO',
+    country: 'Switzerland',
+    address: 'owner address',
+    detail: 'owner detail',
+    county: 'owner county',
+    region: 'owner region',
+  },
+  operator: {
+    name: 'Betrieb AG',
+    kind: 'corporation',
+    state: 'BE',
+    country: 'Germany',
+    address: 'operator address',
+    detail: 'operator detail',
+    county: 'operator county',
+    region: 'operator region',
+  },
+  legal_owner: {
+    name: 'Leasing Trust Ltd',
+    kind: 'corporation',
+    state: 'ZH',
+    country: 'Ireland',
+    address: 'legal_owner address',
+    detail: 'legal_owner detail',
+    county: 'legal_owner county',
+    region: 'legal_owner region',
+  },
   propeller: 'Hartzell 2-blade',
   home_base: 'LSZK',
+  home_base_address: 'base address',
   idera_authorised_party: 'IDERA Bank AG',
+  idera_authorised_party_detail: 'idera detail',
+  fractional_ownership: 'Y',
   certification_date: '2025-08-15',
   airworthiness_date: '2024-01-02',
   expiration_date: '2030-06-30',
@@ -219,17 +279,32 @@ describe('buildSqlite', () => {
       owner_kind: 'co-owner',
       owner_state: 'SO',
       owner_country: 'Switzerland',
+      owner_address: 'owner address',
+      owner_detail: 'owner detail',
+      owner_county: 'owner county',
+      owner_region: 'owner region',
       operator_name: 'Betrieb AG',
       operator_kind: 'corporation',
       operator_state: 'BE',
       operator_country: 'Germany',
+      operator_address: 'operator address',
+      operator_detail: 'operator detail',
+      operator_county: 'operator county',
+      operator_region: 'operator region',
       legal_owner_name: 'Leasing Trust Ltd',
       legal_owner_kind: 'corporation',
       legal_owner_state: 'ZH',
       legal_owner_country: 'Ireland',
+      legal_owner_address: 'legal_owner address',
+      legal_owner_detail: 'legal_owner detail',
+      legal_owner_county: 'legal_owner county',
+      legal_owner_region: 'legal_owner region',
       propeller: 'Hartzell 2-blade',
       home_base: 'LSZK',
+      home_base_address: 'base address',
       idera_authorised_party: 'IDERA Bank AG',
+      idera_authorised_party_detail: 'idera detail',
+      fractional_ownership: 'Y',
       certification_date: '2025-08-15',
       airworthiness_date: '2024-01-02',
       expiration_date: '2030-06-30',
@@ -340,17 +415,32 @@ describe('buildSqlite', () => {
       'owner_kind',
       'owner_state',
       'owner_country',
+      'owner_address',
+      'owner_detail',
+      'owner_county',
+      'owner_region',
       'operator_name',
       'operator_kind',
       'operator_state',
       'operator_country',
+      'operator_address',
+      'operator_detail',
+      'operator_county',
+      'operator_region',
       'legal_owner_name',
       'legal_owner_kind',
       'legal_owner_state',
       'legal_owner_country',
+      'legal_owner_address',
+      'legal_owner_detail',
+      'legal_owner_county',
+      'legal_owner_region',
       'propeller',
       'home_base',
+      'home_base_address',
       'idera_authorised_party',
+      'idera_authorised_party_detail',
+      'fractional_ownership',
       'certification_date',
       'airworthiness_date',
       'expiration_date',
@@ -413,6 +503,40 @@ describe('hashRecords', () => {
     changed.set('00001', make('00001', 'a4e294', 'N1-CHANGED'));
     expect(hashRecords(changed)).not.toBe(hashRecords(records));
   });
+
+  const hashOne = (record: Aircraft): string => hashRecords(new Map([[record.source_id, record]]));
+  const bare = make('1', 'a1b2c3', 'N1');
+
+  it('hashes an unpublished party field like a record that predates the field', () => {
+    const party = { name: null, kind: null, state: null, country: null };
+    const predating: Record<string, unknown> = {
+      ...bare,
+      owner: party,
+      operator: party,
+      legal_owner: party,
+    };
+    delete predating['home_base_address'];
+    delete predating['idera_authorised_party_detail'];
+    delete predating['fractional_ownership'];
+    expect(hashOne(bare)).toBe(hashOne(predating as unknown as Aircraft));
+  });
+
+  // A schema field missing from HASHED_WHEN_SET moves this hash. Register the field; never repin.
+  it('pins the hash of a record that publishes none of the added fields', () => {
+    expect(hashOne(bare)).toBe('612275be895cb47cd6a492ca8d5265aba7b8d7964684c1526e0864b65fac16b8');
+  });
+
+  it.each<[string, Partial<Aircraft>]>([
+    ['owner address', { owner: { ...bare.owner, address: '1 Main St' } }],
+    ['operator detail', { operator: { ...bare.operator, detail: 'co-party' } }],
+    ['home base address', { home_base_address: 'Hangar 2' }],
+    ['owner county', { owner: { ...bare.owner, county: '173' } }],
+    ['owner region', { owner: { ...bare.owner, region: '3' } }],
+    ['fractional ownership', { fractional_ownership: 'Y' }],
+    ['IDERA detail', { idera_authorised_party_detail: 'letter' }],
+  ])('counts a published %s as a change', (_field, change) => {
+    expect(hashOne({ ...bare, ...change })).not.toBe(hashOne(bare));
+  });
 });
 
 describe('artifact history columns', () => {
@@ -429,8 +553,8 @@ describe('artifact history columns', () => {
     missing_since: null,
   });
 
-  it('pins the schema version at 16', () => {
-    expect(DB_SCHEMA_VERSION).toBe(16);
+  it('pins the schema version at 18', () => {
+    expect(DB_SCHEMA_VERSION).toBe(18);
   });
 
   it('keeps a closed and a live row for the same source_id', () => {
@@ -597,7 +721,18 @@ describe('readArtifactRows', () => {
     expect(readArtifactRows(db.serialize(), '2026-10-12')[0]['status']).toBe('unknown');
   });
 
-  it.each([12, 17])('has no path from version %i, so it fails closed', (version) => {
+  it.each([16, 17])('carries a version-%i row forward unchanged', (version) => {
+    const db = new DatabaseSync(':memory:');
+    db.exec(`PRAGMA user_version = ${version}`);
+    db.exec('CREATE TABLE aircraft (source_id TEXT, removed_on TEXT)');
+    db.exec("INSERT INTO aircraft VALUES ('1', '2026-05-01')");
+
+    expect(readArtifactRows(db.serialize(), '2026-10-12')).toEqual([
+      { source_id: '1', removed_on: '2026-05-01' },
+    ]);
+  });
+
+  it.each([12, 19])('has no path from version %i, so it fails closed', (version) => {
     const db = new DatabaseSync(':memory:');
     db.exec(`PRAGMA user_version = ${version}`);
     db.exec('CREATE TABLE aircraft (source_id TEXT)');
@@ -631,12 +766,22 @@ describe('readArtifactRows', () => {
         hops.push(15);
         return rows.map((r) => ({ ...r, at15: 'w' }));
       },
+      16: (rows: ArtifactRow[]): ArtifactRow[] => {
+        hops.push(16);
+        return rows.map((r) => ({ ...r, at16: 'v' }));
+      },
+      17: (rows: ArtifactRow[]): ArtifactRow[] => {
+        hops.push(17);
+        return rows.map((r) => ({ ...r, at17: 'u' }));
+      },
     };
 
     const rows = readArtifactRows(db.serialize(), '2026-10-12', migrations);
 
-    expect(hops).toEqual([12, 13, 14, 15]);
-    expect(rows).toEqual([{ source_id: '1', at12: 'x', at13: 'y', at14: 'z', at15: 'w' }]);
+    expect(hops).toEqual([12, 13, 14, 15, 16, 17]);
+    expect(rows).toEqual([
+      { source_id: '1', at12: 'x', at13: 'y', at14: 'z', at15: 'w', at16: 'v', at17: 'u' },
+    ]);
   });
 
   it('fails closed when a mid-chain version has no entry', () => {

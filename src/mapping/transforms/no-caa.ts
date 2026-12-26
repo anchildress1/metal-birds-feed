@@ -1,4 +1,4 @@
-import { asRecord } from './common.js';
+import { addressPart, asRecord } from './common.js';
 
 // `ICAO 24-bits adresse` is an array of single-key radix objects
 // ([{Desimal},{Binær},{Oktal},{Heksadesimal}]); take the hexadecimal one and zero-pad to 6 digits,
@@ -27,10 +27,9 @@ interface NoOwner {
   name: string;
   orgnr: string;
   country: string;
+  address: string;
 }
 
-// Street/postal/city are deliberately unread (PII): only name, org-number (for kind), and country
-// survive.
 const parseNoOwners = (value: string): NoOwner[] => {
   const v = value.trim();
   if (v.length === 0) return [];
@@ -48,6 +47,13 @@ const parseNoOwners = (value: string): NoOwner[] => {
       name: typeof o.Navn === 'string' ? o.Navn.trim() : '',
       orgnr: typeof o.Organisasjonsnummer === 'string' ? o.Organisasjonsnummer.trim() : '',
       country: typeof o.Land === 'string' ? o.Land.trim() : '',
+      address: [
+        addressPart(o.Gateadresse),
+        `${addressPart(o.Postnummer)} ${addressPart(o.Poststed)}`.trim(),
+        addressPart(o.Land),
+      ]
+        .filter(Boolean)
+        .join(', '),
     };
   });
 };
@@ -61,6 +67,9 @@ export const noOwnerName = (value: string): string | null =>
 
 export const noOwnerCountry = (value: string): string | null =>
   noPrimaryOwner(parseNoOwners(value))?.country || null;
+
+export const noOwnerAddress = (value: string): string | null =>
+  noPrimaryOwner(parseNoOwners(value))?.address || null;
 
 // An organisasjonsnummer positively identifies a corporation. Without one a Norwegian party is an
 // individual; a foreign party stays null, since a foreign organisation has no organisasjonsnummer

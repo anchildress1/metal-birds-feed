@@ -6,12 +6,11 @@ import { printSourceStates } from '../jobs/state-report.js';
 import { requireEnv } from '../shared/env.js';
 import { recordExtraction } from '../upstream/pdf/record.js';
 
-const dryRun = process.env['DRY_RUN'] === 'true';
 const printJson = (value: unknown) => process.stdout.write(`${JSON.stringify(value)}\n`);
 
 // The Makefile is the only caller; logic belongs in the imported functions, which are tested.
 const commands = new Map<string, (arg: string) => unknown>([
-  ['ingest', () => ingest(requireEnv('INGEST_SOURCE'), requireEnv('INGEST_FILE'), dryRun)],
+  ['ingest', () => ingest(requireEnv('INGEST_SOURCE'), requireEnv('INGEST_FILE'))],
   ['list-sources', () => printJson(planRefresh())],
   ['mark-deployed', markFeedDeployed],
   ['publish-feed', async () => printJson(await publishFeedForDeploy(resolveAllSources()))],

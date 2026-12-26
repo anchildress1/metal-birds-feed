@@ -39,14 +39,14 @@ const writeFeedAtomically = async (path: string, bytes: Uint8Array): Promise<voi
 
 // Rebuilds from every configured source even when REFRESH_SOURCE narrows the refresh; missing
 // intermediates fail closed so a partial database is never deployable.
-export const publishFeed = async (sources: string[], dryRun: boolean): Promise<string | null> => {
+export const publishFeed = async (sources: string[]): Promise<string | null> => {
   const outputInput = process.env['MBF_FEED_DB_OUT']?.trim();
-  if (!outputInput || dryRun) return null;
+  if (!outputInput) return null;
   try {
     // Rejects a bad output path before any R2 read; the write re-resolves it, since a symlink can
     // appear while the slices download.
     resolveFeedOutputPath(outputInput);
-    const writer = new R2ArtifactWriter(r2ConfigFromEnv(), false);
+    const writer = new R2ArtifactWriter(r2ConfigFromEnv());
     const loaded = await Promise.all(sources.map((source) => writer.readFeedRows(source)));
     const missing = sources.filter((_, index) => loaded[index] === null);
     // Fails closed rather than publishing a partial feed. Names the fix because the cause is
@@ -85,9 +85,9 @@ export const publishFeedForDeploy = async (sources: string[]): Promise<FeedDeplo
   // Unset would read as "nothing published" and skip every deploy with no sign of the misconfiguration.
   if (!process.env['MBF_FEED_DB_OUT']?.trim())
     throw new Error('MBF_FEED_DB_OUT is required to publish the feed for deploy');
-  const hash = await publishFeed(sources, false);
+  const hash = await publishFeed(sources);
   if (hash === null) return { changed: false, hash: null };
-  const deployed = await new R2ArtifactWriter(r2ConfigFromEnv(), false).readDeployedFeedHash();
+  const deployed = await new R2ArtifactWriter(r2ConfigFromEnv()).readDeployedFeedHash();
   return { changed: hash !== deployed, hash };
 };
 
@@ -97,5 +97,5 @@ export const markFeedDeployed = async (hash: string | undefined): Promise<void> 
   const value = hash?.trim();
   if (!value || !/^[0-9a-f]{64}$/.test(value))
     throw new Error('markFeedDeployed requires a 64-character hex feed hash');
-  await new R2ArtifactWriter(r2ConfigFromEnv(), false).writeDeployedFeedHash(value);
+  await new R2ArtifactWriter(r2ConfigFromEnv()).writeDeployedFeedHash(value);
 };

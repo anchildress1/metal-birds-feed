@@ -175,12 +175,42 @@ function makeAircraft(id: string, reg: string, hex: string | null = null): Aircr
       horsepower: null,
       thrust_lbs: null,
     },
-    owner: { name: null, kind: null, state: null, country: null },
-    operator: { name: null, kind: null, state: null, country: null },
-    legal_owner: { name: null, kind: null, state: null, country: null },
+    owner: {
+      name: null,
+      kind: null,
+      state: null,
+      country: null,
+      address: null,
+      detail: null,
+      county: null,
+      region: null,
+    },
+    operator: {
+      name: null,
+      kind: null,
+      state: null,
+      country: null,
+      address: null,
+      detail: null,
+      county: null,
+      region: null,
+    },
+    legal_owner: {
+      name: null,
+      kind: null,
+      state: null,
+      country: null,
+      address: null,
+      detail: null,
+      county: null,
+      region: null,
+    },
     propeller: null,
     home_base: null,
+    home_base_address: null,
     idera_authorised_party: null,
+    idera_authorised_party_detail: null,
+    fractional_ownership: null,
     certification_date: null,
     airworthiness_date: null,
     expiration_date: null,
@@ -234,7 +264,7 @@ beforeEach(() => {
 
 describe('R2ArtifactWriter — client config', () => {
   it('points the S3 client at the account R2 endpoint', () => {
-    new R2ArtifactWriter(R2_CONFIG, true);
+    new R2ArtifactWriter(R2_CONFIG);
     expect((s3ClientConfig.value as { endpoint: string }).endpoint).toBe(
       'https://test-account.r2.cloudflarestorage.com'
     );
@@ -244,7 +274,7 @@ describe('R2ArtifactWriter — client config', () => {
 describe('R2ArtifactWriter — write', () => {
   it('builds and writes a SQLite artifact on a fresh source (no prior state)', async () => {
     mockAbsentArtifact();
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     const records = new Map([['00001', makeAircraft('00001', 'N12345', 'a4e294')]]);
 
     const stats = await writer.write(records, 'faa', null, HASH_UP, TODAY);
@@ -269,7 +299,7 @@ describe('R2ArtifactWriter — write', () => {
   // the retain-ratio guard or upstream-change detection.
   it('forces a rewrite on a schema-version salt mismatch, preserving the retain-ratio guard', async () => {
     mockAbsentArtifact();
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     const records = new Map([
       ['00001', makeAircraft('00001', 'N1', 'a4e294')],
       ['00002', makeAircraft('00002', 'N2', 'b4e294')],
@@ -300,7 +330,7 @@ describe('R2ArtifactWriter — write', () => {
 
   it('skips the PUT when the content hash matches prior state (unchanged)', async () => {
     mockAbsentArtifact();
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     const records = new Map([['00001', makeAircraft('00001', 'N12345', 'a4e294')]]);
 
     const first = await writer.write(records, 'faa', null, HASH_UP, TODAY);
@@ -327,7 +357,7 @@ describe('R2ArtifactWriter — write', () => {
   // version can.
   it('rewrites when the hash matches but the artifact carries an older schema version', async () => {
     mockAbsentArtifact();
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     const records = new Map([['00001', makeAircraft('00001', 'N12345', 'a4e294')]]);
 
     const first = await writer.write(records, 'faa', null, HASH_UP, TODAY);
@@ -354,7 +384,7 @@ describe('R2ArtifactWriter — write', () => {
   // as refresh.ts's cadence gate, so write()'s skip cannot bless a stale object.
   it('rewrites when the hash and schema version match but the artifact was modified after last_run', async () => {
     mockAbsentArtifact();
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     const records = new Map([['00001', makeAircraft('00001', 'N12345', 'a4e294')]]);
 
     const first = await writer.write(records, 'faa', null, HASH_UP, TODAY);
@@ -383,7 +413,7 @@ describe('R2ArtifactWriter — write', () => {
   // staleness issue closes for a source that published nothing.
   it('writes a translation-only change without reporting an upstream change', async () => {
     mockAbsentArtifact();
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     const untranslated = new Map([['00001', makeAircraft('00001', 'N12345', 'a4e294')]]);
     const first = await writer.write(untranslated, 'faa', null, HASH_UP, TODAY);
 
@@ -412,7 +442,7 @@ describe('R2ArtifactWriter — write', () => {
     // The re-PUT still reports changed: false: the data is identical, so last_content_change stays
     // unstamped and staleness issues stay open.
     mockAbsentArtifact();
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     const records = new Map([['00001', makeAircraft('00001', 'N12345', 'a4e294')]]);
     const first = await writer.write(records, 'faa', null, HASH_UP, TODAY);
     const prior: SourceState = {
@@ -435,7 +465,7 @@ describe('R2ArtifactWriter — write', () => {
 
   it('rewrites the artifact and reports a change when the register published new data', async () => {
     mockAbsentArtifact();
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     const prior: SourceState = {
       last_run: '2026-06-01T00:00:00.000Z',
       last_content_change: 'x',
@@ -457,7 +487,7 @@ describe('R2ArtifactWriter — write', () => {
   });
 
   it('refuses to write zero records when prior data exists (mass-delete guard)', async () => {
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     const prior: SourceState = {
       last_run: '2026-06-01T00:00:00.000Z',
       last_content_change: 'x',
@@ -471,14 +501,14 @@ describe('R2ArtifactWriter — write', () => {
   });
 
   it('refuses zero records even on a fresh source with no prior state', async () => {
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     await expect(writer.write(new Map(), 'faa', null, HASH_UP, TODAY)).rejects.toThrow(
       /Refusing to write 0 records/
     );
   });
 
   it('refuses a drop below half the prior record count (truncated-upstream guard)', async () => {
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     const prior: SourceState = {
       last_run: '2026-06-01T00:00:00.000Z',
       last_content_change: 'x',
@@ -496,7 +526,7 @@ describe('R2ArtifactWriter — write', () => {
     // Legitimate registry cleanups land here; if threshold drift ever rejects this, every such
     // cleanup bricks the source's daily refresh until someone deletes its state by hand.
     mockAbsentArtifact();
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     const prior: SourceState = {
       last_run: '2026-06-01T00:00:00.000Z',
       last_content_change: 'x',
@@ -516,7 +546,7 @@ describe('R2ArtifactWriter — write', () => {
   });
 
   it('rejects a shrink just below the 50% retain floor', async () => {
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     const prior: SourceState = {
       last_run: '2026-06-01T00:00:00.000Z',
       last_content_change: 'x',
@@ -538,7 +568,7 @@ describe('R2ArtifactWriter — write', () => {
     // Deleting _state/<source>.json is how an operator accepts a legitimate mass shrink; with no
     // prior record_count there is nothing to compare against, so the guard cannot fire.
     mockAbsentArtifact();
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
 
     const stats = await writer.write(
       new Map([['00001', makeAircraft('00001', 'N1')]]),
@@ -557,7 +587,7 @@ describe('R2ArtifactWriter — write', () => {
       if (cmd._kind === 'put' && puts++ === 0) return Promise.reject(s3Error('internal', 500));
       return cmd._kind === 'put' ? Promise.resolve({}) : Promise.reject(noSuchKey());
     });
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     const stats = await writer.write(
       new Map([['00001', makeAircraft('00001', 'N1', 'a4e294')]]),
       'faa',
@@ -582,7 +612,7 @@ describe('R2ArtifactWriter — write', () => {
     }) as unknown as typeof setTimeout);
     try {
       await expect(
-        new R2ArtifactWriter(R2_CONFIG, false).write(
+        new R2ArtifactWriter(R2_CONFIG).write(
           new Map([['00001', makeAircraft('00001', 'N1', 'a4e294')]]),
           'faa',
           null,
@@ -625,7 +655,7 @@ describe('R2ArtifactWriter — write', () => {
 
     it('stamps missing_since on a first miss and keeps the row', async () => {
       mockAbsentArtifact();
-      const writer = new R2ArtifactWriter(R2_CONFIG, false);
+      const writer = new R2ArtifactWriter(R2_CONFIG);
       const first = await writer.write(both, 'faa', null, HASH_UP, '2026-10-01');
       serve(writtenBytes());
 
@@ -643,7 +673,7 @@ describe('R2ArtifactWriter — write', () => {
     // the records alone would skip this write and the row would never close.
     it('closes a row on the second consecutive miss even though upstream did not change', async () => {
       mockAbsentArtifact();
-      const writer = new R2ArtifactWriter(R2_CONFIG, false);
+      const writer = new R2ArtifactWriter(R2_CONFIG);
       const first = await writer.write(both, 'faa', null, HASH_UP, '2026-10-01');
       serve(writtenBytes());
       const missed = await writer.write(
@@ -676,7 +706,7 @@ describe('R2ArtifactWriter — write', () => {
     // A row first seen on the history start only proves it existed by then, so the slice needs both.
     it("hands beforeCommit each live row's first_seen and the day history began", async () => {
       mockAbsentArtifact();
-      const writer = new R2ArtifactWriter(R2_CONFIG, false);
+      const writer = new R2ArtifactWriter(R2_CONFIG);
       const first = await writer.write(onlyFirst, 'faa', null, HASH_UP, '2026-10-01');
       serve(writtenBytes());
       const seen: HistorySummary[] = [];
@@ -706,7 +736,7 @@ describe('R2ArtifactWriter — write', () => {
 
     it('carries a closed row forward untouched', async () => {
       mockAbsentArtifact();
-      const writer = new R2ArtifactWriter(R2_CONFIG, false);
+      const writer = new R2ArtifactWriter(R2_CONFIG);
       const first = await writer.write(both, 'faa', null, HASH_UP, '2026-10-01');
       serve(writtenBytes());
       const missed = await writer.write(
@@ -744,7 +774,7 @@ describe('R2ArtifactWriter — write', () => {
 
     it('fails the source closed when the stored artifact is unreadable', async () => {
       serve(new TextEncoder().encode('not a database'));
-      const writer = new R2ArtifactWriter(R2_CONFIG, false);
+      const writer = new R2ArtifactWriter(R2_CONFIG);
 
       await expect(writer.write(both, 'faa', priorFor('x'), HASH_UP, TODAY)).rejects.toThrow(
         /prior artifact unreadable/
@@ -755,7 +785,7 @@ describe('R2ArtifactWriter — write', () => {
     it('fails the source closed when the stored artifact cannot be fetched', async () => {
       mockSend.mockReset();
       mockSend.mockRejectedValue(s3Error('denied', 403));
-      const writer = new R2ArtifactWriter(R2_CONFIG, false);
+      const writer = new R2ArtifactWriter(R2_CONFIG);
 
       await expect(writer.write(both, 'faa', priorFor('x'), HASH_UP, TODAY)).rejects.toThrow(
         /prior artifact unreadable/
@@ -772,7 +802,7 @@ describe('R2ArtifactWriter — write', () => {
     ])('fails the source closed on %s from an artifact that exists', async (_label, response) => {
       mockSend.mockReset();
       mockSend.mockResolvedValue(response);
-      const writer = new R2ArtifactWriter(R2_CONFIG, false);
+      const writer = new R2ArtifactWriter(R2_CONFIG);
 
       await expect(writer.write(both, 'faa', priorFor('x'), HASH_UP, TODAY)).rejects.toThrow(
         /prior artifact unreadable: empty response/
@@ -782,7 +812,7 @@ describe('R2ArtifactWriter — write', () => {
 
     it('runs beforeCommit ahead of the artifact PUT', async () => {
       mockAbsentArtifact();
-      const writer = new R2ArtifactWriter(R2_CONFIG, false);
+      const writer = new R2ArtifactWriter(R2_CONFIG);
       let putsSeen = -1;
 
       await writer.write(both, 'faa', null, HASH_UP, TODAY, () => {
@@ -796,7 +826,7 @@ describe('R2ArtifactWriter — write', () => {
 
     it('leaves history untouched when beforeCommit fails', async () => {
       mockAbsentArtifact();
-      const writer = new R2ArtifactWriter(R2_CONFIG, false);
+      const writer = new R2ArtifactWriter(R2_CONFIG);
 
       await expect(
         writer.write(both, 'faa', null, HASH_UP, TODAY, () => Promise.reject(new Error('slice')))
@@ -807,7 +837,7 @@ describe('R2ArtifactWriter — write', () => {
 
     it('does not run beforeCommit when a guard rejects the write', async () => {
       mockAbsentArtifact();
-      const writer = new R2ArtifactWriter(R2_CONFIG, false);
+      const writer = new R2ArtifactWriter(R2_CONFIG);
       const beforeCommit = vi.fn(() => Promise.resolve());
 
       await expect(
@@ -819,7 +849,7 @@ describe('R2ArtifactWriter — write', () => {
 
     it('runs beforeCommit on the unchanged-skip path too', async () => {
       mockAbsentArtifact();
-      const writer = new R2ArtifactWriter(R2_CONFIG, false);
+      const writer = new R2ArtifactWriter(R2_CONFIG);
       const first = await writer.write(both, 'faa', null, HASH_UP, TODAY);
       serve(writtenBytes());
       mockSend.mockResolvedValueOnce(artifactHeaderResponse());
@@ -834,7 +864,7 @@ describe('R2ArtifactWriter — write', () => {
       mockSend.mockReset();
       mockSend.mockRejectedValueOnce(noSuchKey());
       mockAbsentArtifact();
-      const writer = new R2ArtifactWriter(R2_CONFIG, false);
+      const writer = new R2ArtifactWriter(R2_CONFIG);
       const logSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
       try {
@@ -848,26 +878,12 @@ describe('R2ArtifactWriter — write', () => {
       }
     });
   });
-
-  it('reads but never writes to S3 in dry-run mode', async () => {
-    mockAbsentArtifact();
-    const writer = new R2ArtifactWriter(R2_CONFIG, true);
-    const stats = await writer.write(
-      new Map([['00001', makeAircraft('00001', 'N12345')]]),
-      'faa',
-      null,
-      HASH_UP,
-      TODAY
-    );
-    expect(stats.changed).toBe(true);
-    expect(putCalls()).toHaveLength(0);
-  });
 });
 
 describe('R2ArtifactWriter — state', () => {
   it('writes state to aircraft/_state/<source>.json as JSON', async () => {
     mockAbsentArtifact();
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     const state: SourceState = {
       last_run: '2026-06-21T00:00:00Z',
       last_content_change: '2026-06-21T00:00:00Z',
@@ -893,19 +909,19 @@ describe('R2ArtifactWriter — state', () => {
       upstream_hash: HASH_UP,
     };
     mockSend.mockResolvedValueOnce(stateResponse(state));
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     expect(await writer.readState('faa')).toEqual(state);
   });
 
   it('returns null when state is absent (NoSuchKey)', async () => {
     mockSend.mockRejectedValueOnce(noSuchKey());
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     expect(await writer.readState('faa')).toBeNull();
   });
 
   it('returns null for an empty state body', async () => {
     mockSend.mockResolvedValueOnce({ Body: { transformToString: () => Promise.resolve('') } });
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     expect(await writer.readState('faa')).toBeNull();
   });
 
@@ -913,7 +929,7 @@ describe('R2ArtifactWriter — state', () => {
     mockSend.mockResolvedValueOnce({
       Body: { transformToString: () => Promise.resolve('{not json') },
     });
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     expect(await writer.readState('faa')).toBeNull();
   });
 
@@ -921,7 +937,7 @@ describe('R2ArtifactWriter — state', () => {
     mockSend.mockResolvedValueOnce({
       Body: { transformToString: () => Promise.resolve(JSON.stringify({ last_run: 5 })) },
     });
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     expect(await writer.readState('faa')).toBeNull();
   });
 
@@ -941,7 +957,7 @@ describe('R2ArtifactWriter — state', () => {
           ),
       },
     });
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     expect(await writer.readState('faa')).toBeNull();
   });
 
@@ -963,7 +979,7 @@ describe('R2ArtifactWriter — state', () => {
 
   it('rethrows a non-NoSuchKey state read error', async () => {
     mockSend.mockRejectedValueOnce(s3Error('AccessDenied', 403));
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     await expect(writer.readState('faa')).rejects.toThrow('AccessDenied');
   });
 
@@ -978,7 +994,7 @@ describe('R2ArtifactWriter — state', () => {
     mockSend
       .mockRejectedValueOnce(s3Error('internal', 500))
       .mockResolvedValueOnce(stateResponse(state));
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     expect(await writer.readState('faa')).toEqual(state);
     expect(mockSend).toHaveBeenCalledTimes(2);
   });
@@ -990,7 +1006,7 @@ describe('R2ArtifactWriter — pdf extraction cache', () => {
 
   it('writes the extraction to aircraft/_pdf_extraction/<source>.json as JSON', async () => {
     mockAbsentArtifact();
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     await writer.writePdfExtraction('hr-ccaa', extraction);
 
     const put = putCalls().find((c) => c.input.Key === 'aircraft/_pdf_extraction/hr-ccaa.json');
@@ -1000,13 +1016,13 @@ describe('R2ArtifactWriter — pdf extraction cache', () => {
 
   it('reads back a stored extraction', async () => {
     mockSend.mockResolvedValueOnce(body(JSON.stringify(extraction)));
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     expect(await writer.readPdfExtraction('hr-ccaa')).toEqual(extraction);
   });
 
   it('reads an absent extraction as null', async () => {
     mockSend.mockRejectedValueOnce(noSuchKey());
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     expect(await writer.readPdfExtraction('hr-ccaa')).toBeNull();
   });
 
@@ -1017,23 +1033,15 @@ describe('R2ArtifactWriter — pdf extraction cache', () => {
     ['an extraction with no entries', JSON.stringify({ entries: {} })],
   ])('fails on %s rather than read it as empty and re-bill every chunk', async (_label, text) => {
     mockSend.mockResolvedValueOnce(body(text));
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     await expect(writer.readPdfExtraction('hr-ccaa')).rejects.toThrow(
       'aircraft/_pdf_extraction/hr-ccaa.json'
     );
   });
 
-  it('serves the source as a cache over its own key, still read but never written in dry-run', async () => {
-    mockSend.mockResolvedValueOnce(body(JSON.stringify(extraction)));
-    const cache = new R2ArtifactWriter(R2_CONFIG, true).pdfExtractionCache('hr-ccaa');
-    expect(await cache.read()).toEqual(extraction);
-    await cache.write(extraction);
-    expect(putCalls()).toEqual([]);
-  });
-
-  it('writes through the source cache outside dry-run', async () => {
+  it('writes through the source cache', async () => {
     mockAbsentArtifact();
-    await new R2ArtifactWriter(R2_CONFIG, false).pdfExtractionCache('hr-ccaa').write(extraction);
+    await new R2ArtifactWriter(R2_CONFIG).pdfExtractionCache('hr-ccaa').write(extraction);
     expect(putCalls().map((c) => c.input.Key)).toEqual(['aircraft/_pdf_extraction/hr-ccaa.json']);
   });
 });
@@ -1047,7 +1055,7 @@ describe('R2ArtifactWriter — translation cache', () => {
 
   it('writes the cache to aircraft/_translation_cache/<source>.json as JSON', async () => {
     mockAbsentArtifact();
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     await writer.writeTranslationCache('faa', cache);
 
     const put = putCalls().find((c) => c.input.Key === 'aircraft/_translation_cache/faa.json');
@@ -1058,19 +1066,19 @@ describe('R2ArtifactWriter — translation cache', () => {
 
   it('reads and parses a prior cache', async () => {
     mockSend.mockResolvedValueOnce(cacheResponse(cache));
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     expect(await writer.readTranslationCache('faa')).toEqual(cache);
   });
 
   it('returns an empty cache when absent (NoSuchKey)', async () => {
     mockSend.mockRejectedValueOnce(noSuchKey());
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     expect(await writer.readTranslationCache('faa')).toEqual(emptyCache);
   });
 
   it('throws for an empty body so localization does not rebill the whole source', async () => {
     mockSend.mockResolvedValueOnce({ Body: { transformToString: () => Promise.resolve('') } });
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     await expect(writer.readTranslationCache('faa')).rejects.toThrow(
       'aircraft/_translation_cache/faa.json'
     );
@@ -1080,7 +1088,7 @@ describe('R2ArtifactWriter — translation cache', () => {
     mockSend.mockResolvedValueOnce({
       Body: { transformToString: () => Promise.resolve('{not json') },
     });
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     await expect(writer.readTranslationCache('faa')).rejects.toThrow(
       'aircraft/_translation_cache/faa.json'
     );
@@ -1095,7 +1103,7 @@ describe('R2ArtifactWriter — translation cache', () => {
     });
     const logSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
-      const writer = new R2ArtifactWriter(R2_CONFIG, false);
+      const writer = new R2ArtifactWriter(R2_CONFIG);
       expect(await writer.readTranslationCache('faa')).toEqual(emptyCache);
       const logged = logSpy.mock.calls.map((c) => String(c[0])).join('\n');
       expect(logged).toContain('event=translation_cache_obsolete_reset');
@@ -1118,7 +1126,7 @@ describe('R2ArtifactWriter — translation cache', () => {
           ),
       },
     });
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     await expect(writer.readTranslationCache('faa')).rejects.toThrow(
       'aircraft/_translation_cache/faa.json'
     );
@@ -1131,7 +1139,7 @@ describe('R2ArtifactWriter — translation cache', () => {
           Promise.resolve(JSON.stringify({ version: 2, entries: { [HASH64]: 'stale' } })),
       },
     });
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     await expect(writer.readTranslationCache('faa')).rejects.toThrow(
       'aircraft/_translation_cache/faa.json'
     );
@@ -1139,7 +1147,7 @@ describe('R2ArtifactWriter — translation cache', () => {
 
   it('rethrows a non-NoSuchKey cache read error', async () => {
     mockSend.mockRejectedValueOnce(s3Error('AccessDenied', 403));
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     await expect(writer.readTranslationCache('faa')).rejects.toThrow('AccessDenied');
   });
 });
@@ -1148,23 +1156,16 @@ describe('R2ArtifactWriter — readArtifactHeader', () => {
   it('reads the version and lastModified from a range GET of the artifact header', async () => {
     const lastModified = new Date('2026-08-01T12:00:00.000Z');
     mockSend.mockResolvedValueOnce(artifactHeaderResponse(12, lastModified));
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     const header = await writer.readArtifactHeader('faa');
     expect(header).toEqual({ schemaVersion: 12, lastModified });
     const call = mockSend.mock.calls[0]?.[0] as { input: { Range?: string } };
     expect(call.input.Range).toBe('bytes=60-63');
   });
 
-  it('short-circuits to the current version in dry-run without a GET', async () => {
-    const writer = new R2ArtifactWriter(R2_CONFIG, true);
-    const header = await writer.readArtifactHeader('faa');
-    expect(header?.schemaVersion).toBe(DB_SCHEMA_VERSION);
-    expect(mockSend).not.toHaveBeenCalled();
-  });
-
   it('returns null when the artifact is absent', async () => {
     mockSend.mockRejectedValueOnce(noSuchKey());
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     const logSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       expect(await writer.readArtifactHeader('faa')).toBeNull();
@@ -1178,7 +1179,7 @@ describe('R2ArtifactWriter — readArtifactHeader', () => {
 
   it('returns null and logs on a non-absent read failure', async () => {
     mockSend.mockRejectedValueOnce(s3Error('Access Denied', 403));
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     const logSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       expect(await writer.readArtifactHeader('faa')).toBeNull();
@@ -1197,7 +1198,7 @@ describe('R2ArtifactWriter — readArtifactHeader', () => {
       Body: { transformToByteArray: () => Promise.resolve(new Uint8Array([1, 2])) },
       LastModified: new Date(),
     });
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     expect(await writer.readArtifactHeader('faa')).toBeNull();
   });
 
@@ -1205,7 +1206,7 @@ describe('R2ArtifactWriter — readArtifactHeader', () => {
     mockSend.mockResolvedValueOnce({
       Body: { transformToByteArray: () => Promise.resolve(new Uint8Array([0, 0, 0, 12])) },
     });
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     expect(await writer.readArtifactHeader('faa')).toBeNull();
   });
 });
@@ -1258,7 +1259,7 @@ describe('R2ArtifactWriter — feed intermediates', () => {
     mockSend.mockResolvedValueOnce({
       Body: { transformToString: () => Promise.resolve(feedSliceBody()) },
     });
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
 
     expect(await writer.feedRowsExist('faa')).toBe(true);
     const command = mockSend.mock.calls[0]?.[0] as { _kind: string; input: { Key: string } };
@@ -1272,14 +1273,14 @@ describe('R2ArtifactWriter — feed intermediates', () => {
     mockSend.mockResolvedValue({
       Body: { transformToString: () => Promise.resolve(JSON.stringify([legacyFeedRow()])) },
     });
-    expect(await new R2ArtifactWriter(R2_CONFIG, false).feedRowsExist('faa')).toBe(false);
+    expect(await new R2ArtifactWriter(R2_CONFIG).feedRowsExist('faa')).toBe(false);
   });
 
   it('reports a structurally-invalid slice as missing so it self-heals', async () => {
     mockSend.mockResolvedValue({
       Body: { transformToString: () => Promise.resolve('[{"icao_hex":"a1b2c3"}]') },
     });
-    expect(await new R2ArtifactWriter(R2_CONFIG, false).feedRowsExist('faa')).toBe(false);
+    expect(await new R2ArtifactWriter(R2_CONFIG).feedRowsExist('faa')).toBe(false);
   });
 
   // The count must survive so the magnitude stays visible.
@@ -1295,7 +1296,7 @@ describe('R2ArtifactWriter — feed intermediates', () => {
     });
     const logSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
-      expect(await new R2ArtifactWriter(R2_CONFIG, false).readFeedRows('faa')).toBeNull();
+      expect(await new R2ArtifactWriter(R2_CONFIG).readFeedRows('faa')).toBeNull();
       const line = logSpy.mock.calls
         .map((c) => String(c[0]))
         .find((l) => l.includes('event=feed_rows_parse_failed'));
@@ -1311,17 +1312,17 @@ describe('R2ArtifactWriter — feed intermediates', () => {
 
   it('reports an absent slice as missing so it self-heals', async () => {
     mockSend.mockRejectedValue(noSuchKey());
-    expect(await new R2ArtifactWriter(R2_CONFIG, false).feedRowsExist('faa')).toBe(false);
+    expect(await new R2ArtifactWriter(R2_CONFIG).feedRowsExist('faa')).toBe(false);
   });
 
   it('reports a present-but-corrupt slice as missing so it self-heals', async () => {
     mockSend.mockResolvedValue({ Body: { transformToString: () => Promise.resolve('{not json') } });
-    expect(await new R2ArtifactWriter(R2_CONFIG, false).feedRowsExist('faa')).toBe(false);
+    expect(await new R2ArtifactWriter(R2_CONFIG).feedRowsExist('faa')).toBe(false);
   });
 
   it('reports missing and logs when the slice read fails hard', async () => {
     mockSend.mockRejectedValue(s3Error('Not Found', 404));
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     const logSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       expect(await writer.feedRowsExist('faa')).toBe(false);
@@ -1333,16 +1334,9 @@ describe('R2ArtifactWriter — feed intermediates', () => {
     }
   });
 
-  it('short-circuits feed slice existence in dry-run mode', async () => {
-    const writer = new R2ArtifactWriter(R2_CONFIG, true);
-
-    expect(await writer.feedRowsExist('faa')).toBe(true);
-    expect(mockSend).not.toHaveBeenCalled();
-  });
-
   it('writes the per-source slice JSON to aircraft/_feed/<source>.json', async () => {
     mockAbsentArtifact();
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     await writer.writeFeedRows('faa', FEED_SLICE);
     const put = putCalls().find((c) => c.input.Key === 'aircraft/_feed/faa.json');
     expect(put?.input.ContentType).toBe('application/json');
@@ -1356,7 +1350,7 @@ describe('R2ArtifactWriter — feed intermediates', () => {
     mockSend.mockResolvedValue({
       Body: { transformToString: () => Promise.resolve(feedSliceBody()) },
     });
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     expect(await writer.readFeedRows('faa')).toEqual(FEED_SLICE);
   });
 
@@ -1364,11 +1358,11 @@ describe('R2ArtifactWriter — feed intermediates', () => {
     mockSend.mockResolvedValue({
       Body: { transformToString: () => Promise.resolve(JSON.stringify([legacyFeedRow()])) },
     });
-    expect(await new R2ArtifactWriter(R2_CONFIG, false).readFeedRows('faa')).toBeNull();
+    expect(await new R2ArtifactWriter(R2_CONFIG).readFeedRows('faa')).toBeNull();
   });
 
   it('treats a valid-JSON but wrong-shape slice as absent (structural validation)', async () => {
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     for (const body of ['{}', '[{"icao_hex":"a1b2c3"}]', '[1,2,3]', '"a string"']) {
       mockSend.mockResolvedValue({ Body: { transformToString: () => Promise.resolve(body) } });
       expect(await writer.readFeedRows('faa')).toBeNull();
@@ -1377,19 +1371,19 @@ describe('R2ArtifactWriter — feed intermediates', () => {
 
   it('returns null when the slice is absent', async () => {
     mockSend.mockRejectedValue(noSuchKey());
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     expect(await writer.readFeedRows('faa')).toBeNull();
   });
 
   it('returns null for an empty body', async () => {
     mockSend.mockResolvedValue({ Body: { transformToString: () => Promise.resolve('') } });
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     expect(await writer.readFeedRows('faa')).toBeNull();
   });
 
   it('treats corrupt JSON as absent (parity with readState)', async () => {
     mockSend.mockResolvedValue({ Body: { transformToString: () => Promise.resolve('{not json') } });
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     expect(await writer.readFeedRows('faa')).toBeNull();
   });
 });
@@ -1399,7 +1393,7 @@ describe('R2ArtifactWriter — deployed feed hash', () => {
     mockSend.mockResolvedValue({
       Body: { transformToString: () => Promise.resolve(JSON.stringify({ hash: HASH64 })) },
     });
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     expect(await writer.readDeployedFeedHash()).toBe(HASH64);
     const command = mockSend.mock.calls[0]?.[0] as { input: { Key: string } };
     expect(command.input.Key).toBe('aircraft/_feed/_deployed.json');
@@ -1407,25 +1401,25 @@ describe('R2ArtifactWriter — deployed feed hash', () => {
 
   it('returns null when the marker is absent', async () => {
     mockSend.mockRejectedValue(noSuchKey());
-    const writer = new R2ArtifactWriter(R2_CONFIG, false);
+    const writer = new R2ArtifactWriter(R2_CONFIG);
     expect(await writer.readDeployedFeedHash()).toBeNull();
   });
 
   it('returns null for an empty body', async () => {
     mockSend.mockResolvedValue({ Body: { transformToString: () => Promise.resolve('') } });
-    expect(await new R2ArtifactWriter(R2_CONFIG, false).readDeployedFeedHash()).toBeNull();
+    expect(await new R2ArtifactWriter(R2_CONFIG).readDeployedFeedHash()).toBeNull();
   });
 
   it('returns null when the marker lacks a string hash', async () => {
     mockSend.mockResolvedValue({
       Body: { transformToString: () => Promise.resolve(JSON.stringify({ hash: 7 })) },
     });
-    expect(await new R2ArtifactWriter(R2_CONFIG, false).readDeployedFeedHash()).toBeNull();
+    expect(await new R2ArtifactWriter(R2_CONFIG).readDeployedFeedHash()).toBeNull();
   });
 
   it('treats corrupt JSON as absent', async () => {
     mockSend.mockResolvedValue({ Body: { transformToString: () => Promise.resolve('{not json') } });
-    expect(await new R2ArtifactWriter(R2_CONFIG, false).readDeployedFeedHash()).toBeNull();
+    expect(await new R2ArtifactWriter(R2_CONFIG).readDeployedFeedHash()).toBeNull();
   });
 
   // Absent and unreadable must not collapse: a failed read treated as "never deployed" would
@@ -1434,7 +1428,7 @@ describe('R2ArtifactWriter — deployed feed hash', () => {
     mockSend.mockRejectedValue(s3Error('denied', 403));
     const logSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
-      await expect(new R2ArtifactWriter(R2_CONFIG, false).readDeployedFeedHash()).rejects.toThrow(
+      await expect(new R2ArtifactWriter(R2_CONFIG).readDeployedFeedHash()).rejects.toThrow(
         'denied'
       );
       const logged = logSpy.mock.calls.map((c) => String(c[0])).join('\n');
@@ -1446,7 +1440,7 @@ describe('R2ArtifactWriter — deployed feed hash', () => {
 
   it('writes the marker JSON to aircraft/_feed/_deployed.json', async () => {
     mockAbsentArtifact();
-    await new R2ArtifactWriter(R2_CONFIG, false).writeDeployedFeedHash(HASH64);
+    await new R2ArtifactWriter(R2_CONFIG).writeDeployedFeedHash(HASH64);
     const put = putCalls().find((c) => c.input.Key === 'aircraft/_feed/_deployed.json');
     expect(put?.input.ContentType).toBe('application/json');
     expect(String(put?.input.Body)).toContain(HASH64);
@@ -1458,7 +1452,7 @@ describe('R2ArtifactWriter — manual drop', () => {
     mockSend.mockResolvedValue({
       Body: { transformToByteArray: () => Promise.resolve(new Uint8Array([37, 80, 68, 70])) },
     });
-    const bytes = await new R2ArtifactWriter(R2_CONFIG, false).readDrop('th-caat');
+    const bytes = await new R2ArtifactWriter(R2_CONFIG).readDrop('th-caat');
     expect(bytes?.toString('latin1')).toBe('%PDF');
     const command = mockSend.mock.calls[0]?.[0] as { input: { Key: string } };
     expect(command.input.Key).toBe('aircraft/_drop/th-caat');
@@ -1466,12 +1460,12 @@ describe('R2ArtifactWriter — manual drop', () => {
 
   it('returns null when nothing was ever ingested', async () => {
     mockSend.mockRejectedValue(noSuchKey());
-    expect(await new R2ArtifactWriter(R2_CONFIG, false).readDrop('th-caat')).toBeNull();
+    expect(await new R2ArtifactWriter(R2_CONFIG).readDrop('th-caat')).toBeNull();
   });
 
   it('returns null for a response with no body', async () => {
     mockAbsentArtifact();
-    expect(await new R2ArtifactWriter(R2_CONFIG, false).readDrop('th-caat')).toBeNull();
+    expect(await new R2ArtifactWriter(R2_CONFIG).readDrop('th-caat')).toBeNull();
   });
 
   // Absent and unreadable must not collapse: an R2 outage reading as "never ingested" would point
@@ -1482,9 +1476,7 @@ describe('R2ArtifactWriter — manual drop', () => {
     );
     const logSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
-      await expect(new R2ArtifactWriter(R2_CONFIG, false).readDrop('th-caat')).rejects.toThrow(
-        'denied'
-      );
+      await expect(new R2ArtifactWriter(R2_CONFIG).readDrop('th-caat')).rejects.toThrow('denied');
       const logged = logSpy.mock.calls.map((c) => String(c[0])).join('\n');
       expect(logged).toContain('event=drop_load_failed');
       expect(logged).toContain('source=th-caat');
@@ -1495,14 +1487,9 @@ describe('R2ArtifactWriter — manual drop', () => {
 
   it('writes the drop as an octet stream', async () => {
     mockAbsentArtifact();
-    await new R2ArtifactWriter(R2_CONFIG, false).writeDrop('th-caat', new Uint8Array([1, 2]));
+    await new R2ArtifactWriter(R2_CONFIG).writeDrop('th-caat', new Uint8Array([1, 2]));
     const put = putCalls().find((c) => c.input.Key === 'aircraft/_drop/th-caat');
     expect(put?.input.ContentType).toBe('application/octet-stream');
     expect(put?.input.Body).toEqual(new Uint8Array([1, 2]));
-  });
-
-  it('writes nothing in dry-run', async () => {
-    await new R2ArtifactWriter(R2_CONFIG, true).writeDrop('th-caat', new Uint8Array([1]));
-    expect(mockSend).not.toHaveBeenCalled();
   });
 });

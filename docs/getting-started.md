@@ -31,7 +31,6 @@ If the second rule is more than you signed up for, stop here.
 | GitHub             | Only for automation                                    | Free                                                                                                                                                   |
 
 - Rates: [R2 pricing](https://developers.cloudflare.com/r2/pricing/), [Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing). Check both before a full pull.
-- A dry run never saves what Gemini reads, so it re-bills every PDF chunk not already stored.
 - Translation sends only a few descriptive fields, for changed rows.
 
 ---
@@ -159,7 +158,8 @@ MBF_R2_BUCKET_NAME=metal-birds
 Gemini reads the table out of every `format: pdf` source (five pages per call, paced at
 `GEMINI_REQUESTS_PER_MINUTE`, default 10) and renders descriptive fields in English for any source
 whose `language:` is not `en`. Pages sent to Google include owner names and addresses where the
-register prints them. Check a source's YAML for `format:` and `language:`.
+register prints them. The artifacts in your bucket store those addresses too, for every source that
+publishes them. Check a source's YAML for `format:` and `language:`.
 
 Skip this if you only pull English, non-PDF sources. Otherwise:
 
@@ -217,9 +217,6 @@ Blank `REFRESH_SOURCE` in `.env` and run `make refresh` again.
     the previous one intact.
   - Later refreshes reuse the stored copy. Until you ingest once, `make refresh` reports that source
     failed; delete its YAML if you don't want it.
-
-- **Dry run:** `DRY_RUN=true` in `.env` is a shape check only. It never translates, and PDF sources
-  still call Gemini.
 
 ---
 

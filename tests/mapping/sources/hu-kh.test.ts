@@ -162,7 +162,10 @@ describe('Közlekedési Hatóság Hungary fixture mapping (PDF)', () => {
     expect(r.operator.kind).toBe('llc');
   });
 
-  it('drops both address columns and leaves every party state/country null', () => {
+  it('keeps both address columns and leaves every party state/country null', () => {
+    const r = huRecords.get('HA-GZQ')!;
+    expect(r.owner.address).toBe('HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH');
+    expect(r.operator.address).toBe('X-0000 XXXXXXXXXXXXX,\nTTTTTTTTTTTTTTTT');
     for (const r of huRecords.values()) {
       for (const party of [r.owner, r.operator, r.legal_owner]) {
         expect(party.state).toBeNull();
@@ -174,7 +177,16 @@ describe('Közlekedési Hatóság Hungary fixture mapping (PDF)', () => {
   });
 
   it('publishes no legal owner (the register has no such column)', () => {
-    const nullParty = { name: null, kind: null, state: null, country: null };
+    const nullParty = {
+      name: null,
+      kind: null,
+      state: null,
+      country: null,
+      address: null,
+      detail: null,
+      county: null,
+      region: null,
+    };
     for (const r of huRecords.values()) expect(r.legal_owner).toEqual(nullParty);
   });
 

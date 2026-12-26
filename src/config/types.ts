@@ -20,6 +20,8 @@ export const SCALAR_TRANSFORMS = [
   'first_line_or_null',
   'collapse_ws_or_null',
   'mv_idera_party',
+  'mv_party_address',
+  'mv_party_name',
   'excel_serial_year_or_null',
   'mph_to_ktas_or_null',
   'lbs_to_kg_or_null',
@@ -66,6 +68,9 @@ export const SCALAR_TRANSFORMS = [
   'hu_kh_party_kind',
   'hu_kh_year_range_or_null',
   'lk_caasl_registration',
+  'foca_owner_address',
+  'foca_operator_address',
+  'no_owner_address',
 ] as const;
 
 export const ARRAY_TRANSFORMS = ['faa_cert_ops', 'no_airworthiness_classes'] as const;
@@ -78,6 +83,8 @@ export const COMPOUND_TRANSFORMS = [
   'no_operator_kind',
   'br_status',
   'join_ws_or_null',
+  'join_comma_or_null',
+  'join_lines_or_null',
 ] as const;
 
 export type ScalarTransformName = (typeof SCALAR_TRANSFORMS)[number];
@@ -105,8 +112,8 @@ export interface FieldMapping {
 }
 
 // Collapses a join file with one row per party into one row per key. Unlike the primary's
-// MergeDuplicatesConfig, it names raw upstream columns and runs before row mapping, so the mapping's
-// lookups still convert the result.
+// MergeDuplicatesConfig, it names raw or composed columns and runs before row mapping, so the
+// mapping's lookups still convert the result.
 export interface JoinMergeConfig {
   // Columns whose distinct values concatenate in file order (blanks skipped, duplicates collapsed).
   // The loader requires every column the mapping reads from this join to appear here or in
@@ -114,6 +121,8 @@ export interface JoinMergeConfig {
   fields: string[];
   // Joiner between concatenated values; defaults to ", ".
   separator?: string;
+  // Per-column joiner overriding `separator`, for values that themselves contain it (addresses).
+  separators?: Record<string, string>;
   // Columns overwritten with a fixed value whenever a key merges (TC owner type: "Individual" per
   // party becomes the co-owner vocabulary). Unconditional, unlike the primary's `set_on_merge`: a
   // differing value here is what signals co-ownership.
@@ -125,6 +134,8 @@ export interface JoinConfig {
   file: string;
   key: string;
   on: string;
+  // Derived columns: the named raw columns' non-blank values joined with ", ", per row.
+  compose?: Record<string, string[]>;
   // Absent means a repeated key whose rows are not byte-identical fails the run.
   merge_duplicates?: JoinMergeConfig;
 }

@@ -57,7 +57,16 @@ describe('NL ILT fixture mapping', () => {
     expect(r.airworthiness_date).toBe('2025-05-23');
     expect(r.expiration_date).toBe('2026-05-26');
     expect(r.last_action_date).toBe('2022-04-22');
-    expect(r.operator).toEqual({ name: null, kind: null, state: null, country: null });
+    expect(r.operator).toEqual({
+      name: null,
+      kind: null,
+      state: null,
+      country: null,
+      address: null,
+      detail: null,
+      county: null,
+      region: null,
+    });
     expect(r.idera_authorised_party).toBeNull();
   });
 
@@ -116,7 +125,7 @@ describe('NL ILT fixture mapping', () => {
     expect(r.expiration_date).toBeNull();
   });
 
-  it('every NL ILT record carries country=NL and owner.country=NL with no PII', () => {
+  it('every NL ILT record carries country=NL and owner.country=NL', () => {
     for (const r of nlRecords.values()) {
       expect(r.country).toBe('NL');
       expect(r.owner.country).toBe('NL');

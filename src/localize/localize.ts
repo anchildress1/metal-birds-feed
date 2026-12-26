@@ -153,7 +153,6 @@ const resolveTranslations = async (
   candidates: Map<string, Candidate>,
   sourceId: string,
   writer: R2ArtifactWriter,
-  dryRun: boolean,
   allowPrune: boolean
 ): Promise<ResolvedTranslations> => {
   const { cache, ok: cacheReadSucceeded } = await readCache(writer, sourceId);
@@ -193,10 +192,7 @@ const resolveTranslations = async (
   // gated on the same read having succeeded — and the next run would repeat it. Degrade to source
   // text for this run instead; the following run reads the real cache and translates only the delta.
   const translating =
-    delta.length > 0 &&
-    !dryRun &&
-    cacheReadSucceeded &&
-    (await persistCache(writer, sourceId, cache));
+    delta.length > 0 && cacheReadSucceeded && (await persistCache(writer, sourceId, cache));
   if (translating) {
     const apiKey = requireEnv('GEMINI_API_KEY'); // outside try/catch: a missing key must throw, not degrade
     // Persist as each chunk lands rather than once at the end: the job has a wall-clock timeout and
@@ -273,13 +269,12 @@ const resolveTranslations = async (
   // a hash missing after every chunk is what "did not come back" means — so they still need one.
   const droppedByModel = [...attempted].some((id) => !(id in translated));
   // Pruning alone is a reason to write even when nothing was translated this run — a source whose
-  // delta is empty still sheds entries as upstream text turns over. `!dryRun` because a dry run
-  // must not mutate R2, and its empty `attempted` set would otherwise make this the only write.
+  // delta is empty still sheds entries as upstream text turns over.
   const pruned =
     live !== null &&
     (Object.keys(cache.entries).some((hash) => !live.has(hash)) ||
       Object.keys(cache.failures).some((hash) => !live.has(hash)));
-  if (cacheReadSucceeded && !dryRun && (droppedByModel || pruned || persistFailed)) {
+  if (cacheReadSucceeded && (droppedByModel || pruned || persistFailed)) {
     try {
       await writer.writeTranslationCache(sourceId, updatedCache);
     } catch (err) {
@@ -339,7 +334,6 @@ export const localizeRecords = async (
   records: Map<string, Aircraft>,
   source: LocalizeSource,
   writer: R2ArtifactWriter,
-  dryRun = false,
   // Pruning is destructive and irreversible for this run's cache; the caller owns the judgement of
   // whether the record set is trustworthy, because only it has the prior count to compare against.
   allowPrune = false
@@ -356,13 +350,7 @@ export const localizeRecords = async (
     return { records, stats: { candidates: 0, cache_hits: 0, translated: 0, failed: 0 } };
   }
 
-  const { cache, stats } = await resolveTranslations(
-    candidates,
-    source.id,
-    writer,
-    dryRun,
-    allowPrune
-  );
+  const { cache, stats } = await resolveTranslations(candidates, source.id, writer, allowPrune);
 
   return {
     records: applyTranslations(records, cache, source),

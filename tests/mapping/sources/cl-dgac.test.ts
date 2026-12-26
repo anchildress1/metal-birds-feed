@@ -59,8 +59,26 @@ describe('DGAC Chile fixture mapping', () => {
       expect(r.operator.kind).toBeNull();
     });
     it('leaves owner and legal_owner null — register publishes operator only', () => {
-      expect(r.owner).toEqual({ name: null, kind: null, state: null, country: null });
-      expect(r.legal_owner).toEqual({ name: null, kind: null, state: null, country: null });
+      expect(r.owner).toEqual({
+        name: null,
+        kind: null,
+        state: null,
+        country: null,
+        address: null,
+        detail: null,
+        county: null,
+        region: null,
+      });
+      expect(r.legal_owner).toEqual({
+        name: null,
+        kind: null,
+        state: null,
+        country: null,
+        address: null,
+        detail: null,
+        county: null,
+        region: null,
+      });
     });
     it('leaves register-not-published fields null', () => {
       expect(r.icao_hex).toBeNull();
@@ -101,18 +119,34 @@ describe('DGAC Chile fixture mapping', () => {
   it('maps PRIVADO to a private operational class', () =>
     expect(clRecords.get('CCAAC')!.operational_classes).toEqual(['private']));
 
-  it('every CL record carries country=CL, unknown status, a CC- registration, and no owner/hex/PII', () => {
+  it('every CL record carries country=CL, unknown status, a CC- registration, and no owner/hex', () => {
     for (const r of clRecords.values()) {
       expect(r.source).toBe('cl-dgac');
       expect(r.registration.startsWith('CC-')).toBe(true);
       expect(r.country).toBe('CL');
       expect(r.status).toBe('unknown');
       expect(r.operator.country).toBe('CL');
-      expect(r.owner).toEqual({ name: null, kind: null, state: null, country: null });
-      expect(r.legal_owner).toEqual({ name: null, kind: null, state: null, country: null });
+      expect(r.owner).toEqual({
+        name: null,
+        kind: null,
+        state: null,
+        country: null,
+        address: null,
+        detail: null,
+        county: null,
+        region: null,
+      });
+      expect(r.legal_owner).toEqual({
+        name: null,
+        kind: null,
+        state: null,
+        country: null,
+        address: null,
+        detail: null,
+        county: null,
+        region: null,
+      });
       expect(r.icao_hex).toBeNull();
-      expect(r).not.toHaveProperty('street');
-      expect(r).not.toHaveProperty('postal_code');
     }
   });
 });

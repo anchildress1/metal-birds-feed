@@ -386,6 +386,29 @@ describe('applyArray', () => {
   });
 });
 
+describe('published address and party detail transforms', () => {
+  it('joins only non-blank parts', () => {
+    expect(applyCompound('join_comma_or_null', ['1 Road', ' ', 'Perth '])).toBe('1 Road, Perth');
+    expect(applyCompound('join_lines_or_null', ['A', '', 'B'])).toBe('A\nB');
+    expect(applyCompound('join_comma_or_null', ['', ' '])).toBeNull();
+  });
+
+  it.each(['foca_owner_address', 'foca_operator_address', 'no_owner_address'] as const)(
+    '%s nulls a blank cell',
+    (name) => expect(applyScalar(name, '')).toBeNull()
+  );
+
+  it('skips the blank parts of a structured address', () => {
+    expect(applyScalar('no_owner_address', '[{"Navn":"A","Land":"Norge"}]')).toBe('Norge');
+    expect(
+      applyScalar(
+        'foca_owner_address',
+        '[{"holderCategory":{"categoryNames":{"en":"Main Owner"}},"address":{"city":"Bern"}}]'
+      )
+    ).toBe('Bern');
+  });
+});
+
 describe('applyCompound', () => {
   describe('tc_airframe', () => {
     it('maps Aeroplane + 1 engine to fixed-wing-single-engine', () =>
@@ -1460,5 +1483,28 @@ describe('hu_kh_year_range_or_null', () => {
   it('keeps a year-month-shaped value rather than dropping a century-crossing span', () => {
     expect(run('2016-05')).toBe('2016-05');
     expect(run('1999/05')).toBe('1999/05');
+  });
+});
+
+describe('FOCA party addresses', () => {
+  const party = (role: string, city: string): unknown => ({
+    ownerOperator: role,
+    holderCategory: { categoryNames: { en: role } },
+    address: { city, country: 'Switzerland' },
+  });
+
+  it('reads each role from its own party', () => {
+    const cell = JSON.stringify([party('Main Owner', 'Olten'), party('Main Operator', 'Bern')]);
+    expect(applyScalar('foca_owner_address', cell)).toBe('Olten, Switzerland');
+    expect(applyScalar('foca_operator_address', cell)).toBe('Bern, Switzerland');
+  });
+});
+
+describe('party address parts that are not strings', () => {
+  it('fail loudly instead of shortening the address', () => {
+    const foca = JSON.stringify([{ address: { zipCode: 4600 } }]);
+    const no = JSON.stringify([{ Postnummer: 1390 }]);
+    expect(() => applyScalar('foca_owner_address', foca)).toThrow(/address part is number/);
+    expect(() => applyScalar('no_owner_address', no)).toThrow(/address part is number/);
   });
 });

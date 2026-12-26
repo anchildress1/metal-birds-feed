@@ -8,8 +8,8 @@ import { log } from '../shared/logger.js';
 import { validateSourceId } from '../shared/env.js';
 import { r2ConfigFromEnv } from '../store/r2-config.js';
 
-// Register files carry owner addresses before mapping drops them; confining drops to one ignored
-// directory keeps them out of anything git might stage.
+// Register files carry owner addresses; confining drops to one ignored directory keeps them out of
+// anything git might stage.
 export const DROP_DIR = 'drops';
 
 function assertInsideDrop(sandbox: string, path: string, input: string): void {
@@ -30,7 +30,7 @@ export const resolveDropPath = (input: string, root = resolve('.')): string => {
 };
 
 /** @returns the number of records the file maps to. */
-export async function ingest(sourceId: string, file: string, dryRun: boolean): Promise<number> {
+export async function ingest(sourceId: string, file: string): Promise<number> {
   validateSourceId(sourceId);
   const config = loadSourceConfig(resolve('sources', `${sourceId}.yaml`));
   if (config.download.manual !== true)
@@ -38,7 +38,7 @@ export async function ingest(sourceId: string, file: string, dryRun: boolean): P
 
   const bytes = await readFile(resolveDropPath(file));
   const [alias] = Object.keys(config.download.entries);
-  const writer = new R2ArtifactWriter(r2ConfigFromEnv(), dryRun);
+  const writer = new R2ArtifactWriter(r2ConfigFromEnv());
   // The forced refresh after a store maps the same bytes; the shared cache bills them once.
   const { records, stats } = await mapRows(
     config,
@@ -53,7 +53,7 @@ export async function ingest(sourceId: string, file: string, dryRun: boolean): P
 
   assertRecordCountForWrite(records.size, sourceId, await writer.readState(sourceId));
   await writer.writeDrop(sourceId, bytes);
-  log('info', dryRun ? 'drop_validated' : 'drop_stored', {
+  log('info', 'drop_stored', {
     source: sourceId,
     bytes: bytes.byteLength,
     records: records.size,

@@ -57,7 +57,6 @@ beforeEach(() => {
   process.env['MBF_R2_ACCESS_KEY_ID'] = 'key';
   process.env['MBF_R2_SECRET_ACCESS_KEY'] = 'secret';
   process.env['MBF_R2_BUCKET_NAME'] = 'bucket';
-  process.env['DRY_RUN'] = 'true';
   mockR2Constructor.mockReset();
   mockReadFeedRows.mockReset();
   mockReadDeployedFeedHash.mockReset();
@@ -110,25 +109,21 @@ describe('feed publication', () => {
   });
 
   it('refuses to publish when any configured source slice is missing', async () => {
-    process.env['DRY_RUN'] = 'false';
     process.env['MBF_FEED_DB_OUT'] = outputPath;
     mockReadFeedRows.mockResolvedValueOnce(EMPTY_SLICE).mockResolvedValueOnce(null);
 
-    await expect(publishFeed(['faa', 'tc-ca'], false)).rejects.toThrow(
-      'Missing feed rows for: tc-ca'
-    );
+    await expect(publishFeed(['faa', 'tc-ca'])).rejects.toThrow('Missing feed rows for: tc-ca');
 
     expect(mockReadFeedRows.mock.calls.map((call) => String(call[0]))).toEqual(['faa', 'tc-ca']);
     expect(existsSync(outputPath)).toBe(false);
   });
 
   it('preserves the prior database and propagates a source read failure', async () => {
-    process.env['DRY_RUN'] = 'false';
     process.env['MBF_FEED_DB_OUT'] = outputPath;
     writeFileSync(outputPath, 'prior database');
     mockReadFeedRows.mockRejectedValueOnce(new Error('R2 unavailable'));
 
-    await expect(publishFeed(['faa'], false)).rejects.toThrow('R2 unavailable');
+    await expect(publishFeed(['faa'])).rejects.toThrow('R2 unavailable');
 
     expect(readFileSync(outputPath, 'utf8')).toBe('prior database');
     expect(mockLog).toHaveBeenCalledWith(
@@ -139,11 +134,10 @@ describe('feed publication', () => {
   });
 
   it('publishes all requested source slices atomically', async () => {
-    process.env['DRY_RUN'] = 'false';
     process.env['MBF_FEED_DB_OUT'] = outputPath;
     mockReadFeedRows.mockResolvedValue(EMPTY_SLICE);
 
-    await publishFeed(['faa', 'tc-ca'], false);
+    await publishFeed(['faa', 'tc-ca']);
 
     expect(mockReadFeedRows.mock.calls.map((call) => String(call[0]))).toEqual(['faa', 'tc-ca']);
     expect(readFileSync(outputPath).subarray(0, 6).toString()).toBe('SQLite');
@@ -151,12 +145,11 @@ describe('feed publication', () => {
   });
 
   it('leaves the prior target and no staging directory when the final rename fails', async () => {
-    process.env['DRY_RUN'] = 'false';
     process.env['MBF_FEED_DB_OUT'] = outputPath;
     mockReadFeedRows.mockResolvedValue(EMPTY_SLICE);
     mkdirSync(outputPath);
 
-    await expect(publishFeed(['faa'], false)).rejects.toThrow();
+    await expect(publishFeed(['faa'])).rejects.toThrow();
 
     expect(strayStaging()).toEqual([]);
     expect(statSync(outputPath).isDirectory()).toBe(true);
@@ -179,18 +172,16 @@ describe('feed publication', () => {
   });
 
   it('returns the feed content hash on publish, and null when no output is configured', async () => {
-    process.env['DRY_RUN'] = 'false';
     process.env['MBF_FEED_DB_OUT'] = outputPath;
     mockReadFeedRows.mockResolvedValue(EMPTY_SLICE);
 
-    expect(await publishFeed(['faa'], false)).toBe(hashFeedRows([]));
+    expect(await publishFeed(['faa'])).toBe(hashFeedRows([]));
 
     delete process.env['MBF_FEED_DB_OUT'];
-    expect(await publishFeed(['faa'], false)).toBeNull();
+    expect(await publishFeed(['faa'])).toBeNull();
   });
 
   it('reports the feed changed when it differs from the deployed marker', async () => {
-    process.env['DRY_RUN'] = 'false';
     process.env['MBF_FEED_DB_OUT'] = outputPath;
     mockReadFeedRows.mockResolvedValue(EMPTY_SLICE);
     mockReadDeployedFeedHash.mockResolvedValue('f'.repeat(64));
@@ -199,7 +190,6 @@ describe('feed publication', () => {
   });
 
   it('reports the feed unchanged when it matches the deployed marker', async () => {
-    process.env['DRY_RUN'] = 'false';
     process.env['MBF_FEED_DB_OUT'] = outputPath;
     mockReadFeedRows.mockResolvedValue(EMPTY_SLICE);
     mockReadDeployedFeedHash.mockResolvedValue(hashFeedRows([]));

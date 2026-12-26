@@ -126,7 +126,7 @@ mapping:
 
   # VLASNIK is the register's only party column (no separate operator/legal-owner field). Natural
   # persons are already anonymized upstream as the literal string "Fizička osoba" — kept verbatim,
-  # same as any other owner name (a bare name is not the PII this project drops).
+  # same as any other owner name.
   owner.name:
     field: owner
     transform: collapse_ws_or_null
@@ -135,10 +135,10 @@ mapping:
     field: owner
     transform: hr_ccaa_owner_kind
 
-  # ADRESA is street/postal/city — dropped as PII. Only its trailing comma segment survives, and
-  # only when that segment is a stated country (foreign owners, mostly Irish aircraft lessors); a
-  # domestic address's trailing segment is a Croatian postal code/city, which is never assumed as
-  # HR. `owner.state` stays null unconditionally — nothing in ADRESA is a non-PII state/province.
+  # ADRESA is street/postal/city, kept whole in `owner.address`. Its trailing comma segment is read as
+  # a country only when it states one (foreign owners, mostly Irish aircraft lessors); a domestic
+  # address's trailing segment is a Croatian postal code/city, which is never assumed as HR.
+  # `owner.state` stays null unconditionally — ADRESA states no state/province in a fixed position.
   owner.state:
     constant: ~
 
@@ -150,6 +150,10 @@ mapping:
   owner.country:
     field: address
     transform: hr_ccaa_owner_country
+
+  owner.address:
+    field: address
+    transform: trim_or_null
 
   operator.name:
     constant: ~

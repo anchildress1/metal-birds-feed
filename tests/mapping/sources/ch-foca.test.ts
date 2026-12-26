@@ -56,15 +56,16 @@ describe('CH-FOCA fixture mapping', () => {
       expect(r.airworthiness_review_date).toBe('2027-04-23');
     });
 
-    it('maps owner with canton state and no street/PII', () => {
-      expect(r.owner).toEqual({
+    it('maps owner with canton state and the published address', () => {
+      expect(r.owner).toMatchObject({
         name: 'Beispiel, Anna',
         kind: null,
         state: 'SO',
         country: 'Switzerland',
+        address: 'Musterweg 1, SO, 4600 Olten, Switzerland',
       });
-      expect(r).not.toHaveProperty('street');
-      expect(r).not.toHaveProperty('city');
+      expect(r.operator.address).toBe(r.owner.address);
+      expect(r.owner.detail).toContain('Main Operator');
     });
 
     it('reads MTOM in kilograms, minimum crew, and MOPSC passenger capacity', () => {

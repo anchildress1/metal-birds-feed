@@ -65,8 +65,8 @@ mapping:
   country:
     constant: FJ
 
-  # Some MAKE cells carry the manufacturer's own postal address on later lines; a company address is
-  # not PII and is kept verbatim.
+  # Some MAKE cells carry the manufacturer's own postal address on later lines; the cell is kept
+  # verbatim.
   manufacturer:
     field: make
     transform: collapse_ws_or_null
@@ -139,13 +139,17 @@ mapping:
   operator.kind:
     constant: ~
 
-  # OPERATOR ADDRESS is PII and never mapped. Its trailing component is a Fijian town as often as a
-  # country, so no country is read from it.
+  # OPERATOR ADDRESS's trailing component is a Fijian town as often as a country, so no country is
+  # read from it.
   operator.state:
     constant: ~
 
   operator.country:
     constant: ~
+
+  operator.address:
+    field: operator_address
+    transform: trim_or_null
 
   legal_owner.name:
     constant: ~

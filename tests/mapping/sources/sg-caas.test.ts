@@ -56,8 +56,17 @@ describe('CAAS Singapore fixture mapping', () => {
       expect(r.operator.name).toBe('Aviation Hub Pte Ltd');
       expect(r.operator.country).toBe('SG');
     });
-    it('leaves owner null — CAAS publishes operator only, no owner PII', () => {
-      expect(r.owner).toEqual({ name: null, kind: null, state: null, country: null });
+    it('leaves owner null — CAAS publishes operator only', () => {
+      expect(r.owner).toEqual({
+        name: null,
+        kind: null,
+        state: null,
+        country: null,
+        address: null,
+        detail: null,
+        county: null,
+        region: null,
+      });
     });
     it('leaves CAAS-not-published fields null', () => {
       expect(r.icao_hex).toBeNull();
@@ -68,7 +77,16 @@ describe('CAAS Singapore fixture mapping', () => {
       expect(r.engine.count).toBeNull();
       expect(r.category).toBeNull();
       expect(r.certification_date).toBeNull();
-      expect(r.legal_owner).toEqual({ name: null, kind: null, state: null, country: null });
+      expect(r.legal_owner).toEqual({
+        name: null,
+        kind: null,
+        state: null,
+        country: null,
+        address: null,
+        detail: null,
+        county: null,
+        region: null,
+      });
       expect(r.idera_authorised_party).toBeNull();
     });
   });
@@ -119,7 +137,7 @@ describe('CAAS Singapore fixture mapping', () => {
     });
   });
 
-  it('every SG record carries country=SG, operator.country=SG, and no owner or PII fields', () => {
+  it('every SG record carries country=SG, operator.country=SG, and no owner fields', () => {
     for (const r of sgRecords.values()) {
       expect(r.source).toBe('sg-caas');
       expect(r.registration.startsWith('9V-')).toBe(true);
@@ -127,11 +145,27 @@ describe('CAAS Singapore fixture mapping', () => {
       expect(r.status).toBe('unknown');
       expect(r.operator.country).toBe('SG');
       expect(r.operator.name).not.toBeNull();
-      expect(r.owner).toEqual({ name: null, kind: null, state: null, country: null });
-      expect(r.legal_owner).toEqual({ name: null, kind: null, state: null, country: null });
+      expect(r.owner).toEqual({
+        name: null,
+        kind: null,
+        state: null,
+        country: null,
+        address: null,
+        detail: null,
+        county: null,
+        region: null,
+      });
+      expect(r.legal_owner).toEqual({
+        name: null,
+        kind: null,
+        state: null,
+        country: null,
+        address: null,
+        detail: null,
+        county: null,
+        region: null,
+      });
       expect(r.icao_hex).toBeNull();
-      expect(r).not.toHaveProperty('street');
-      expect(r).not.toHaveProperty('postal_code');
     }
   });
 });

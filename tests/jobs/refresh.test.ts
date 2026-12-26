@@ -111,7 +111,7 @@ const EMPTY_SLICE = { history_start: '2026-01-01', rows: [] };
 type BeforeCommit = (history: typeof HISTORY) => Promise<void>;
 
 // toFeedRows is the real implementation here (src/feed/feed.ts is not mocked), so any record reaching a
-// non-dry-run write needs the full canonical shape, not a stub.
+// write needs the full canonical shape, not a stub.
 const aircraft = (overrides: Partial<Aircraft> = {}): Aircraft => ({
   source: 'faa',
   source_id: '1',
@@ -141,10 +141,39 @@ const aircraft = (overrides: Partial<Aircraft> = {}): Aircraft => ({
     horsepower: null,
     thrust_lbs: null,
   },
-  owner: { name: null, kind: null, state: null, country: null },
-  operator: { name: null, kind: null, state: null, country: null },
-  legal_owner: { name: null, kind: null, state: null, country: null },
+  owner: {
+    name: null,
+    kind: null,
+    state: null,
+    country: null,
+    address: null,
+    detail: null,
+    county: null,
+    region: null,
+  },
+  operator: {
+    name: null,
+    kind: null,
+    state: null,
+    country: null,
+    address: null,
+    detail: null,
+    county: null,
+    region: null,
+  },
+  legal_owner: {
+    name: null,
+    kind: null,
+    state: null,
+    country: null,
+    address: null,
+    detail: null,
+    county: null,
+    region: null,
+  },
   idera_authorised_party: null,
+  idera_authorised_party_detail: null,
+  fractional_ownership: null,
   certification_date: null,
   airworthiness_date: null,
   expiration_date: null,
@@ -161,6 +190,7 @@ const aircraft = (overrides: Partial<Aircraft> = {}): Aircraft => ({
   lien_status_source_text: null,
   propeller: null,
   home_base: null,
+  home_base_address: null,
   interdiction_code: null,
   status_source_text: null,
   emergency_transponder: null,
@@ -175,7 +205,6 @@ beforeEach(() => {
   process.env['MBF_R2_ACCESS_KEY_ID'] = 'key';
   process.env['MBF_R2_SECRET_ACCESS_KEY'] = 'secret';
   process.env['MBF_R2_BUCKET_NAME'] = 'bucket';
-  process.env['DRY_RUN'] = 'true';
   delete process.env['REFRESH_SOURCE'];
 
   mockLoadSourceConfig.mockReset();
@@ -247,7 +276,6 @@ describe('run', () => {
 
   // The engine reads files, never the network, so the count body has to arrive as an argument.
   it('hands the writer the slice write as its pre-commit step, so history advances last', async () => {
-    process.env['DRY_RUN'] = 'false';
     mockR2Write.mockResolvedValueOnce({ changed: false, record_count: 0, content_hash: 'h0' });
 
     await run('faa');
@@ -256,16 +284,6 @@ describe('run', () => {
     const beforeCommit = mockR2Write.mock.calls[0]?.[5] as BeforeCommit;
     await beforeCommit(HISTORY);
     expect(mockWriteFeedRows).toHaveBeenCalledTimes(1);
-  });
-
-  it('leaves the slice unwritten from the pre-commit step in dry-run', async () => {
-    process.env['DRY_RUN'] = 'true';
-    mockR2Write.mockResolvedValueOnce({ changed: false, record_count: 0, content_hash: 'h0' });
-
-    await run('faa');
-
-    await (mockR2Write.mock.calls[0]?.[5] as BeforeCommit)(HISTORY);
-    expect(mockWriteFeedRows).not.toHaveBeenCalled();
   });
 
   it('fetches the published total and hands it to the engine when a source declares one', async () => {
@@ -384,13 +402,11 @@ describe('run', () => {
       expect.anything(),
       expect.objectContaining({ id: 'faa', language: 'en' }),
       expect.anything(),
-      expect.any(Boolean),
       allow
     );
   });
 
   it('writes localizeRecords output, not the pre-localization records, to both durable outputs', async () => {
-    process.env['DRY_RUN'] = 'false';
     const mapped = new Map([['1', aircraft({ cancellation_reason: 'AERONAVE EXPORTADA' })]]);
     const localized = new Map([['1', aircraft({ cancellation_reason: 'AIRCRAFT EXPORTED' })]]);
     mockMapRows.mockResolvedValueOnce({
@@ -408,7 +424,6 @@ describe('run', () => {
       mapped,
       expect.objectContaining({ id: 'faa', language: 'en' }),
       expect.anything(),
-      false,
       // allowPrune: no prior state in this fixture, so there is no truncation to guard against
       true
     );
@@ -437,7 +452,6 @@ describe('run', () => {
   });
 
   it('propagates a localizeRecords rejection (e.g. missing API key) before any durable write', async () => {
-    process.env['DRY_RUN'] = 'false';
     mockLocalizeRecords.mockRejectedValueOnce(
       new Error('Missing required environment variable: GEMINI_API_KEY')
     );
@@ -452,7 +466,6 @@ describe('run', () => {
   it('does not write state when the artifact write fails', async () => {
     // Correct by code order only: a state stamped after a failed PUT would mark the unwritten artifact
     // as current and suppress every later PUT.
-    process.env['DRY_RUN'] = 'false';
     mockR2Write.mockRejectedValueOnce(new Error('PUT failed'));
 
     await expect(run('faa')).rejects.toThrow(/PUT failed/);
@@ -461,7 +474,6 @@ describe('run', () => {
   });
 
   it('does not write state when the feed slice write fails', async () => {
-    process.env['DRY_RUN'] = 'false';
     mockWriteFeedRows.mockRejectedValueOnce(new Error('feed PUT failed'));
 
     await expect(run('faa')).rejects.toThrow('feed PUT failed');
@@ -471,7 +483,6 @@ describe('run', () => {
   });
 
   it('skips download and write when cadence check says not due', async () => {
-    process.env['DRY_RUN'] = 'false';
     const recentTimestamp = new Date(Date.now() - 5 * 86_400_000).toISOString();
     mockLoadSourceConfig.mockReturnValueOnce({
       ...CONFIG,
@@ -491,7 +502,6 @@ describe('run', () => {
   });
 
   it('does not honor a cadence skip when FORCE_REFRESH is set', async () => {
-    process.env['DRY_RUN'] = 'false';
     process.env['FORCE_REFRESH'] = 'true';
     const recentTimestamp = new Date(Date.now() - 5 * 86_400_000).toISOString();
     mockLoadSourceConfig.mockReturnValueOnce({ ...CONFIG, cadence_days: 30 });
@@ -509,7 +519,6 @@ describe('run', () => {
   });
 
   it('does not honor a cadence skip when the register is overdue (escalates to daily)', async () => {
-    process.env['DRY_RUN'] = 'false';
     // last_run is recent, so only the escalation can let this through.
     mockLoadSourceConfig.mockReturnValueOnce({ ...CONFIG, cadence_days: 7 });
     mockReadState.mockResolvedValueOnce({
@@ -526,7 +535,6 @@ describe('run', () => {
 
   it('does not honor a cadence skip when the artifact is missing (self-heal)', async () => {
     // Otherwise cadence-skippable, but write()'s self-heal only runs when write() is called.
-    process.env['DRY_RUN'] = 'false';
     const recentTimestamp = new Date(Date.now() - 5 * 86_400_000).toISOString();
     mockLoadSourceConfig.mockReturnValueOnce({
       ...CONFIG,
@@ -549,7 +557,6 @@ describe('run', () => {
   // The DB_SCHEMA_VERSION salt only takes effect once write() runs; a skip on state alone would carry a
   // stale-schema artifact for the full cadence window.
   it('does not honor a cadence skip when the artifact carries a stale schema version', async () => {
-    process.env['DRY_RUN'] = 'false';
     const recentTimestamp = new Date(Date.now() - 5 * 86_400_000).toISOString();
     mockLoadSourceConfig.mockReturnValueOnce({ ...CONFIG, cadence_days: 30 });
     mockReadState.mockResolvedValueOnce({
@@ -572,7 +579,6 @@ describe('run', () => {
   // write() can succeed while writeFeedRows/writeState fail: last_run stays stale while the artifact's
   // lastModified is newer, and schema version alone would read that as caught up.
   it('does not honor a cadence skip when the artifact was modified after the last recorded run', async () => {
-    process.env['DRY_RUN'] = 'false';
     const recentTimestamp = new Date(Date.now() - 5 * 86_400_000).toISOString();
     mockLoadSourceConfig.mockReturnValueOnce({ ...CONFIG, cadence_days: 30 });
     mockReadState.mockResolvedValueOnce({
@@ -593,7 +599,6 @@ describe('run', () => {
   });
 
   it('does not honor a cadence skip when the feed slice is missing', async () => {
-    process.env['DRY_RUN'] = 'false';
     const recentTimestamp = new Date(Date.now() - 5 * 86_400_000).toISOString();
     mockLoadSourceConfig.mockReturnValueOnce({ ...CONFIG, cadence_days: 30 });
     mockReadState.mockResolvedValueOnce({
@@ -611,25 +616,6 @@ describe('run', () => {
     expect(mockWriteState).toHaveBeenCalledTimes(1);
   });
 
-  it('does not skip cadence-gated sources in dry-run mode', async () => {
-    const recentTimestamp = new Date(Date.now() - 5 * 86_400_000).toISOString();
-    mockLoadSourceConfig.mockReturnValueOnce({
-      ...CONFIG,
-      cadence_days: 30,
-    });
-    mockReadState.mockResolvedValueOnce({
-      last_run: recentTimestamp,
-      last_content_change: recentTimestamp,
-    });
-
-    const result = await run('faa');
-
-    expect(result.skipped).toBe(false);
-    expect(mockDownload).toHaveBeenCalledTimes(1);
-    expect(mockR2Write).toHaveBeenCalledTimes(1);
-    expect(mockWriteState).not.toHaveBeenCalled();
-  });
-
   it('proceeds with download when cadence state is null (first run)', async () => {
     mockLoadSourceConfig.mockReturnValueOnce({ ...CONFIG, cadence_days: 30 });
     mockReadState.mockResolvedValueOnce(null);
@@ -642,7 +628,6 @@ describe('run', () => {
   });
 
   it('reads and writes state even without cadence_days (for content-hash skip)', async () => {
-    process.env['DRY_RUN'] = 'false';
     mockR2Write.mockResolvedValueOnce({
       changed: false,
       record_count: 7,
@@ -667,7 +652,6 @@ describe('run', () => {
   });
 
   it('keeps the prior last_content_change when nothing changed', async () => {
-    process.env['DRY_RUN'] = 'false';
     mockReadState.mockResolvedValueOnce({
       last_run: '2020-01-01T00:00:00.000Z',
       last_content_change: '2019-06-01T00:00:00.000Z',
@@ -697,7 +681,6 @@ describe('run', () => {
   );
 
   it('writes state with last_content_change=last_run when content changed', async () => {
-    process.env['DRY_RUN'] = 'false';
     mockLoadSourceConfig.mockReturnValueOnce({ ...CONFIG, cadence_days: 30 });
     mockReadState.mockResolvedValueOnce(null);
     mockR2Write.mockResolvedValueOnce({
@@ -717,7 +700,6 @@ describe('run', () => {
   });
 
   it('preserves prior last_content_change in state when content is unchanged', async () => {
-    process.env['DRY_RUN'] = 'false';
     const priorChange = '2026-04-01T00:00:00.000Z';
     mockLoadSourceConfig.mockReturnValueOnce({ ...CONFIG, cadence_days: 30 });
     mockReadState.mockResolvedValueOnce({
@@ -849,7 +831,6 @@ describe('main', () => {
   // refresh.yml guards the dispatch path, but `make refresh` reaches resolveSources directly: an
   // unnamed force there is a fleet-wide cadence bypass.
   it('refuses FORCE_REFRESH without a named source', async () => {
-    process.env['DRY_RUN'] = 'false';
     process.env['FORCE_REFRESH'] = 'true';
     delete process.env['REFRESH_SOURCE'];
 
@@ -858,7 +839,6 @@ describe('main', () => {
   });
 
   it('allows FORCE_REFRESH when a source is named', async () => {
-    process.env['DRY_RUN'] = 'false';
     process.env['FORCE_REFRESH'] = 'true';
     process.env['REFRESH_SOURCE'] = 'faa';
     mockLoadSourceConfig.mockReturnValue({ ...CONFIG, cadence_days: 30 });
@@ -874,7 +854,6 @@ describe('main', () => {
   });
 
   it('fails a traversal-bearing source before reading its config or state', async () => {
-    process.env['DRY_RUN'] = 'false';
     process.env['REFRESH_SOURCE'] = '../../etc/passwd';
     const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);
 
@@ -889,7 +868,6 @@ describe('main', () => {
   });
 
   it('escalates an overdue source to a real run inside its cadence window', async () => {
-    process.env['DRY_RUN'] = 'false';
     process.env['REFRESH_SOURCE'] = 'faa';
     mockLoadSourceConfig.mockReturnValueOnce({ ...CONFIG, cadence_days: 30 });
     mockReadState.mockResolvedValueOnce({
@@ -904,7 +882,6 @@ describe('main', () => {
   });
 
   it('exits with code 1, logs and prints the failure when a source run throws', async () => {
-    process.env['DRY_RUN'] = 'false';
     process.env['REFRESH_SOURCE'] = 'faa';
     mockDownload.mockRejectedValueOnce(new Error('network timeout'));
     const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);
@@ -932,7 +909,6 @@ describe('main', () => {
     // Own directory: test files run in parallel, and publish.test.ts sweeps `tests/.feed-*`.
     const outputDir = mkdtempSync(join('tests', '.pipeline-'));
     const outputPath = join(outputDir, 'feed.sqlite');
-    process.env['DRY_RUN'] = 'false';
     process.env['REFRESH_SOURCE'] = 'faa';
     process.env['MBF_FEED_DB_OUT'] = outputPath;
     mockReadFeedRows.mockResolvedValue(EMPTY_SLICE);

@@ -85,20 +85,17 @@ describe('CAA NZ fixture mapping', () => {
     beforeAll(() => {
       r = nzRecords.get('ZK-GMR')!;
     });
-    it('retains the owner name (a bare name is allowed PII)', () =>
-      expect(r.owner.name).toBe('JANE DOE'));
+    it('retains the owner name (published name)', () => expect(r.owner.name).toBe('JANE DOE'));
     it('parses a 1981 date without windowing the century', () =>
       expect(r.certification_date).toBe('1981-10-27'));
     it('preserves a serial containing a slash', () => expect(r.serial_number).toBe('AACA/445'));
   });
 
-  it('keeps only the country component of Owner Address, never the postal detail', () => {
-    for (const r of nzRecords.values()) {
-      expect(r.owner.state).toBeNull();
-      const blob = JSON.stringify(r);
-      for (const fragment of ['Example Street', 'Example Road', 'Testville', 'Queensland', '4559'])
-        expect(blob).not.toContain(fragment);
-    }
+  it('keeps the whole Owner Address and reads no state from it', () => {
+    expect(nzRecords.get('ZK-AAC')?.owner.address).toBe(
+      '1 Example Street, Testville 1234, New Zealand'
+    );
+    for (const r of nzRecords.values()) expect(r.owner.state).toBeNull();
   });
 
   it('reads owner.country from the address rather than assuming the register country', () => {
@@ -115,6 +112,10 @@ describe('CAA NZ fixture mapping', () => {
       kind: null,
       state: null,
       country: null,
+      address: null,
+      detail: null,
+      county: null,
+      region: null,
     });
   });
 
@@ -129,7 +130,16 @@ describe('CAA NZ fixture mapping', () => {
 
   it('publishes no operator or engine data, which NZ does not carry', () => {
     for (const r of nzRecords.values()) {
-      expect(r.operator).toEqual({ name: null, kind: null, state: null, country: null });
+      expect(r.operator).toEqual({
+        name: null,
+        kind: null,
+        state: null,
+        country: null,
+        address: null,
+        detail: null,
+        county: null,
+        region: null,
+      });
       expect(r.engine).toEqual({
         manufacturer: null,
         model: null,

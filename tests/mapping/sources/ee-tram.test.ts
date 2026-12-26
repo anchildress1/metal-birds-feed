@@ -92,7 +92,7 @@ describe('Transpordiamet Estonia (HTML) fixture mapping', () => {
     it('preserves the spaced alphanumeric serial', () => expect(r.serial_number).toBe('B - 1454'));
   });
 
-  it('every Estonia record has country=EE, status=unknown, and no engine/PII-address data', () => {
+  it('every Estonia record has country=EE, status=unknown, and no engine data', () => {
     for (const r of eeRecords.values()) {
       expect(r.country).toBe('EE');
       expect(r.status).toBe('unknown');

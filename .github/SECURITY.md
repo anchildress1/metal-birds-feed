@@ -14,7 +14,7 @@ A rough note is fine. I'd rather get a messy report today than a polished one ne
 
 - Getting into the feed without the bearer token, or around the rate limit
 - Pulling more than exact key lookups—listing, filtering, or grabbing the whole database
-- Owner or operator details showing up beyond name, kind, state, and country
+- The feed serving owner or operator details beyond name, kind, state, and country
 - Secrets leaking from the code, the workflows, or the image
 - A file path escaping its sandbox
 

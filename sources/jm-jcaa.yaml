@@ -167,7 +167,7 @@ mapping:
   engine.thrust_lbs:
     constant: ~
 
-  # No address column is published, so there is no PII to drop and no country to read.
+  # No address column is published, so there is no country to read.
   owner.name:
     field: owner
     transform: collapse_ws_or_null

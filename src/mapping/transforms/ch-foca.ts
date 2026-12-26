@@ -1,4 +1,4 @@
-import { validateAndFormatYMD, asRecord } from './common.js';
+import { addressPart, validateAndFormatYMD, asRecord } from './common.js';
 
 // FOCA returns a lowercase 24-bit hex, or "N/A" when none is assigned (reservations).
 export const focaHexOrNull = (value: string): string | null => {
@@ -61,9 +61,9 @@ interface FocaParty {
   name: string;
   state: string;
   country: string;
+  address: string;
 }
 
-// Street/city/postal are deliberately unread (PII): only name, canton, and country survive.
 // extraLine sometimes holds the canton and sometimes a care-of name, so state keeps it only when it
 // is a real Swiss canton abbreviation.
 const parseFocaParties = (value: string): FocaParty[] => {
@@ -80,12 +80,20 @@ const parseFocaParties = (value: string): FocaParty[] => {
     const o = asRecord(entry);
     const en = asRecord(asRecord(o.holderCategory).categoryNames).en;
     const addr = asRecord(o.address);
-    const extraLine = typeof addr.extraLine === 'string' ? addr.extraLine.trim() : '';
+    const extraLine = addressPart(addr.extraLine);
     return {
       role: typeof en === 'string' ? en : '',
       name: typeof o.ownerOperator === 'string' ? o.ownerOperator.trim() : '',
       state: SWISS_CANTONS.has(extraLine) ? extraLine : '',
       country: typeof addr.country === 'string' ? addr.country.trim() : '',
+      address: [
+        `${addressPart(addr.street)} ${addressPart(addr.streetNo)}`.trim(),
+        extraLine,
+        `${addressPart(addr.zipCode)} ${addressPart(addr.city)}`.trim(),
+        addressPart(addr.country),
+      ]
+        .filter(Boolean)
+        .join(', '),
     };
   });
 };
@@ -110,6 +118,12 @@ export const focaOwnerState = (value: string): string | null =>
 
 export const focaOwnerCountry = (value: string): string | null =>
   focaMainParty(value, 'Main Owner')?.country || null;
+
+export const focaOwnerAddress = (value: string): string | null =>
+  focaMainParty(value, 'Main Owner')?.address || null;
+
+export const focaOperatorAddress = (value: string): string | null =>
+  focaMainParty(value, 'Main Operator')?.address || null;
 
 export const focaOwnerKind = (value: string): string | null =>
   focaPartyKind(value, 'Main Owner', 'Part Owner');

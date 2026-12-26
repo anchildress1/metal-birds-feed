@@ -143,14 +143,18 @@ mapping:
     field: owner
     transform: hu_kh_party_kind
 
-  # Both address columns are street/postal detail, dropped as PII with nothing read out of them. The
-  # country appears as a leading postal prefix ("A-2353 GUNTRANSDORF"), mid-string ("…, RO 505600"),
-  # or not at all — never as a trailing component, so reading one would mean guessing.
+  # Both address columns are kept whole with nothing read out of them. The country appears as
+  # a leading postal prefix ("A-2353 GUNTRANSDORF"), mid-string ("…, RO 505600"), or not at all —
+  # never as a trailing component, so reading one would mean guessing.
   owner.state:
     constant: ~
 
   owner.country:
     constant: ~
+
+  owner.address:
+    field: owner_addr
+    transform: trim_or_null
 
   # A party in its own right: the operator column often names someone other than the owner.
   operator.name:
@@ -166,6 +170,10 @@ mapping:
 
   operator.country:
     constant: ~
+
+  operator.address:
+    field: operator_addr
+    transform: trim_or_null
 
   legal_owner.name:
     constant: ~

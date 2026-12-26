@@ -69,13 +69,6 @@ describe('TC-CA fixture mapping', () => {
       expect(r.last_action_date).toBe('2002-05-17');
     });
     it('maps Individual owner kind', () => expect(r.owner.kind).toBe('individual'));
-    it('drops PII (no street, postal, city)', () => {
-      expect(r).not.toHaveProperty('street');
-      expect(r).not.toHaveProperty('postal_code');
-      expect(r.owner).not.toHaveProperty('street');
-      expect(r.owner).not.toHaveProperty('postal_code');
-      expect(r.owner).not.toHaveProperty('city');
-    });
     it('leaves FAA-only fields null', () => {
       expect(r.icao_type_code).toBeNull();
       expect(r.category).toBeNull();
@@ -88,7 +81,16 @@ describe('TC-CA fixture mapping', () => {
       expect(r.engine.model).toBeNull();
     });
     it('defaults operator and IDERA to null (TC does not publish)', () => {
-      expect(r.operator).toEqual({ name: null, kind: null, state: null, country: null });
+      expect(r.operator).toEqual({
+        name: null,
+        kind: null,
+        state: null,
+        country: null,
+        address: null,
+        detail: null,
+        county: null,
+        region: null,
+      });
       expect(r.idera_authorised_party).toBeNull();
     });
     it('returns empty array for operational_classes', () =>
@@ -166,5 +168,97 @@ describe('TC-CA fixture mapping', () => {
   describe('FUTF — French accent in owner name (latin1 round-trip)', () => {
     it('decodes latin1 owner name to unicode', () =>
       expect(tcRecords.get('FUTF')?.owner.name).toBe('Hervé Côté'));
+  });
+});
+
+describe('TC-CA base of operations', () => {
+  const baseOf = async (city: string, province: string, country: string) => {
+    const config = loadSourceConfig(TC_CONFIG_PATH);
+    const cells = { CITY_AIRPORT: city, BASE_PROVINCE_OR_STATE_E: province };
+    const columns = config.columns as Record<string, string[]>;
+    const at = (name: string) => columns['carscurr'].indexOf(name);
+    const [first, ...rest] = tcFixtureBuffer('carscurr.txt').toString('latin1').split('\n');
+    const row = first.split(',');
+    for (const [name, value] of Object.entries({ ...cells, BASE_OF_OPERATIONS_CTRY_E: country }))
+      row[at(name)] = `"${value}"`;
+    const { records } = await mapRows(
+      config,
+      new Map([
+        ['carscurr', Buffer.from([row.join(','), ...rest].join('\n'), 'latin1')],
+        ['carsownr', tcFixtureBuffer('carsownr.txt')],
+      ])
+    );
+    return records.get('AAC')!.home_base;
+  };
+
+  it('joins city, province and country', async () => {
+    expect(await baseOf('Calgary', 'Alberta', 'CANADA')).toBe('Calgary, Alberta, CANADA');
+  });
+
+  it('skips a blank part, and is null when none is published', async () => {
+    expect(await baseOf('', 'Alberta', 'CANADA')).toBe('Alberta, CANADA');
+    expect(await baseOf('', '', '')).toBeNull();
+  });
+});
+
+describe('TC-CA composed owner fields', () => {
+  const COLUMNS = (loadSourceConfig(TC_CONFIG_PATH).columns as Record<string, string[]>)[
+    'carsownr'
+  ];
+  const ownerRow = (cells: Record<string, string>): string =>
+    COLUMNS.map((column) => `"${cells[column] ?? ''}"`).join(',');
+  const party = (n: number, extra: Record<string, string> = {}): string =>
+    ownerRow({
+      TRIMMED_MARK: 'AAC',
+      FULL_NAME: `Party ${n}`,
+      TRADE_NAME: `Trade ${n}`,
+      STREET_NAME: `${n} Hangar Way`,
+      STREET_NAME2: `Unit ${n}`,
+      CITY: `City ${n}`,
+      PROVINCE_OR_STATE_E: 'Ontario',
+      POSTAL_CODE: `K1A 0A${n}`,
+      COUNTRY_E: 'CANADA',
+      TYPE_OF_OWNER_E: 'Individual',
+      ACTIVE_FLAG: 'A',
+      CARE_OF: `c/o Agent ${n}`,
+      REGION_E: `Region ${n}`,
+      OWNER_NAME_OLD_FORMAT: `Old ${n}`,
+      MAIL_RECIPIENT: 'Y',
+      ...extra,
+    });
+  const ownerOf = async (...rows: string[]) => {
+    const { records } = await mapRows(
+      loadSourceConfig(TC_CONFIG_PATH),
+      new Map([
+        ['carscurr', tcFixtureBuffer('carscurr.txt')],
+        ['carsownr', Buffer.from(`${rows.join('\n')}\n`, 'latin1')],
+      ])
+    );
+    return records.get('AAC')!.owner;
+  };
+
+  it('composes every address, detail and region column', async () => {
+    const owner = await ownerOf(party(1));
+    expect(owner.address).toBe('1 Hangar Way, Unit 1, City 1, Ontario, K1A 0A1, CANADA');
+    expect(owner.detail).toBe('Trade 1, c/o Agent 1, Old 1, A, Y');
+    expect(owner.region).toBe('Region 1');
+    expect(owner.kind).toBe('individual');
+  });
+
+  it('separates co-owners with a semicolon', async () => {
+    const owner = await ownerOf(party(1), party(2, { ACTIVE_FLAG: 'I', MAIL_RECIPIENT: 'N' }));
+    expect(owner.address).toBe(
+      '1 Hangar Way, Unit 1, City 1, Ontario, K1A 0A1, CANADA; 2 Hangar Way, Unit 2, City 2, Ontario, K1A 0A2, CANADA'
+    );
+    expect(owner.detail).toBe(
+      'Trade 1, c/o Agent 1, Old 1, A, Y; Trade 2, c/o Agent 2, Old 2, I, N'
+    );
+    expect(owner.region).toBe('Region 1, Region 2');
+    expect(owner.kind).toBe('co-owner');
+  });
+
+  it('does not read a region difference as a second owner', async () => {
+    const owner = await ownerOf(party(1), party(1, { REGION_E: 'Region 2' }));
+    expect(owner.kind).toBe('individual');
   });
 });

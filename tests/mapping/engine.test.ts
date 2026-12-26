@@ -356,6 +356,19 @@ describe('engine — negative and edge cases', () => {
     expect(records.get('2')?.manufacturer).toBeNull();
   });
 
+  it.each([
+    ['primary', 'ID,MARK\n1,N1\n', 'K,EXTRA\n1,Cessna\n', 'REG (registration)'],
+    ['join', 'ID,REG\n1,N1\n', 'K,MAKER\n1,Cessna\n', 'j.EXTRA (manufacturer)'],
+  ])('fails when a mapped %s column is renamed upstream', async (_file, primary, jf, column) => {
+    const files = new Map([
+      ['primary', Buffer.from(primary, 'utf8')],
+      ['jf', Buffer.from(jf, 'utf8')],
+    ]);
+    await expect(mapRows(DUPLICATE_JOIN_CONFIG, files)).rejects.toThrow(
+      `mapped column(s) ${column} not in the file`
+    );
+  });
+
   it('rejects conflicting rows with the same join key', async () => {
     const files = new Map([
       ['primary', Buffer.from('ID,REG\n1,N1\n', 'utf8')],
@@ -401,6 +414,51 @@ describe('engine — negative and edge cases', () => {
       expect(records.get('1')?.manufacturer).toBe('Cessna, Piper');
     });
 
+    it('composes columns per row and joins them with their own separator', async () => {
+      const files = new Map([
+        primary(),
+        ['jf', Buffer.from('K,STREET,CITY,KIND\n1,1 A St,Bath,a\n1,,York,a\n', 'utf8')],
+      ]);
+      const config = merging({ fields: ['EXTRA', 'KIND'], separators: { EXTRA: '; ' } });
+      config.joins[0].compose = { EXTRA: ['STREET', 'CITY'] };
+      const { records } = await mapRows(config, files);
+      expect(records.get('1')?.manufacturer).toBe('1 A St, Bath; York');
+    });
+
+    it.each([
+      ['K,MAKER,KIND\n1,Cessna,a\n1,Piper,a\n', 'EXTRA'],
+      ['K,EXTRA,TYPE\n1,Cessna,a\n1,Piper,a\n', 'KIND'],
+    ])('fails when a merged column is renamed upstream: %j', async (csv, column) => {
+      const files = new Map([primary(), ['jf', Buffer.from(csv, 'utf8')]]);
+      const config = merging({ fields: ['EXTRA'], set_on_merge: { KIND: 'x' } });
+      await expect(mapRows(config, files)).rejects.toThrow(`merges missing column(s) ${column} `);
+    });
+
+    it('does not call a party distinct on a composed column alone', async () => {
+      const files = new Map([
+        primary(),
+        ['jf', Buffer.from('K,STREET,KIND,OTHER\n1,old,a,\n1,new,a,\n', 'utf8')],
+      ]);
+      const config = merging({ fields: ['EXTRA', 'KIND'], set_on_merge: { OTHER: 'x' } });
+      config.joins[0].compose = { EXTRA: ['STREET'] };
+      config.mapping['model'] = { field: 'j.OTHER', transform: 'trim_or_null' };
+      const { records } = await mapRows(config, files);
+      expect(records.get('1')?.model).toBeNull();
+    });
+
+    it.each([
+      [{ EXTRA: ['STREET', 'CTIY'] }, /reads missing column "CTIY"/],
+      [{ KIND: ['STREET'] }, /would overwrite an upstream column/],
+    ])('rejects a bad compose %j', async (compose, message) => {
+      const files = new Map([
+        primary(),
+        ['jf', Buffer.from('K,STREET,CITY,KIND\n1,1 A St,Bath,a\n', 'utf8')],
+      ]);
+      const config = merging({ fields: ['KIND'] });
+      config.joins[0].compose = compose;
+      await expect(mapRows(config, files)).rejects.toThrow(message);
+    });
+
     it('honours a custom separator', async () => {
       const files = new Map([
         primary(),
@@ -442,7 +500,7 @@ describe('engine — negative and edge cases', () => {
       expect(lone.records.get('1')?.model).toBe('solo');
     });
 
-    // Distinctness is scoped to merge.fields + set_on_merge targets: an identical repeat is a duplicate, a
+    // Distinctness is scoped to the raw merge.fields columns + set_on_merge targets: an identical repeat is a duplicate, a
     // difference in the stamped target is a second party, and a column the join never maps (UNMAPPED) is neither.
     it.each([
       {
@@ -1250,7 +1308,7 @@ describe('engine — negative and edge cases', () => {
       source_id: 'ID',
       mapping: { registration: { field: 'REG' } },
     };
-    // EXTRA is unmapped, so raw rows differ but canonical records are identical (mirrors ANAC's RAB):
+    // EXTRA is unmapped, so raw rows differ but canonical records are identical:
     // the canonical dedupe must catch it rather than fail as ambiguous.
     const files = new Map([['primary', Buffer.from('ID,REG,EXTRA\n1,N1,a\n1,N1,b\n', 'utf8')]]);
     const { records, stats } = await mapRows(config, files);
