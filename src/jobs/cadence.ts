@@ -3,16 +3,6 @@ import type { SourceState } from '../store/source-state.js';
 
 export type AlarmConfig = Pick<SourceConfig, 'cadence_days' | 'stale_after_days'>;
 
-export interface StalenessEntry {
-  source: string;
-  cadence_days: number | null;
-  threshold_days: number;
-  last_content_change: string | null;
-  // null: no usable last-change timestamp (none recorded, or unparseable).
-  days_since_change: number | null;
-  overdue: boolean;
-}
-
 const MS_PER_DAY = 86_400_000;
 // Runs on different machines stamp last_content_change against their own clocks, so a timestamp a
 // few minutes ahead is skew; beyond this it is corrupt state and must not silence the alarm.
@@ -62,43 +52,4 @@ export const daysSinceChange = (lastChange: string | null, now: Date): number | 
   return unusable(changedAt, now)
     ? null
     : Math.max(0, Math.floor((now.getTime() - changedAt) / MS_PER_DAY));
-};
-
-export const buildStalenessEntry = (
-  source: string,
-  config: AlarmConfig,
-  state: SourceState | null,
-  now: Date
-): StalenessEntry | null => {
-  const threshold = stalenessThresholdDays(config);
-  if (threshold === undefined) return null;
-  const lastChange = state?.last_content_change ?? null;
-  return {
-    source,
-    cadence_days: config.cadence_days ?? null,
-    threshold_days: threshold,
-    last_content_change: lastChange,
-    days_since_change: daysSinceChange(lastChange, now),
-    overdue: isOverdue(state, threshold, now),
-  };
-};
-
-export const buildSummaryMarkdown = (entries: StalenessEntry[]): string => {
-  if (entries.length === 0) return '';
-  const rows = [...entries]
-    .sort((a, b) => a.source.localeCompare(b.source))
-    .map((e) => {
-      const status = e.overdue ? '⚠️ overdue' : '✅ ok';
-      const lastChange = e.last_content_change ?? 'never';
-      const days = e.days_since_change === null ? 'unknown' : String(e.days_since_change);
-      const cadence = e.cadence_days === null ? 'daily' : String(e.cadence_days);
-      return `| ${e.source} | ${cadence} | ${e.threshold_days} | ${lastChange} | ${days} | ${status} |`;
-    });
-  return [
-    '## Source cadence status',
-    '',
-    '| Source | Cadence (days) | Alarm after (days) | Last content change | Days since change | Status |',
-    '| --- | --- | --- | --- | --- | --- |',
-    ...rows,
-  ].join('\n');
 };

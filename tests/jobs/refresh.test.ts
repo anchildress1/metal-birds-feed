@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { SourceConfig } from '../../src/config/types.js';
 import type { Aircraft } from '../../src/schema.js';
@@ -90,8 +89,7 @@ vi.mock('../../src/store/writer.js', async (importOriginal) => ({
     .isArtifactCaughtUp,
 }));
 
-const { main, evaluatePausedStaleness, run, writeDiscoveredSources } =
-  await import('../../src/jobs/refresh.js');
+const { main, run } = await import('../../src/jobs/refresh.js');
 
 const CONFIG: SourceConfig = {
   id: 'faa',
@@ -178,7 +176,6 @@ const aircraft = (overrides: Partial<Aircraft> = {}): Aircraft => ({
 const ENV_SNAPSHOT = { ...process.env };
 
 beforeEach(() => {
-  delete process.env['GITHUB_STEP_SUMMARY'];
   process.env['MBF_R2_ACCOUNT_ID'] = 'account';
   process.env['MBF_R2_ACCESS_KEY_ID'] = 'key';
   process.env['MBF_R2_SECRET_ACCESS_KEY'] = 'secret';
@@ -855,142 +852,6 @@ describe('main', () => {
     expect(mockDownload.mock.calls).toHaveLength(1);
   });
 
-  // The paused source's own state, not a fresh run, is the only reading anything takes of it.
-  it('opens a staleness issue for an overdue paused source from its stored state', async () => {
-    process.env['DRY_RUN'] = 'false';
-    process.env['GITHUB_TOKEN'] = 'token';
-    process.env['GITHUB_REPOSITORY'] = 'owner/repo';
-    const ids = readdirSync('sources')
-      .filter((f) => f.endsWith('.yaml'))
-      .map((f) => f.replace(/\.yaml$/, ''));
-    const parked = ids[0] ?? '';
-    mockLoadSourceConfig.mockImplementation((path: string) =>
-      path.includes(`${parked}.yaml`) ? { ...CONFIG, paused: true, cadence_days: 7 } : CONFIG
-    );
-    const stale = new Date(Date.now() - 20 * 86_400_000).toISOString();
-    mockReadState.mockImplementation((source: string) =>
-      Promise.resolve(
-        source === parked
-          ? { last_run: stale, last_content_change: stale, content_hash: HASH64 }
-          : null
-      )
-    );
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve([]) })
-      .mockResolvedValueOnce({ ok: true });
-    setFetch(fetchMock);
-
-    await evaluatePausedStaleness();
-
-    expect(mockDownload.mock.calls).toHaveLength(0);
-    const [[, createCall]] = [fetchMock.mock.calls[1]] as [[string, RequestInit]];
-    const body = JSON.parse(createCall.body as string) as { title: string };
-    const prefix = `[staleness] ${parked} `;
-    expect(body.title.slice(0, prefix.length)).toBe(prefix);
-  });
-
-  it('closes the issue of a paused source back within its threshold', async () => {
-    process.env['DRY_RUN'] = 'false';
-    process.env['GITHUB_TOKEN'] = 'token';
-    process.env['GITHUB_REPOSITORY'] = 'owner/repo';
-    const parked =
-      readdirSync('sources')
-        .find((f) => f.endsWith('.yaml'))
-        ?.replace(/\.yaml$/, '') ?? '';
-    mockLoadSourceConfig.mockImplementation((path: string) =>
-      path.includes(`${parked}.yaml`) ? { ...CONFIG, paused: true, cadence_days: 7 } : CONFIG
-    );
-    const fresh = new Date().toISOString();
-    mockReadState.mockImplementation((source: string) =>
-      Promise.resolve(
-        source === parked
-          ? { last_run: fresh, last_content_change: fresh, content_hash: HASH64 }
-          : null
-      )
-    );
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce({
-        ok: true,
-        json: () =>
-          Promise.resolve([
-            { number: 9, title: `[staleness] ${parked} has not updated in 20 days` },
-          ]),
-      })
-      .mockResolvedValueOnce({ ok: true });
-    setFetch(fetchMock);
-
-    await evaluatePausedStaleness();
-
-    expect(mockDownload.mock.calls).toHaveLength(0);
-    expect(String(fetchMock.mock.calls[1][0])).toContain('/issues/9');
-  });
-
-  // Escalation makes an overdue source run instead of skip, and a silent register is often silent
-  // because its download broke — so a rejected run must still report a staleness reading.
-  it('still opens a staleness issue for a failed daily-polled source past stale_after_days', async () => {
-    process.env['DRY_RUN'] = 'false';
-    process.env['GITHUB_TOKEN'] = 'token';
-    process.env['GITHUB_REPOSITORY'] = 'owner/repo';
-    process.env['REFRESH_SOURCE'] = 'faa';
-    mockLoadSourceConfig.mockReturnValue({ ...CONFIG, stale_after_days: 20 });
-    mockReadState.mockResolvedValue({
-      last_run: new Date(Date.now() - 86_400_000).toISOString(),
-      last_content_change: new Date(Date.now() - 25 * 86_400_000).toISOString(),
-      content_hash: HASH64,
-    });
-    mockDownload.mockRejectedValue(new Error('unable to verify the first certificate'));
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve([]) })
-      .mockResolvedValueOnce({ ok: true });
-    setFetch(fetchMock);
-    const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);
-
-    try {
-      await main();
-      expect(exitSpy).toHaveBeenCalledWith(1);
-      const [[, createCall]] = [fetchMock.mock.calls[1]] as [[string, RequestInit]];
-      const body = JSON.parse(createCall.body as string) as { title: string };
-      expect(body.title).toContain('[staleness] faa');
-    } finally {
-      exitSpy.mockRestore();
-    }
-  });
-
-  it('still opens a staleness issue when the run itself fails', async () => {
-    process.env['DRY_RUN'] = 'false';
-    process.env['GITHUB_TOKEN'] = 'token';
-    process.env['GITHUB_REPOSITORY'] = 'owner/repo';
-    process.env['REFRESH_SOURCE'] = 'faa';
-    mockLoadSourceConfig.mockReturnValue({ ...CONFIG, cadence_days: 30 });
-    mockReadState.mockResolvedValue({
-      last_run: new Date(Date.now() - 60 * 86_400_000).toISOString(),
-      last_content_change: new Date(Date.now() - 60 * 86_400_000).toISOString(),
-      content_hash: HASH64,
-    });
-    mockDownload.mockRejectedValue(new Error('register 404'));
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve([]) })
-      .mockResolvedValueOnce({ ok: true });
-    setFetch(fetchMock);
-    // main() exits non-zero on a failed source; stub it so the runner survives to assert.
-    const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);
-
-    try {
-      await main();
-      expect(exitSpy).toHaveBeenCalledWith(1);
-      expect(fetchMock).toHaveBeenCalledTimes(2);
-      const [[, createCall]] = [fetchMock.mock.calls[1]] as [[string, RequestInit]];
-      const body = JSON.parse(createCall.body as string) as { title: string };
-      expect(body.title).toContain('[staleness] faa');
-    } finally {
-      exitSpy.mockRestore();
-    }
-  });
-
   // refresh.yml guards the dispatch path, but `make refresh` reaches resolveSources directly: an
   // unnamed force there is a fleet-wide cadence bypass.
   it('refuses FORCE_REFRESH without a named source', async () => {
@@ -1018,419 +879,51 @@ describe('main', () => {
     expect(mockDownload).toHaveBeenCalledTimes(1);
   });
 
-  it('refuses to resolve a traversal-bearing source on the staleness recovery path', async () => {
+  it('fails a traversal-bearing source before reading its config or state', async () => {
     process.env['DRY_RUN'] = 'false';
-    process.env['GITHUB_TOKEN'] = 'token';
-    process.env['GITHUB_REPOSITORY'] = 'owner/repo';
     process.env['REFRESH_SOURCE'] = '../../etc/passwd';
-    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve([]) });
-    setFetch(fetchMock);
     const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);
 
     try {
       await main();
+      expect(exitSpy).toHaveBeenCalledWith(1);
       expect(mockLoadSourceConfig).not.toHaveBeenCalled();
       expect(mockReadState).not.toHaveBeenCalled();
-      // No staleness entry, so no issue is opened for a name that names nothing.
-      expect(fetchMock).not.toHaveBeenCalled();
     } finally {
       exitSpy.mockRestore();
     }
   });
 
-  it('opens a staleness issue when source is overdue and token is present', async () => {
-    process.env['DRY_RUN'] = 'false';
-    process.env['GITHUB_TOKEN'] = 'token';
-    process.env['GITHUB_REPOSITORY'] = 'owner/repo';
-    process.env['REFRESH_SOURCE'] = 'faa';
-    const oldChange = new Date(Date.now() - 60 * 86_400_000).toISOString();
-    const recentRun = new Date(Date.now() - 5 * 86_400_000).toISOString();
-    mockLoadSourceConfig.mockReturnValueOnce({ ...CONFIG, cadence_days: 30 });
-    mockReadState.mockResolvedValueOnce({ last_run: recentRun, last_content_change: oldChange });
-    mockR2Write.mockResolvedValueOnce({
-      changed: false,
-      record_count: 0,
-      content_hash: 'h',
-    });
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve([]) }) // list open issues
-      .mockResolvedValueOnce({ ok: true }); // create issue
-    setFetch(fetchMock);
-
-    await main();
-
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    const [[, createCall]] = [fetchMock.mock.calls[1]] as [[string, RequestInit]];
-    const body = JSON.parse(createCall.body as string) as { title: string; labels: string[] };
-    expect(body.labels).toContain('data-staleness');
-    expect(body.title).toContain('[staleness] faa');
-  });
-
-  it('says the silence is unknown, never -1 or null, when the last change is unparseable', async () => {
-    process.env['DRY_RUN'] = 'false';
-    process.env['GITHUB_TOKEN'] = 'token';
-    process.env['GITHUB_REPOSITORY'] = 'owner/repo';
-    process.env['REFRESH_SOURCE'] = 'faa';
-    const recentRun = new Date(Date.now() - 5 * 86_400_000).toISOString();
-    mockLoadSourceConfig.mockReturnValueOnce({ ...CONFIG, cadence_days: 30 });
-    mockReadState.mockResolvedValueOnce({
-      last_run: recentRun,
-      last_content_change: 'not-a-valid-date',
-    });
-    mockR2Write.mockResolvedValueOnce({ changed: false, record_count: 0, content_hash: 'h' });
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve([]) })
-      .mockResolvedValueOnce({ ok: true });
-    setFetch(fetchMock);
-
-    await main();
-
-    const [, createCall] = fetchMock.mock.calls[1] as [string, RequestInit];
-    const issue = JSON.parse(createCall.body as string) as { title: string; body: string };
-    expect(issue.title).toBe('[staleness] faa has no readable last content change');
-    expect(issue.body).toContain('**Days since change:** unknown');
-    expect(issue.body).toContain('silent for an unknown number of days');
-    expect(`${issue.title}${issue.body}`).not.toMatch(/-1|null/);
-  });
-
-  it('escalates an overdue source to a real run and opens its staleness issue', async () => {
-    // Overdue and cadence-skipped are mutually exclusive; both halves asserted because a change
-    // that decouples them breaks this.
-    process.env['DRY_RUN'] = 'false';
-    process.env['GITHUB_TOKEN'] = 'token';
-    process.env['GITHUB_REPOSITORY'] = 'owner/repo';
-    process.env['REFRESH_SOURCE'] = 'faa';
-    const oldChange = new Date(Date.now() - 60 * 86_400_000).toISOString();
-    const recentRun = new Date(Date.now() - 5 * 86_400_000).toISOString();
-    mockLoadSourceConfig.mockReturnValueOnce({ ...CONFIG, cadence_days: 30 });
-    mockReadState.mockResolvedValueOnce({
-      last_run: recentRun,
-      last_content_change: oldChange,
-      content_hash: HASH64,
-    });
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve([]) }) // list open issues
-      .mockResolvedValueOnce({ ok: true }); // create issue
-    setFetch(fetchMock);
-
-    await main();
-
-    expect(mockDownload).toHaveBeenCalledTimes(1);
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    const [[, createCall]] = [fetchMock.mock.calls[1]] as [[string, RequestInit]];
-    const body = JSON.parse(createCall.body as string) as { title: string; body: string };
-    expect(body.title).toContain('[staleness] faa');
-    expect(body.body).toContain('cadence gate is bypassed');
-  });
-
-  it('opens a staleness issue for a daily-polled source past stale_after_days', async () => {
-    process.env['DRY_RUN'] = 'false';
-    process.env['GITHUB_TOKEN'] = 'token';
-    process.env['GITHUB_REPOSITORY'] = 'owner/repo';
-    process.env['REFRESH_SOURCE'] = 'faa';
-    mockLoadSourceConfig.mockReturnValueOnce({ ...CONFIG, stale_after_days: 20 });
-    mockReadState.mockResolvedValueOnce({
-      last_run: new Date(Date.now() - 86_400_000).toISOString(),
-      last_content_change: new Date(Date.now() - 25 * 86_400_000).toISOString(),
-      content_hash: HASH64,
-    });
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve([]) }) // list open issues
-      .mockResolvedValueOnce({ ok: true }); // create issue
-    setFetch(fetchMock);
-
-    await main();
-
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    const [[, createCall]] = [fetchMock.mock.calls[1]] as [[string, RequestInit]];
-    const body = JSON.parse(createCall.body as string) as { title: string; body: string };
-    expect(body.body).toContain('**Cadence:** daily');
-    expect(body.body).toContain('(threshold: 20 days)');
-    expect(body.body).toContain('raise `stale_after_days`');
-    expect(body.body).not.toContain('cadence gate is bypassed');
-  });
-
-  it('logs and skips issue creation when the open-issues list fetch fails', async () => {
-    process.env['DRY_RUN'] = 'false';
-    process.env['GITHUB_TOKEN'] = 'token';
-    process.env['GITHUB_REPOSITORY'] = 'owner/repo';
-    process.env['REFRESH_SOURCE'] = 'faa';
-    const oldChange = new Date(Date.now() - 60 * 86_400_000).toISOString();
-    const recentRun = new Date(Date.now() - 5 * 86_400_000).toISOString();
-    mockLoadSourceConfig.mockReturnValueOnce({ ...CONFIG, cadence_days: 30 });
-    mockReadState.mockResolvedValueOnce({
-      last_run: recentRun,
-      last_content_change: oldChange,
-      content_hash: HASH64,
-    });
-    const fetchMock = vi.fn().mockResolvedValueOnce({ ok: false, status: 500 });
-    setFetch(fetchMock);
-
-    await main();
-
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(mockLog).toHaveBeenCalledWith(
-      'error',
-      'staleness_issue_list_failed',
-      expect.objectContaining({ source: 'faa', status: 500 })
-    );
-  });
-
-  it('logs when the staleness issue create call fails', async () => {
-    process.env['DRY_RUN'] = 'false';
-    process.env['GITHUB_TOKEN'] = 'token';
-    process.env['GITHUB_REPOSITORY'] = 'owner/repo';
-    process.env['REFRESH_SOURCE'] = 'faa';
-    const oldChange = new Date(Date.now() - 60 * 86_400_000).toISOString();
-    const recentRun = new Date(Date.now() - 5 * 86_400_000).toISOString();
-    mockLoadSourceConfig.mockReturnValueOnce({ ...CONFIG, cadence_days: 30 });
-    mockReadState.mockResolvedValueOnce({
-      last_run: recentRun,
-      last_content_change: oldChange,
-      content_hash: HASH64,
-    });
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve([]) }) // list open issues
-      .mockResolvedValueOnce({ ok: false, status: 422 }); // create issue
-    setFetch(fetchMock);
-
-    await main();
-
-    expect(mockLog).toHaveBeenCalledWith(
-      'error',
-      'staleness_issue_create_failed',
-      expect.objectContaining({ source: 'faa', status: 422 })
-    );
-  });
-
-  it('logs when the staleness issue create request rejects', async () => {
-    process.env['DRY_RUN'] = 'false';
-    process.env['GITHUB_TOKEN'] = 'token';
-    process.env['GITHUB_REPOSITORY'] = 'owner/repo';
-    process.env['REFRESH_SOURCE'] = 'faa';
-    const oldChange = new Date(Date.now() - 60 * 86_400_000).toISOString();
-    const recentRun = new Date(Date.now() - 5 * 86_400_000).toISOString();
-    mockLoadSourceConfig.mockReturnValueOnce({ ...CONFIG, cadence_days: 30 });
-    mockReadState.mockResolvedValueOnce({
-      last_run: recentRun,
-      last_content_change: oldChange,
-      content_hash: HASH64,
-    });
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve([]) })
-      .mockRejectedValueOnce(new Error('socket reset'));
-    setFetch(fetchMock);
-
-    await main();
-
-    expect(mockLog).toHaveBeenCalledWith('error', 'staleness_issue_error', {
-      source: 'faa',
-      msg: 'socket reset',
-    });
-  });
-
-  it('calls closeStalenessIssues when content changes on a cadence-tracked source', async () => {
-    process.env['DRY_RUN'] = 'false';
-    process.env['GITHUB_TOKEN'] = 'token';
-    process.env['GITHUB_REPOSITORY'] = 'owner/repo';
-    process.env['REFRESH_SOURCE'] = 'faa';
-    const pastTimestamp = new Date(Date.now() - 35 * 86_400_000).toISOString();
-    mockLoadSourceConfig.mockReturnValueOnce({ ...CONFIG, cadence_days: 30 });
-    mockReadState.mockResolvedValueOnce({
-      last_run: pastTimestamp,
-      last_content_change: pastTimestamp,
-    });
-    mockR2Write.mockResolvedValueOnce({
-      changed: true,
-      record_count: 1,
-      content_hash: 'h',
-    });
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce({
-        ok: true,
-        json: () =>
-          Promise.resolve([{ number: 7, title: '[staleness] faa has not updated in 40 days' }]),
-      })
-      .mockResolvedValueOnce({ ok: true });
-    setFetch(fetchMock);
-
-    await main();
-
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(String(fetchMock.mock.calls[1][0])).toContain('/issues/7');
-  });
-
-  // A run without a GitHub token (local, VPN) moves state with nobody to close the issue, so the
-  // next CI tick that finds the source within threshold must close it even with no change of its own.
-  it('closes an open issue for a source within threshold whose content did not change this run', async () => {
-    process.env['DRY_RUN'] = 'false';
-    process.env['GITHUB_TOKEN'] = 'token';
-    process.env['GITHUB_REPOSITORY'] = 'owner/repo';
-    process.env['REFRESH_SOURCE'] = 'faa';
-    const recent = new Date(Date.now() - 2 * 86_400_000).toISOString();
-    mockLoadSourceConfig.mockReturnValue({ ...CONFIG, cadence_days: 30 });
-    mockReadState.mockResolvedValue({
-      last_run: recent,
-      last_content_change: recent,
-      content_hash: HASH64,
-    });
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce({
-        ok: true,
-        json: () =>
-          Promise.resolve([{ number: 7, title: '[staleness] faa has not updated in 40 days' }]),
-      })
-      .mockResolvedValueOnce({ ok: true });
-    setFetch(fetchMock);
-
-    await main();
-
-    expect(mockR2Write).not.toHaveBeenCalled();
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(String(fetchMock.mock.calls[1][0])).toContain('/issues/7');
-  });
-
-  it('leaves an overdue source issue open', async () => {
+  // The refresh jobs hold no `issues: write`; reporting belongs to the staleness job.
+  it('never calls GitHub for an overdue source, even with a token in the environment', async () => {
     process.env['DRY_RUN'] = 'false';
     process.env['GITHUB_TOKEN'] = 'token';
     process.env['GITHUB_REPOSITORY'] = 'owner/repo';
     process.env['REFRESH_SOURCE'] = 'faa';
     const stale = new Date(Date.now() - 60 * 86_400_000).toISOString();
     mockLoadSourceConfig.mockReturnValue({ ...CONFIG, cadence_days: 30 });
-    mockReadState.mockResolvedValue({
-      last_run: stale,
-      last_content_change: stale,
-      content_hash: HASH64,
-    });
-    mockR2Write.mockResolvedValueOnce({ changed: false, record_count: 1, content_hash: 'h' });
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      json: () =>
-        Promise.resolve([{ number: 7, title: '[staleness] faa has not updated in 60 days' }]),
-    });
-    setFetch(fetchMock);
-
-    await main();
-
-    expect(
-      fetchMock.mock.calls.some(([, init]) => (init as RequestInit | undefined)?.method === 'PATCH')
-    ).toBe(false);
-  });
-
-  it('logs staleness_close_failed when the close PATCH call rejects', async () => {
-    process.env['DRY_RUN'] = 'false';
-    process.env['GITHUB_TOKEN'] = 'token';
-    process.env['GITHUB_REPOSITORY'] = 'owner/repo';
-    process.env['REFRESH_SOURCE'] = 'faa';
-    const pastTimestamp = new Date(Date.now() - 35 * 86_400_000).toISOString();
-    mockLoadSourceConfig.mockReturnValueOnce({ ...CONFIG, cadence_days: 30 });
-    mockReadState.mockResolvedValueOnce({
-      last_run: pastTimestamp,
-      last_content_change: pastTimestamp,
-    });
-    mockR2Write.mockResolvedValueOnce({
-      changed: true,
-      record_count: 1,
-      content_hash: 'h',
-    });
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce({
-        ok: true,
-        json: () =>
-          Promise.resolve([{ number: 7, title: '[staleness] faa has not updated in 40 days' }]),
-      })
-      .mockRejectedValueOnce(new Error('network blip'));
-    setFetch(fetchMock);
-
-    await main();
-
-    expect(mockLog).toHaveBeenCalledWith(
-      'error',
-      'staleness_close_failed',
-      expect.objectContaining({ source: 'faa', msg: 'network blip' })
-    );
-  });
-
-  it('logs staleness_close_error when closeStalenessIssues itself rejects', async () => {
-    // The *list* call throws, so closeStalenessIssues rejects: exercises the outer .catch() in
-    // closeWithLogging, not the Promise.allSettled loop.
-    process.env['DRY_RUN'] = 'false';
-    process.env['GITHUB_TOKEN'] = 'token';
-    process.env['GITHUB_REPOSITORY'] = 'owner/repo';
-    process.env['REFRESH_SOURCE'] = 'faa';
-    const pastTimestamp = new Date(Date.now() - 35 * 86_400_000).toISOString();
-    mockLoadSourceConfig.mockReturnValueOnce({ ...CONFIG, cadence_days: 30 });
-    mockReadState.mockResolvedValueOnce({
-      last_run: pastTimestamp,
-      last_content_change: pastTimestamp,
-    });
-    mockR2Write.mockResolvedValueOnce({
-      changed: true,
-      record_count: 1,
-      content_hash: 'h',
-    });
-    const fetchMock = vi.fn().mockRejectedValueOnce(new Error('DNS failure'));
-    setFetch(fetchMock);
-
-    await main();
-
-    expect(mockLog).toHaveBeenCalledWith(
-      'error',
-      'staleness_close_error',
-      expect.objectContaining({ source: 'faa', msg: 'DNS failure' })
-    );
-  });
-
-  it('does not close a sibling source whose name shares this source as a prefix', async () => {
-    process.env['DRY_RUN'] = 'false';
-    process.env['GITHUB_TOKEN'] = 'token';
-    process.env['GITHUB_REPOSITORY'] = 'owner/repo';
-    process.env['REFRESH_SOURCE'] = 'faa';
-    const pastTimestamp = new Date(Date.now() - 35 * 86_400_000).toISOString();
-    mockLoadSourceConfig.mockReturnValueOnce({ ...CONFIG, cadence_days: 30 });
-    mockReadState.mockResolvedValueOnce({
-      last_run: pastTimestamp,
-      last_content_change: pastTimestamp,
-    });
-    mockR2Write.mockResolvedValueOnce({
-      changed: true,
-      record_count: 1,
-      content_hash: 'h',
-    });
-    const fetchMock = vi.fn().mockResolvedValueOnce({
-      ok: true,
-      // Only a sibling source's issue is open; `faa` must not match `faa-uas`.
-      json: () =>
-        Promise.resolve([{ number: 9, title: '[staleness] faa-uas has not updated in 40 days' }]),
-    });
-    setFetch(fetchMock);
-
-    await main();
-
-    // List call only — no PATCH to close the sibling's issue.
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
-
-  it('makes no fetch calls when source declares no alarm', async () => {
-    process.env['DRY_RUN'] = 'false';
-    process.env['GITHUB_TOKEN'] = 'token';
-    process.env['GITHUB_REPOSITORY'] = 'owner/repo';
-    process.env['REFRESH_SOURCE'] = 'faa';
+    mockReadState.mockResolvedValue({ last_run: stale, last_content_change: stale });
     const fetchMock = vi.fn();
     setFetch(fetchMock);
 
     await main();
 
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('escalates an overdue source to a real run inside its cadence window', async () => {
+    process.env['DRY_RUN'] = 'false';
+    process.env['REFRESH_SOURCE'] = 'faa';
+    mockLoadSourceConfig.mockReturnValueOnce({ ...CONFIG, cadence_days: 30 });
+    mockReadState.mockResolvedValueOnce({
+      last_run: new Date(Date.now() - 5 * 86_400_000).toISOString(),
+      last_content_change: new Date(Date.now() - 60 * 86_400_000).toISOString(),
+      content_hash: HASH64,
+    });
+
+    await main();
+
+    expect(mockDownload).toHaveBeenCalledTimes(1);
   });
 
   it('exits with code 1 and logs pipeline_failed when a source run throws', async () => {
@@ -1451,124 +944,6 @@ describe('main', () => {
     } finally {
       exitSpy.mockRestore();
     }
-  });
-
-  it('writes a failure table to the job summary when a source fails', async () => {
-    process.env['DRY_RUN'] = 'false';
-    process.env['REFRESH_SOURCE'] = 'faa';
-    const summaryPath = join(tmpdir(), `mbf-summary-${Date.now()}.md`);
-    process.env['GITHUB_STEP_SUMMARY'] = summaryPath;
-    mockDownload.mockRejectedValueOnce(new Error('We encountered an internal error.'));
-    const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);
-
-    try {
-      await main();
-
-      const summary = readFileSync(summaryPath, 'utf8');
-      expect(summary).toContain('## ❌ Refresh failures');
-      expect(summary).toContain('| faa | We encountered an internal error. |');
-      expect(exitSpy).toHaveBeenCalledWith(1);
-    } finally {
-      exitSpy.mockRestore();
-      rmSync(summaryPath, { force: true });
-      delete process.env['GITHUB_STEP_SUMMARY'];
-    }
-  });
-
-  it('keeps a failure message inside its table cell', async () => {
-    process.env['DRY_RUN'] = 'false';
-    process.env['REFRESH_SOURCE'] = 'faa';
-    const summaryPath = join(tmpdir(), `mbf-summary-escape-${process.pid}.md`);
-    process.env['GITHUB_STEP_SUMMARY'] = summaryPath;
-    mockDownload.mockRejectedValueOnce(new Error('a|b\nc'));
-    const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);
-
-    try {
-      await main();
-
-      expect(readFileSync(summaryPath, 'utf8')).toContain('| faa | a\\|b c |');
-    } finally {
-      exitSpy.mockRestore();
-      rmSync(summaryPath, { force: true });
-    }
-  });
-
-  it('appends the staleness table to the job summary for an overdue source', async () => {
-    process.env['DRY_RUN'] = 'false';
-    process.env['REFRESH_SOURCE'] = 'faa';
-    const summaryPath = join(tmpdir(), `mbf-summary-stale-${process.pid}.md`);
-    writeFileSync(summaryPath, 'existing\n');
-    process.env['GITHUB_STEP_SUMMARY'] = summaryPath;
-    const stale = new Date(Date.now() - 60 * 86_400_000).toISOString();
-    mockLoadSourceConfig.mockReturnValue({ ...CONFIG, cadence_days: 30 });
-    mockReadState.mockResolvedValue({
-      last_run: stale,
-      last_content_change: stale,
-      content_hash: HASH64,
-    });
-    mockR2Write.mockResolvedValueOnce({ changed: false, record_count: 1, content_hash: 'h' });
-
-    try {
-      await main();
-
-      const summary = readFileSync(summaryPath, 'utf8');
-      expect(summary.startsWith('existing\n')).toBe(true);
-      expect(summary).toContain('faa');
-    } finally {
-      rmSync(summaryPath, { force: true });
-    }
-  });
-
-  it('does not attempt PATCH when closeStalenessIssues list fetch returns an error status', async () => {
-    process.env['DRY_RUN'] = 'false';
-    process.env['GITHUB_TOKEN'] = 'token';
-    process.env['GITHUB_REPOSITORY'] = 'owner/repo';
-    process.env['REFRESH_SOURCE'] = 'faa';
-    const pastTimestamp = new Date(Date.now() - 35 * 86_400_000).toISOString();
-    mockLoadSourceConfig.mockReturnValueOnce({ ...CONFIG, cadence_days: 30 });
-    mockReadState.mockResolvedValueOnce({
-      last_run: pastTimestamp,
-      last_content_change: pastTimestamp,
-    });
-    mockR2Write.mockResolvedValueOnce({
-      changed: true,
-      record_count: 1,
-      content_hash: 'h',
-    });
-    const fetchMock = vi.fn().mockResolvedValueOnce({ ok: false, status: 403 });
-    setFetch(fetchMock);
-
-    await main();
-
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(mockLog).toHaveBeenCalledWith(
-      'error',
-      'staleness_close_list_failed',
-      expect.objectContaining({ status: 403 })
-    );
-  });
-
-  it('does not mutate GitHub staleness issues during dry-run', async () => {
-    const staleTimestamp = new Date(Date.now() - 60 * 86_400_000).toISOString();
-    const fetchMock = vi.fn();
-    setFetch(fetchMock);
-    process.env['REFRESH_SOURCE'] = 'faa';
-    process.env['GITHUB_TOKEN'] = 'token';
-    process.env['GITHUB_REPOSITORY'] = 'owner/repo';
-    mockLoadSourceConfig.mockReturnValueOnce({
-      ...CONFIG,
-      cadence_days: 30,
-    });
-    mockReadState.mockResolvedValueOnce({
-      last_run: staleTimestamp,
-      last_content_change: staleTimestamp,
-    });
-
-    await main();
-
-    expect(fetchMock).not.toHaveBeenCalled();
-    expect(mockDownload).toHaveBeenCalledTimes(1);
-    expect(mockR2Write).toHaveBeenCalledTimes(1);
   });
 
   it('publishes every configured source when REFRESH_SOURCE narrows the refresh', async () => {
@@ -1593,75 +968,5 @@ describe('main', () => {
     } finally {
       rmSync(outputDir, { recursive: true, force: true });
     }
-  });
-});
-
-describe('writeDiscoveredSources', () => {
-  const ids = readdirSync('sources')
-    .filter((f) => f.endsWith('.yaml'))
-    .map((f) => f.replace(/\.yaml$/, ''))
-    .sort((a, b) => a.localeCompare(b));
-  const idOf = (path: string): string => path.replace(/^.*[/\\]/, '').replace(/\.yaml$/, '');
-  let output: string;
-  beforeEach(() => {
-    output = join(tmpdir(), `mbf-discover-${process.pid}-${Math.random()}`);
-    writeFileSync(output, 'earlier=1\n');
-    process.env['GITHUB_OUTPUT'] = output;
-  });
-  afterEach(() => rmSync(output, { force: true }));
-  const written = (): Record<string, unknown> =>
-    Object.fromEntries(
-      readFileSync(output, 'utf8')
-        .trim()
-        .split('\n')
-        .map((line) => line.split('='))
-        .map(([k, v]) => [k, k === 'earlier' ? v : JSON.parse(v)])
-    );
-
-  it('splits the unpaused fleet into concurrent and Gemini-calling sources, appending', async () => {
-    const [pdf, translated, parked] = ids;
-    mockLoadSourceConfig.mockImplementation((path: string) => {
-      const id = idOf(path);
-      if (id === pdf) return { ...CONFIG, format: 'pdf' };
-      if (id === translated) return { ...CONFIG, language: 'pt' };
-      if (id === parked) return { ...CONFIG, language: 'pt', paused: true };
-      return CONFIG;
-    });
-
-    await writeDiscoveredSources();
-
-    expect(written()).toEqual({
-      earlier: '1',
-      sources: ids.slice(3),
-      gemini_sources: [pdf, translated],
-    });
-  });
-
-  it('routes a named source to the list its config puts it in, paused or not', async () => {
-    process.env['REFRESH_SOURCE'] = ' hr-ccaa ';
-    mockLoadSourceConfig.mockReturnValue({ ...CONFIG, format: 'pdf', paused: true });
-    await writeDiscoveredSources();
-    expect(written()).toMatchObject({ sources: [], gemini_sources: ['hr-ccaa'] });
-  });
-
-  it('fails on a named source whose config does not load', async () => {
-    process.env['REFRESH_SOURCE'] = 'no-such-source';
-    mockLoadSourceConfig.mockImplementation(() => {
-      throw new Error('ENOENT: no-such-source.yaml');
-    });
-    await expect(writeDiscoveredSources()).rejects.toThrow('ENOENT');
-  });
-
-  it('rejects a traversal-bearing name before reading any config', async () => {
-    process.env['REFRESH_SOURCE'] = '../secrets';
-    await expect(writeDiscoveredSources()).rejects.toThrow();
-    expect(mockLoadSourceConfig).not.toHaveBeenCalled();
-  });
-
-  it('refuses FORCE_REFRESH without a named source', async () => {
-    process.env['FORCE_REFRESH'] = 'true';
-    await expect(writeDiscoveredSources()).rejects.toThrow(
-      'FORCE_REFRESH requires REFRESH_SOURCE to name a single source'
-    );
   });
 });

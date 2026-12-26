@@ -342,7 +342,7 @@ describe('toFeedRows', () => {
     ).toThrow(/no first_seen for live row 1/));
 
   it('reports a dropped key rather than absorbing it', () => {
-    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       sliceRows([
         make('1', null, { registration: 'LY-AXX', model: 'AN-2' }),

@@ -916,7 +916,7 @@ describe('R2ArtifactWriter — write', () => {
       mockSend.mockRejectedValueOnce(noSuchKey());
       mockAbsentArtifact();
       const writer = new R2ArtifactWriter(R2_CONFIG, false);
-      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+      const logSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
       try {
         await writer.write(both, 'faa', priorFor('x'), HASH_UP, TODAY);
@@ -1158,7 +1158,7 @@ describe('R2ArtifactWriter — translation cache', () => {
           Promise.resolve(JSON.stringify({ version: 0, entries: { [HASH64]: 'stale' } })),
       },
     });
-    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       const writer = new R2ArtifactWriter(R2_CONFIG, false);
       expect(await writer.readTranslationCache('faa')).toEqual(emptyCache);
@@ -1230,7 +1230,7 @@ describe('R2ArtifactWriter — readArtifactHeader', () => {
   it('returns null when the artifact is absent', async () => {
     mockSend.mockRejectedValueOnce(noSuchKey());
     const writer = new R2ArtifactWriter(R2_CONFIG, false);
-    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       expect(await writer.readArtifactHeader('faa')).toBeNull();
       // A real NoSuchKey is expected (unlike an unreadable-but-present artifact) and must not log.
@@ -1244,7 +1244,7 @@ describe('R2ArtifactWriter — readArtifactHeader', () => {
   it('returns null and logs on a non-absent read failure', async () => {
     mockSend.mockRejectedValueOnce(s3Error('Access Denied', 403));
     const writer = new R2ArtifactWriter(R2_CONFIG, false);
-    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       expect(await writer.readArtifactHeader('faa')).toBeNull();
       // A 404 and an R2 outage are indistinguishable by outcome here — the message is the only
@@ -1358,7 +1358,7 @@ describe('R2ArtifactWriter — feed intermediates', () => {
           ),
       },
     });
-    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       expect(await new R2ArtifactWriter(R2_CONFIG, false).readFeedRows('faa')).toBeNull();
       const line = logSpy.mock.calls
@@ -1387,7 +1387,7 @@ describe('R2ArtifactWriter — feed intermediates', () => {
   it('reports missing and logs when the slice read fails hard', async () => {
     mockSend.mockRejectedValue(s3Error('Not Found', 404));
     const writer = new R2ArtifactWriter(R2_CONFIG, false);
-    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       expect(await writer.feedRowsExist('faa')).toBe(false);
       expect(logSpy.mock.calls.map((call) => String(call[0])).join('\n')).toContain(
@@ -1497,7 +1497,7 @@ describe('R2ArtifactWriter — deployed feed hash', () => {
   // republish an unchanged feed.
   it('rethrows a non-NoSuchKey error and logs it', async () => {
     mockSend.mockRejectedValue(s3Error('denied', 403));
-    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       await expect(new R2ArtifactWriter(R2_CONFIG, false).readDeployedFeedHash()).rejects.toThrow(
         'denied'
@@ -1545,7 +1545,7 @@ describe('R2ArtifactWriter — manual drop', () => {
     mockSend.mockRejectedValue(
       Object.assign(new Error('denied'), { $metadata: { httpStatusCode: 403 } })
     );
-    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       await expect(new R2ArtifactWriter(R2_CONFIG, false).readDrop('th-caat')).rejects.toThrow(
         'denied'

@@ -63,7 +63,11 @@ jobs:
         env:
           REFRESH_SOURCE: ${{ inputs.source }}
           FORCE_REFRESH: ${{ inputs.force || 'false' }}
-        run: node dist/cli/discover-sources.js
+        run: |
+          set -euo pipefail
+          plan="$(node dist/cli/list-sources.js)"
+          jq -r '"sources=\(.sources | tojson)", "gemini_sources=\(.gemini_sources | tojson)"' \
+            <<<"$plan" >> "$GITHUB_OUTPUT"
 
   refresh:
     needs: discover
@@ -72,7 +76,6 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
-      issues: write
     strategy:
       fail-fast: false
       matrix:
@@ -111,8 +114,6 @@ jobs:
           REFRESH_SOURCE: ${{ matrix.source }}
           DRY_RUN: ${{ inputs.dry_run || 'false' }}
           FORCE_REFRESH: ${{ inputs.force || 'false' }}
-          GITHUB_TOKEN: ${{ github.token }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
         run: node dist/cli/refresh.js
 
       - name: Upload refresh logs
@@ -130,7 +131,6 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
-      issues: write
     strategy:
       fail-fast: false
       # Each job paces at the full project RPM; parallel jobs draw 429s past the retry budget.
@@ -143,11 +143,11 @@ jobs:
 
     steps: *refresh-steps
 
-  # A paused source is outside the matrix, so nothing above reads its state. Local runs (VPN,
-  # `make ingest`) still move it, and this job opens or closes its staleness issue from that state
-  # without fetching anything. A named dispatch is a single-source probe, so it skips this.
-  paused-staleness:
-    if: ${{ (inputs.source || '') == '' }}
+  # The only job that writes issues. It reads stored state after the refresh, so a failed, paused or
+  # skipped source is still reported; `!cancelled()` runs it when a refresh job failed.
+  staleness:
+    needs: [refresh, refresh-gemini]
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -172,16 +172,88 @@ jobs:
       - name: Build
         run: make build
 
-      - name: Evaluate paused-source staleness
+      # Prints the readable sources, then fails if any was unreadable. The steps below still act on
+      # what was printed, and the job stays red: it is the only staleness alarm.
+      - name: Read stored source state
+        id: state
         env:
           MBF_R2_ACCOUNT_ID: ${{ secrets.MBF_R2_ACCOUNT_ID }}
           MBF_R2_ACCESS_KEY_ID: ${{ secrets.MBF_R2_ACCESS_KEY_ID }}
           MBF_R2_SECRET_ACCESS_KEY: ${{ secrets.MBF_R2_SECRET_ACCESS_KEY }}
           MBF_R2_BUCKET_NAME: ${{ secrets.MBF_R2_BUCKET_NAME }}
-          DRY_RUN: ${{ inputs.dry_run || 'false' }}
-          GITHUB_TOKEN: ${{ github.token }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-        run: node dist/cli/paused-staleness.js
+          SOURCE: ${{ inputs.source }}
+        run: node dist/cli/source-state.js "$SOURCE" > state.json
+
+      - name: Summarize source staleness
+        if: ${{ !cancelled() && steps.state.outcome != 'skipped' }}
+        run: |
+          set -euo pipefail
+          jq -r '
+            "## Source cadence status",
+            "",
+            "| Source | Cadence (days) | Alarm after (days) | Last content change | Days since change | Status |",
+            "| --- | --- | --- | --- | --- | --- |",
+            (.[] | select(.threshold_days != null)
+              | "| \(.source) | \(.cadence_days // "daily") | \(.threshold_days) | \(.last_content_change // "never") | \(.days_since_change // "unknown") | \(if .overdue then "⚠️ overdue" else "✅ ok" end) |")
+          ' state.json >> "$GITHUB_STEP_SUMMARY"
+
+      # Judged on level, not on what this run changed: a local refresh moves state with no token to
+      # close the issue. The trailing space in the title match keeps `faa` from matching `faa-uas`.
+      - name: Sync staleness issues
+        if: ${{ !cancelled() && steps.state.outcome != 'skipped' && (inputs.dry_run || 'false') != 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh issue list --label data-staleness --state open --limit 1000 --json number,title > issues.json
+
+          jq -c --slurpfile issues issues.json '
+            .[] | select(.overdue) | . as $s
+            | select($issues[0] | any(.[]; .title | startswith("[staleness] \($s.source) ")) | not)
+            | (.days_since_change // "an unknown number of") as $silence
+            | "`sources/\(.source).yaml`" as $yaml
+            | {
+                labels: ["data-staleness"],
+                title: (
+                  if .days_since_change == null
+                  then "[staleness] \(.source) has no readable last content change"
+                  else "[staleness] \(.source) has not updated in \($silence) days" end
+                ),
+                body: ([
+                  "## Source cadence alert",
+                  "",
+                  "- **Source:** \(.source)",
+                  "- **Cadence:** \(if .cadence_days == null then "daily" else "\(.cadence_days) days" end)",
+                  "- **Last content change:** \(.last_content_change // "never")",
+                  "- **Days since change:** \(.days_since_change // "unknown")",
+                  "",
+                  "The register has been silent for \($silence) days (threshold: \(.threshold_days) days).",
+                  "",
+                  (if .cadence_days == null
+                    then "If the register genuinely publishes less often, raise `stale_after_days` in \($yaml)."
+                    else "While this is open the cadence gate is bypassed: `\(.source)` refreshes on every daily cron tick instead of every \(.cadence_days) days. If the register genuinely publishes less often than declared, raise `cadence_days` or `stale_after_days` in \($yaml) rather than leaving it polling daily." end),
+                  "",
+                  "> Auto-opened by the Registry Refresh workflow. Closes automatically on the first run that finds the source back within its threshold."
+                ] | join("\n"))
+              }
+          ' state.json > to-open.jsonl
+
+          jq -r --slurpfile issues issues.json '
+            .[] | select(.threshold_days != null and (.overdue | not)) | . as $s
+            | $issues[0][] | select(.title | startswith("[staleness] \($s.source) ")) | .number
+          ' state.json > to-close.txt
+
+          # One refused request must not abandon the other sources.
+          failed=0
+          while IFS= read -r issue; do
+            # The API creates a missing label, which `gh issue create` refuses to do on a fresh fork.
+            gh api "repos/$GH_REPO/issues" --input - --jq '"opened \(.html_url)"' <<<"$issue" || failed=1
+          done < to-open.jsonl
+          while IFS= read -r number; do
+            gh issue close "$number" --reason completed < /dev/null || failed=1
+          done < to-close.txt
+          exit "$failed"
 
   # `!cancelled()`: a failed source reuses its prior slice, so the deploy must still run. A failed
   # discover only skips the refresh jobs, which `!cancelled()` does not stop on; hence the explicit

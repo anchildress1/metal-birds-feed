@@ -24,7 +24,7 @@ describe('Közlekedési Hatóság Hungary fixture mapping (PDF)', () => {
 
   beforeAll(async () => {
     const config = loadSourceConfig(HU_CONFIG);
-    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       const result = await mapPdf(config, new Map([['register', readFileSync(HU_PDF)]]));
       huRecords = result.records;

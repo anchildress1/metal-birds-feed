@@ -15,7 +15,7 @@ description: >
 ## 1. Read stored state
 
 ```bash
-make state SOURCE=<id>   # or bare `make state` when .env sets REFRESH_SOURCE
+make state SOURCE=<id>   # bare `make state`: .env REFRESH_SOURCE, else every source
 ```
 
 | Field                 | Meaning                                                                    |
