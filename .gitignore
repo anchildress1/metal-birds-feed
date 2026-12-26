@@ -10,6 +10,8 @@ gha-creds-*.json
 logs/
 .DS_Store
 __pycache__/
+# Local AI session transcripts and per-user settings; this repo is public.
+.entire/
 # Local agent scratch (worktrees, session state) stays out of git — except the shipped setup
 # skill, which is a deliverable and has to survive a clone.
 # `.claude/*` and not `.claude/`: git cannot re-include anything under an excluded *directory*.
