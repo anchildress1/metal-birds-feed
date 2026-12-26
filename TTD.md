@@ -1,8 +1,8 @@
-- [x] Add `STREAM_THRESHOLD_BYTES = 256 * 1024 * 1024` constant to `src/downloader.ts` (export for testability)
-- [x] Add `extractZipStream()` to `src/downloader.ts` using `unzipper.Parse` pipe
+- [x] Add `STREAM_THRESHOLD_BYTES = 256 * 1024 * 1024` constant to `src/upstream/downloader.ts` (export for testability)
+- [x] Add `extractZipStream()` to `src/upstream/downloader.ts` using `unzipper.Parse` pipe
 - [x] Add dispatch logic in `download()` — stream when `Content-Length` ≥ threshold or absent, buffer otherwise
 - [x] Log download mode selection (`buffer` vs `stream`) with content length
-- [x] Add stream path tests to `tests/downloader.test.ts` (below threshold, at threshold, absent `Content-Length`, unwanted entries autodrained, missing entry throws)
+- [x] Add stream path tests to `tests/upstream/downloader.test.ts` (below threshold, at threshold, absent `Content-Length`, unwanted entries autodrained, missing entry throws)
 - [x] **After the 1.0.0 release PR merges:** drop `"release-as": "1.0.0"` from `release-please-config.json`. The option is sticky — release-please keeps recomputing 1.0.0, the release PR tries to re-create an existing tag, `release_created` stays falsy and the deploy job is skipped, so releases stop working with nothing red to show for it.
 
 ## Discovered sources — implementation queue, easiest first
@@ -44,7 +44,7 @@
 - [x] Migrations for closed rows: additive bump copies by column name with nulls; non-additive bump ships an explicit migration in the same commit
 - [x] Feed slice takes live rows only; `FEED_SLICE_VERSION` stays put
 - [x] `AGENTS.md`: rewrite the no-compat, no-older-shape and never-migrate rules to except closed rows; `PRD.md` non-goal 7 (schema versioning / migration tooling) changes
-- [x] Run the `lt-tka` backfill once, after the first schema-14 refresh and over the VPN: `make build`, then `BACKFILL_SOURCE=lt-tka DRY_RUN=true node dist/backfill-history.js` with `.env` loaded, then again without `DRY_RUN`. It replays the clean publications through the live merge, skips the double-loaded 2025-04-29 and 2025-06-10 loads, and refuses an artifact that already has closed rows.
+- [x] Run the `lt-tka` backfill once, after the first schema-14 refresh and over the VPN: `make build`, then `BACKFILL_SOURCE=lt-tka DRY_RUN=true node dist/cli/backfill-history.js` with `.env` loaded, then again without `DRY_RUN`. It replays the clean publications through the live merge, skips the double-loaded 2025-04-29 and 2025-06-10 loads, and refuses an artifact that already has closed rows.
 
 ## PDF orientation
 
@@ -52,5 +52,5 @@
 
 ## PDF extraction cache
 
-- [ ] With the next model or system-instruction change (it re-bills anyway): widen `PDF_EXTRACT_FINGERPRINT` in `src/pdf/gemini-table.ts` to hash `USER_PART`, `THINKING_CONFIG`, and `responseSchema([''])` too, so editing one invalidates the cache. Done alone it re-bills all 5 PDF sources for identical answers.
+- [ ] With the next model or system-instruction change (it re-bills anyway): widen `PDF_EXTRACT_FINGERPRINT` in `src/upstream/pdf/gemini-table.ts` to hash `USER_PART`, `THINKING_CONFIG`, and `responseSchema([''])` too, so editing one invalidates the cache. Done alone it re-bills all 5 PDF sources for identical answers.
 - [ ] Rows printed across a 5-page chunk boundary lose their continuation lines unchecked (AGENTS.md `### PDF`). No current register splits a row across pages (checked 2026-11-13: every page opens with the header, then a whole row). Revisit when onboarding a PDF register that does

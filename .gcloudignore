@@ -10,5 +10,3 @@
 /src/*
 !/src/service/
 /src/service/node_modules/
-!/src/feed-row.ts
-!/src/registration.ts

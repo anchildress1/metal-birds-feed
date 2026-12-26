@@ -8,7 +8,7 @@ import {
   serveRequest,
   createFeedServer,
 } from '../../src/service/serve-core.js';
-import { buildFeedDb, toFeedRows } from '../../src/feed.js';
+import { buildFeedDb, toFeedRows } from '../../src/feed/feed.js';
 import type { Aircraft } from '../../src/schema.js';
 
 const make = (id: string, hex: string): Aircraft =>

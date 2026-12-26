@@ -2,11 +2,11 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { setImmediate } from 'node:timers/promises';
 import { ApiError } from '@google/genai';
 import { z } from 'zod';
-import type { RetryOptions } from '../../src/retry.js';
+import type { RetryOptions } from '../../src/shared/retry.js';
 import { translateBatch, type TranslationItem } from '../../src/localize/gemini-client.js';
 import { fakeGeminiHttp, geminiReply, geminiStatus, type SentRequest } from '../gemini-http.js';
 
-// No-op sleep keeps backoff out of the test clock, mirroring tests/downloader.test.ts's FAST_RETRY.
+// No-op sleep keeps backoff out of the test clock, mirroring tests/upstream/downloader.test.ts's FAST_RETRY.
 const FAST_RETRY: RetryOptions = { baseDelayMs: 0, sleep: async () => {} };
 const NO_RETRY: RetryOptions = { attempts: 1 };
 type ChunkCallback = (

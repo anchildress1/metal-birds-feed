@@ -63,7 +63,7 @@ jobs:
         env:
           REFRESH_SOURCE: ${{ inputs.source }}
           FORCE_REFRESH: ${{ inputs.force || 'false' }}
-        run: node dist/discover-sources.js
+        run: node dist/cli/discover-sources.js
 
   refresh:
     needs: discover
@@ -113,7 +113,7 @@ jobs:
           FORCE_REFRESH: ${{ inputs.force || 'false' }}
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-        run: node dist/pipeline.js
+        run: node dist/cli/refresh.js
 
       - name: Upload refresh logs
         uses: actions/upload-artifact@v7 # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
@@ -181,7 +181,7 @@ jobs:
           DRY_RUN: ${{ inputs.dry_run || 'false' }}
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-        run: node dist/paused-staleness.js
+        run: node dist/cli/paused-staleness.js
 
   # `!cancelled()`: a failed source reuses its prior slice, so the deploy must still run. A failed
   # discover only skips the refresh jobs, which `!cancelled()` does not stop on; hence the explicit

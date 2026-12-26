@@ -1,3 +1,6 @@
+# Hooks change only on `make install`, never mid-commit. Rerun it after adding a hook type here.
+no_auto_install: true
+
 pre-commit:
   parallel: false
   commands:

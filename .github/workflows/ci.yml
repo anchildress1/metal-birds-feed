@@ -59,12 +59,12 @@ jobs:
           # Pinned so lint results change only with a commit; .github/actionlint.yaml depends on it.
           version: 1.7.12
 
-      # refresh.yml runs dist/pipeline.js built by make build; tsc can exit 0 while
+      # refresh.yml runs dist/cli/refresh.js built by make build; tsc can exit 0 while
       # emitting nothing (noEmit config drift), so assert the artifact actually exists.
       - name: Build
         run: |
           make build
-          test -f dist/pipeline.js
+          test -f dist/cli/refresh.js
 
       - name: Unit tests
         run: make test

@@ -1,7 +1,7 @@
 import type { Aircraft } from '../schema.js';
-import type { SourceConfig } from '../types/config.js';
-import type { R2ArtifactWriter } from '../writer.js';
-import { readPositiveIntegerEnv, requireEnv } from '../env.js';
+import type { SourceConfig } from '../config/types.js';
+import type { R2ArtifactWriter } from '../store/writer.js';
+import { readPositiveIntegerEnv, requireEnv } from '../shared/env.js';
 import {
   emptyTranslationCache,
   hashTranslatable,
@@ -13,8 +13,8 @@ import {
   type TranslationFailures,
 } from './cache.js';
 import { translateBatch } from './gemini-client.js';
-import { isGeminiAuthError, DEFAULT_REQUESTS_PER_MINUTE } from '../gemini.js';
-import { log, errorMessage } from '../logger.js';
+import { isGeminiAuthError, DEFAULT_REQUESTS_PER_MINUTE } from '../shared/gemini.js';
+import { log, errorMessage } from '../shared/logger.js';
 
 // operational_classes is translated too, as an array with one cache entry per element.
 // idera_authorised_party is excluded for every source: it is a party NAME.

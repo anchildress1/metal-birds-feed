@@ -18,8 +18,6 @@ WORKDIR /app
 COPY package.json ./
 COPY --from=deps /deps/node_modules ./node_modules
 COPY src/service/package.json src/service/*.ts ./src/service/
-COPY src/feed-row.ts ./src/feed-row.ts
-COPY src/registration.ts ./src/registration.ts
 COPY feed.sqlite ./feed.sqlite
 
 ENV PORT=8080 MBF_FEED_DB_PATH=/app/feed.sqlite
