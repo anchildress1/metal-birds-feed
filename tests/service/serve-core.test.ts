@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import { connect } from 'node:net';
 import { describe, it, expect, vi } from 'vitest';
 import { createServer, request, type RequestOptions } from 'node:http';
@@ -406,9 +407,11 @@ describe('toNodeListener', () => {
     ['rejected on its declared length', 413],
   ])('answers the next request on a connection whose 2 MB body was %s', async (_label, status) => {
     const server = createServer(
-      toNodeListener((request) =>
-        Promise.resolve(new Response('ok', { status: request.method === 'POST' ? status : 200 }))
-      )
+      toNodeListener(async (request) => {
+        // Like the real handler, answer late enough that the adapter has already read a chunk.
+        await delay(20);
+        return new Response('ok', { status: request.method === 'POST' ? status : 200 });
+      })
     );
     await new Promise<void>((resolve) => server.listen(0, resolve));
     const socket = connect((server.address() as AddressInfo).port);
