@@ -35,7 +35,6 @@ skip_rows: 2
 # collapses those to one record (see below). source_id is the raw dash-less mark; registration
 # restores the CC- dash for display.
 source_id: MATRICULA
-registration: MATRICULA
 
 # The register repeats a tail once per co-registered party, differing only in NOMBRE DEL OPERADOR.
 # Collapse those rows into one record, joining the operator names with the register's own " Y "

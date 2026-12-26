@@ -89,7 +89,6 @@ const CONFIG: SourceConfig = {
   format: 'csv',
   joins: [],
   source_id: 'UNIQUE ID',
-  registration: 'N-NUMBER',
   mapping: {},
 };
 const HASH64 = '0'.repeat(64);

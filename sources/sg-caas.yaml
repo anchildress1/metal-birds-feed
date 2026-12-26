@@ -35,7 +35,6 @@ format: xlsx
 # with exactly one clean row per tail (no subtotal/banner rows), so no allowed_missing_source_id_rows
 # budget is needed — any id-less row is a real defect and must fail the run.
 source_id: Aircraft Registration
-registration: Aircraft Registration
 
 mapping:
   registration:

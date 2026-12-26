@@ -23,7 +23,6 @@ delimiter: ','
 format: csv
 
 source_id: Registration Mark
-registration: Registration Mark
 
 mapping:
   registration:

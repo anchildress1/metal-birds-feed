@@ -25,7 +25,7 @@ const loadInline = (name: string, yaml: string): ReturnType<typeof loadSourceCon
 };
 
 const BASE = (country: string, extra: string, mapping = '  registration: { field: ID }\n') =>
-  `id: t\nlabel: t\ncountry: ${country}\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { register: register.csv }\nprimary: register\ndelimiter: ','\n${extra}source_id: ID\nregistration: ID\nmapping:\n${mapping}`;
+  `id: t\nlabel: t\ncountry: ${country}\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { register: register.csv }\nprimary: register\ndelimiter: ','\n${extra}source_id: ID\nmapping:\n${mapping}`;
 
 describe('loadSourceConfig', () => {
   it('rejects an in-root link whose source config resolves outside the repository', () => {
@@ -41,7 +41,7 @@ describe('loadSourceConfig', () => {
   it('loads a multi-file config with joins, a non-utf8 encoding and request headers', () => {
     const config = loadInline(
       '_test_multi_file.yaml',
-      `id: t\nlabel: t\ncountry: US\nlanguage: en\nencoding: latin1\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  headers: { User-Agent: test-agent }\n  entries: { master: MASTER.txt, acft: ACFTREF.txt, eng: ENGINE.txt }\nprimary: master\ndelimiter: ','\njoins:\n  - name: acft\n    file: acft\n    key: CODE\n    on: MFR\n  - name: eng\n    file: eng\n    key: CODE\n    on: ENG\nsource_id: UNIQUE ID\nregistration: N-NUMBER\nmapping:\n  registration: { field: N-NUMBER }\n`
+      `id: t\nlabel: t\ncountry: US\nlanguage: en\nencoding: latin1\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  headers: { User-Agent: test-agent }\n  entries: { master: MASTER.txt, acft: ACFTREF.txt, eng: ENGINE.txt }\nprimary: master\ndelimiter: ','\njoins:\n  - name: acft\n    file: acft\n    key: CODE\n    on: MFR\n  - name: eng\n    file: eng\n    key: CODE\n    on: ENG\nsource_id: UNIQUE ID\nmapping:\n  registration: { field: N-NUMBER }\n`
     );
     expect(config.encoding).toBe('latin1');
     expect(config.primary).toBe('master');
@@ -116,7 +116,7 @@ describe('loadSourceConfig', () => {
   it('loads explicit columns, row budgets and a compound mapping', () => {
     const config = loadInline(
       '_test_columns_budgets.yaml',
-      `id: t\nlabel: t\ncountry: CA\nlanguage: en\nencoding: latin1\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { primary: p.txt, side: s.txt }\nprimary: primary\ndelimiter: ','\ncolumns:\n  primary: [MARK, CATEGORY, ENGINES]\n  side: [MARK, NAME]\nallowed_missing_source_id_rows:\n  max: 1\n  field: MARK\n  pattern: '^\\d+ rows selected\\.$'\nallowed_ragged_rows: { primary: 1, side: 1 }\njoins:\n  - name: side\n    file: side\n    key: MARK\n    on: MARK\nsource_id: MARK\nregistration: MARK\nmapping:\n  registration: { field: MARK }\n  airframe_type: { compound_transform: tc_airframe, fields: [CATEGORY, ENGINES] }\n`
+      `id: t\nlabel: t\ncountry: CA\nlanguage: en\nencoding: latin1\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { primary: p.txt, side: s.txt }\nprimary: primary\ndelimiter: ','\ncolumns:\n  primary: [MARK, CATEGORY, ENGINES]\n  side: [MARK, NAME]\nallowed_missing_source_id_rows:\n  max: 1\n  field: MARK\n  pattern: '^\\d+ rows selected\\.$'\nallowed_ragged_rows: { primary: 1, side: 1 }\njoins:\n  - name: side\n    file: side\n    key: MARK\n    on: MARK\nsource_id: MARK\nmapping:\n  registration: { field: MARK }\n  airframe_type: { compound_transform: tc_airframe, fields: [CATEGORY, ENGINES] }\n`
     );
     expect(config.columns?.primary).toEqual(['MARK', 'CATEGORY', 'ENGINES']);
     expect(config.columns?.side).toEqual(['MARK', 'NAME']);
@@ -136,7 +136,7 @@ describe('loadSourceConfig', () => {
     const tmp = tmpConfig('_test_compound_no_fields.yaml');
     writeFileSync(
       tmp,
-      `id: t\nlabel: t\ncountry: CA\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nsource_id: ID\nregistration: ID\nmapping:\n  registration: { compound_transform: tc_airframe }\n`
+      `id: t\nlabel: t\ncountry: CA\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nsource_id: ID\nmapping:\n  registration: { compound_transform: tc_airframe }\n`
     );
     try {
       expect(() => loadSourceConfig(tmp)).toThrow(/compound_transform requires fields/i);
@@ -151,7 +151,7 @@ describe('loadSourceConfig', () => {
     const tmp = tmpConfig('_test_compound_null_values.yaml');
     writeFileSync(
       tmp,
-      `id: t\nlabel: t\ncountry: CA\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nsource_id: ID\nregistration: ID\nmapping:\n  registration: { fields: ['A', 'B'], compound_transform: tc_airframe, null_values: ['N'] }\n`
+      `id: t\nlabel: t\ncountry: CA\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nsource_id: ID\nmapping:\n  registration: { fields: ['A', 'B'], compound_transform: tc_airframe, null_values: ['N'] }\n`
     );
     try {
       expect(() => loadSourceConfig(tmp)).toThrow(/null_values cannot be combined/i);
@@ -165,7 +165,7 @@ describe('loadSourceConfig', () => {
     const tmp = tmpConfig('_test_status_null_values.yaml');
     writeFileSync(
       tmp,
-      `id: t\nlabel: t\ncountry: CA\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nsource_id: ID\nregistration: ID\nmapping:\n  status: { field: S, null_values: ['N/A'], lookup: { Valid: valid } }\n`
+      `id: t\nlabel: t\ncountry: CA\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nsource_id: ID\nmapping:\n  status: { field: S, null_values: ['N/A'], lookup: { Valid: valid } }\n`
     );
     try {
       expect(() => loadSourceConfig(tmp)).toThrow(/null_values is not supported on/i);
@@ -178,7 +178,7 @@ describe('loadSourceConfig', () => {
     const tmp = tmpConfig('_test_fields_no_compound.yaml');
     writeFileSync(
       tmp,
-      `id: t\nlabel: t\ncountry: CA\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nsource_id: ID\nregistration: ID\nmapping:\n  registration: { fields: ['A', 'B'] }\n`
+      `id: t\nlabel: t\ncountry: CA\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nsource_id: ID\nmapping:\n  registration: { fields: ['A', 'B'] }\n`
     );
     try {
       expect(() => loadSourceConfig(tmp)).toThrow(/compound_transform requires fields/i);
@@ -190,7 +190,7 @@ describe('loadSourceConfig', () => {
   it('loads a merge_duplicates policy with separator and set_on_merge', () => {
     const config = loadInline(
       '_test_merge_policy.yaml',
-      `id: t\nlabel: t\ncountry: CL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nsource_id: ID\nregistration: ID\nmerge_duplicates:\n  fields: [operator.name]\n  separator: ' Y '\n  set_on_merge:\n    operator.kind: co-owner\nmapping:\n  registration: { field: ID }\n  operator.name: { field: OPERATOR }\n`
+      `id: t\nlabel: t\ncountry: CL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nsource_id: ID\nmerge_duplicates:\n  fields: [operator.name]\n  separator: ' Y '\n  set_on_merge:\n    operator.kind: co-owner\nmapping:\n  registration: { field: ID }\n  operator.name: { field: OPERATOR }\n`
     );
     expect(config.merge_duplicates).toEqual({
       fields: ['operator.name'],
@@ -203,7 +203,7 @@ describe('loadSourceConfig', () => {
     const tmp = tmpConfig('_test_merge_empty.yaml');
     writeFileSync(
       tmp,
-      `id: t\nlabel: t\ncountry: CL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nsource_id: ID\nregistration: ID\nmerge_duplicates:\n  fields: []\nmapping:\n  registration: { field: ID }\n`
+      `id: t\nlabel: t\ncountry: CL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nsource_id: ID\nmerge_duplicates:\n  fields: []\nmapping:\n  registration: { field: ID }\n`
     );
     try {
       expect(() => loadSourceConfig(tmp)).toThrow(/expected array to have >=1 items/);
@@ -216,7 +216,7 @@ describe('loadSourceConfig', () => {
   // field unset with no diagnostic — the load must reject it instead.
   it('rejects merge_duplicates paths outside the canonical schema', () => {
     const tmp = tmpConfig('_test_merge_path.yaml');
-    const base = `id: t\nlabel: t\ncountry: CL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nsource_id: ID\nregistration: ID\n`;
+    const base = `id: t\nlabel: t\ncountry: CL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nsource_id: ID\n`;
     const mapping = `mapping:\n  registration: { field: ID }\n`;
     try {
       writeFileSync(tmp, `${base}merge_duplicates:\n  fields: ['operator.nme']\n${mapping}`);
@@ -237,7 +237,7 @@ describe('loadSourceConfig', () => {
     const tmp = tmpConfig('_test_merge_overlap.yaml');
     writeFileSync(
       tmp,
-      `id: t\nlabel: t\ncountry: CL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nsource_id: ID\nregistration: ID\nmerge_duplicates:\n  fields: ['owner.name']\n  set_on_merge:\n    owner.name: STAMPED\nmapping:\n  registration: { field: ID }\n`
+      `id: t\nlabel: t\ncountry: CL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nsource_id: ID\nmerge_duplicates:\n  fields: ['owner.name']\n  set_on_merge:\n    owner.name: STAMPED\nmapping:\n  registration: { field: ID }\n`
     );
     try {
       expect(() => loadSourceConfig(tmp)).toThrow(/both fields and set_on_merge/i);
@@ -256,7 +256,7 @@ describe('loadSourceConfig', () => {
     const tmp = tmpConfig('_test_format_ods_idx.yaml');
     writeFileSync(
       tmp,
-      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { register: register.ods }\nprimary: register\ndelimiter: ','\nformat: ods\nsheet: 0\nsource_id: ID\nregistration: ID\nmapping:\n  registration: { field: ID }\n`
+      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { register: register.ods }\nprimary: register\ndelimiter: ','\nformat: ods\nsheet: 0\nsource_id: ID\nmapping:\n  registration: { field: ID }\n`
     );
     try {
       const config = loadSourceConfig(tmp);
@@ -271,7 +271,7 @@ describe('loadSourceConfig', () => {
     const tmp = tmpConfig('_test_format_xlsx_named.yaml');
     writeFileSync(
       tmp,
-      `id: t\nlabel: t\ncountry: IE\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { register: register.xlsx }\nprimary: register\ndelimiter: ','\nformat: xlsx\nsheet: Register\nsource_id: ID\nregistration: ID\nmapping:\n  registration: { field: ID }\n`
+      `id: t\nlabel: t\ncountry: IE\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { register: register.xlsx }\nprimary: register\ndelimiter: ','\nformat: xlsx\nsheet: Register\nsource_id: ID\nmapping:\n  registration: { field: ID }\n`
     );
     try {
       const config = loadSourceConfig(tmp);
@@ -286,7 +286,7 @@ describe('loadSourceConfig', () => {
     const tmp = tmpConfig('_test_bad_format.yaml');
     writeFileSync(
       tmp,
-      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nformat: docx\nsource_id: ID\nregistration: ID\nmapping:\n  registration: { field: ID }\n`
+      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nformat: docx\nsource_id: ID\nmapping:\n  registration: { field: ID }\n`
     );
     try {
       expect(() => loadSourceConfig(tmp)).toThrow(/Invalid option: expected one of/);
@@ -299,7 +299,7 @@ describe('loadSourceConfig', () => {
     const tmp = tmpConfig('_test_pdf_no_block.yaml');
     writeFileSync(
       tmp,
-      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nformat: pdf\nsource_id: ID\nregistration: ID\nmapping:\n  registration: { field: ID }\n`
+      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nformat: pdf\nsource_id: ID\nmapping:\n  registration: { field: ID }\n`
     );
     try {
       expect(() => loadSourceConfig(tmp)).toThrow(
@@ -314,7 +314,7 @@ describe('loadSourceConfig', () => {
     const tmp = tmpConfig('_test_pdf_block_csv.yaml');
     writeFileSync(
       tmp,
-      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nformat: csv\ncolumns:\n  f: [ID]\npdf:\n  mark_field: ID\n  mark_pattern: 'X'\nsource_id: ID\nregistration: ID\nmapping:\n  registration: { field: ID }\n`
+      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nformat: csv\ncolumns:\n  f: [ID]\npdf:\n  mark_field: ID\n  mark_pattern: 'X'\nsource_id: ID\nmapping:\n  registration: { field: ID }\n`
     );
     try {
       expect(() => loadSourceConfig(tmp)).toThrow(
@@ -329,7 +329,7 @@ describe('loadSourceConfig', () => {
     const tmp = tmpConfig('_test_neg_sheet.yaml');
     writeFileSync(
       tmp,
-      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.ods }\nprimary: f\ndelimiter: ','\nformat: ods\nsheet: -1\nsource_id: ID\nregistration: ID\nmapping:\n  registration: { field: ID }\n`
+      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.ods }\nprimary: f\ndelimiter: ','\nformat: ods\nsheet: -1\nsource_id: ID\nmapping:\n  registration: { field: ID }\n`
     );
     try {
       expect(() => loadSourceConfig(tmp)).toThrow(/expected number to be >=0/);
@@ -342,7 +342,7 @@ describe('loadSourceConfig', () => {
     const tmp = tmpConfig('_test_dl_file.yaml');
     writeFileSync(
       tmp,
-      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.ods\n  format: file\n  entries: { register: '.' }\nprimary: register\ndelimiter: ','\nformat: ods\nsource_id: ID\nregistration: ID\nmapping:\n  registration: { field: ID }\n`
+      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.ods\n  format: file\n  entries: { register: '.' }\nprimary: register\ndelimiter: ','\nformat: ods\nsource_id: ID\nmapping:\n  registration: { field: ID }\n`
     );
     try {
       const config = loadSourceConfig(tmp);
@@ -357,7 +357,7 @@ describe('loadSourceConfig', () => {
     const tmp = tmpConfig('_test_dl_file_multi.yaml');
     writeFileSync(
       tmp,
-      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.ods\n  format: file\n  entries:\n    a: a.ods\n    b: b.ods\nprimary: a\ndelimiter: ','\nformat: ods\nsource_id: ID\nregistration: ID\nmapping:\n  registration: { field: ID }\n`
+      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.ods\n  format: file\n  entries:\n    a: a.ods\n    b: b.ods\nprimary: a\ndelimiter: ','\nformat: ods\nsource_id: ID\nmapping:\n  registration: { field: ID }\n`
     );
     try {
       expect(() => loadSourceConfig(tmp)).toThrow(/exactly one alias.*format.*file/i);
@@ -370,7 +370,7 @@ describe('loadSourceConfig', () => {
     const tmp = tmpConfig('_test_dup_path.yaml');
     writeFileSync(
       tmp,
-      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries:\n    a: same.txt\n    b: same.txt\nprimary: a\ndelimiter: ','\nsource_id: ID\nregistration: ID\nmapping:\n  registration: { field: ID }\n`
+      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries:\n    a: same.txt\n    b: same.txt\nprimary: a\ndelimiter: ','\nsource_id: ID\nmapping:\n  registration: { field: ID }\n`
     );
     try {
       expect(() => loadSourceConfig(tmp)).toThrow(/paths must be unique/i);
@@ -383,7 +383,7 @@ describe('loadSourceConfig', () => {
     const tmp = tmpConfig('_test_bad_primary.yaml');
     writeFileSync(
       tmp,
-      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { register: register.csv }\nprimary: REGISTER.CSV\ndelimiter: ','\nsource_id: ID\nregistration: ID\nmapping:\n  registration: { field: ID }\n`
+      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { register: register.csv }\nprimary: REGISTER.CSV\ndelimiter: ','\nsource_id: ID\nmapping:\n  registration: { field: ID }\n`
     );
     try {
       expect(() => loadSourceConfig(tmp)).toThrow(/primary and joins\[\].file must match/i);
@@ -396,7 +396,7 @@ describe('loadSourceConfig', () => {
     const tmp = tmpConfig('_test_bad_join_file.yaml');
     writeFileSync(
       tmp,
-      `id: t\nlabel: t\ncountry: CA\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { primary: p.txt, side: s.txt }\nprimary: primary\ndelimiter: ','\njoins:\n  - name: side\n    file: SIDE\n    key: K\n    on: K\nsource_id: ID\nregistration: ID\nmapping:\n  registration: { field: ID }\n`
+      `id: t\nlabel: t\ncountry: CA\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { primary: p.txt, side: s.txt }\nprimary: primary\ndelimiter: ','\njoins:\n  - name: side\n    file: SIDE\n    key: K\n    on: K\nsource_id: ID\nmapping:\n  registration: { field: ID }\n`
     );
     try {
       expect(() => loadSourceConfig(tmp)).toThrow(/primary and joins\[\].file must match/i);
@@ -411,7 +411,7 @@ describe('loadSourceConfig', () => {
     const tmp = tmpConfig('_test_join_merge_uncovered.yaml');
     writeFileSync(
       tmp,
-      `id: t\nlabel: t\ncountry: CA\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { primary: p.txt, side: s.txt }\nprimary: primary\ndelimiter: ','\njoins:\n  - name: side\n    file: side\n    key: K\n    on: K\n    merge_duplicates:\n      fields: [NAME]\nsource_id: ID\nregistration: ID\nmapping:\n  registration: { field: ID }\n  owner.name: { field: 'side.NAME' }\n  owner.state: { field: 'side.PROV' }\n`
+      `id: t\nlabel: t\ncountry: CA\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { primary: p.txt, side: s.txt }\nprimary: primary\ndelimiter: ','\njoins:\n  - name: side\n    file: side\n    key: K\n    on: K\n    merge_duplicates:\n      fields: [NAME]\nsource_id: ID\nmapping:\n  registration: { field: ID }\n  owner.name: { field: 'side.NAME' }\n  owner.state: { field: 'side.PROV' }\n`
     );
     try {
       expect(() => loadSourceConfig(tmp)).toThrow(/merge_duplicates fields or set_on_merge/i);
@@ -424,7 +424,7 @@ describe('loadSourceConfig', () => {
     const tmp = tmpConfig('_test_join_merge_covered.yaml');
     writeFileSync(
       tmp,
-      `id: t\nlabel: t\ncountry: CA\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { primary: p.txt, side: s.txt }\nprimary: primary\ndelimiter: ','\njoins:\n  - name: side\n    file: side\n    key: K\n    on: K\n    merge_duplicates:\n      fields: [NAME]\n      set_on_merge:\n        PROV: shared\nsource_id: ID\nregistration: ID\nmapping:\n  registration: { field: ID }\n  owner.name: { field: 'side.NAME' }\n  owner.state: { field: 'side.PROV' }\n`
+      `id: t\nlabel: t\ncountry: CA\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { primary: p.txt, side: s.txt }\nprimary: primary\ndelimiter: ','\njoins:\n  - name: side\n    file: side\n    key: K\n    on: K\n    merge_duplicates:\n      fields: [NAME]\n      set_on_merge:\n        PROV: shared\nsource_id: ID\nmapping:\n  registration: { field: ID }\n  owner.name: { field: 'side.NAME' }\n  owner.state: { field: 'side.PROV' }\n`
     );
     try {
       expect(loadSourceConfig(tmp).joins[0]?.merge_duplicates?.fields).toEqual(['NAME']);
@@ -437,7 +437,7 @@ describe('loadSourceConfig', () => {
     const tmp = tmpConfig('_test_bad_columns_key.yaml');
     writeFileSync(
       tmp,
-      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { register: register.csv }\nprimary: register\ndelimiter: ','\ncolumns:\n  regsiter: [REG]\nsource_id: ID\nregistration: ID\nmapping:\n  registration: { field: REG }\n`
+      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { register: register.csv }\nprimary: register\ndelimiter: ','\ncolumns:\n  regsiter: [REG]\nsource_id: ID\nmapping:\n  registration: { field: REG }\n`
     );
     try {
       expect(() => loadSourceConfig(tmp)).toThrow(/must match primary or a joins\[\]\.file value/i);
@@ -450,7 +450,7 @@ describe('loadSourceConfig', () => {
     const tmp = tmpConfig('_test_ragged_non_csv.yaml');
     writeFileSync(
       tmp,
-      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { register: register.ods }\nprimary: register\ndelimiter: ','\nformat: ods\nallowed_ragged_rows: { register: 1 }\nsource_id: ID\nregistration: ID\nmapping:\n  registration: { field: ID }\n`
+      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { register: register.ods }\nprimary: register\ndelimiter: ','\nformat: ods\nallowed_ragged_rows: { register: 1 }\nsource_id: ID\nmapping:\n  registration: { field: ID }\n`
     );
     try {
       expect(() => loadSourceConfig(tmp)).toThrow(
@@ -466,7 +466,7 @@ describe('loadSourceConfig', () => {
     const tmp = tmpConfig('_test_ragged_join.yaml');
     writeFileSync(
       tmp,
-      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { register: register.ods, extra: extra.csv }\nprimary: register\ndelimiter: ','\nformat: ods\nallowed_ragged_rows: { extra: 1 }\njoins:\n  - name: ex\n    file: extra\n    on: ID\n    key: ID\nsource_id: ID\nregistration: ID\nmapping:\n  registration: { field: ID }\n`
+      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { register: register.ods, extra: extra.csv }\nprimary: register\ndelimiter: ','\nformat: ods\nallowed_ragged_rows: { extra: 1 }\njoins:\n  - name: ex\n    file: extra\n    on: ID\n    key: ID\nsource_id: ID\nmapping:\n  registration: { field: ID }\n`
     );
     try {
       expect(loadSourceConfig(tmp).allowed_ragged_rows).toEqual({ extra: 1 });
@@ -479,7 +479,7 @@ describe('loadSourceConfig', () => {
     const tmp = tmpConfig('_test_ragged_bad_key.yaml');
     writeFileSync(
       tmp,
-      `id: t\nlabel: t\ncountry: CA\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { register: r.csv }\nprimary: register\ndelimiter: ','\nallowed_ragged_rows: { nope: 1 }\nsource_id: ID\nregistration: ID\nmapping:\n  registration: { field: ID }\n`
+      `id: t\nlabel: t\ncountry: CA\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { register: r.csv }\nprimary: register\ndelimiter: ','\nallowed_ragged_rows: { nope: 1 }\nsource_id: ID\nmapping:\n  registration: { field: ID }\n`
     );
     try {
       expect(() => loadSourceConfig(tmp)).toThrow(/must match primary or a joins\[\]\.file value/i);
@@ -492,7 +492,7 @@ describe('loadSourceConfig', () => {
     const tmp = tmpConfig('_test_dup_join_names.yaml');
     writeFileSync(
       tmp,
-      `id: t\nlabel: t\ncountry: CA\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { primary: p.txt, a: a.txt, b: b.txt }\nprimary: primary\ndelimiter: ','\njoins:\n  - name: side\n    file: a\n    key: K\n    on: K\n  - name: side\n    file: b\n    key: K\n    on: K\nsource_id: ID\nregistration: ID\nmapping:\n  registration: { field: ID }\n`
+      `id: t\nlabel: t\ncountry: CA\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { primary: p.txt, a: a.txt, b: b.txt }\nprimary: primary\ndelimiter: ','\njoins:\n  - name: side\n    file: a\n    key: K\n    on: K\n  - name: side\n    file: b\n    key: K\n    on: K\nsource_id: ID\nmapping:\n  registration: { field: ID }\n`
     );
     try {
       expect(() => loadSourceConfig(tmp)).toThrow(/joins\[\].name values must be unique/i);
@@ -505,7 +505,7 @@ describe('loadSourceConfig', () => {
     const tmp = tmpConfig('_test_unknown_key.yaml');
     writeFileSync(
       tmp,
-      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nskiprows: 1\nsource_id: ID\nregistration: ID\nmapping:\n  registration: { field: ID }\n`
+      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nskiprows: 1\nsource_id: ID\nmapping:\n  registration: { field: ID }\n`
     );
     try {
       expect(() => loadSourceConfig(tmp)).toThrow(/Unrecognized key: .*skiprows/);
@@ -518,7 +518,7 @@ describe('loadSourceConfig', () => {
     const tmp = tmpConfig('_test_unknown_dl_key.yaml');
     writeFileSync(
       tmp,
-      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\n  discover_patern: 'x'\nprimary: f\ndelimiter: ','\nsource_id: ID\nregistration: ID\nmapping:\n  registration: { field: ID }\n`
+      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\n  discover_patern: 'x'\nprimary: f\ndelimiter: ','\nsource_id: ID\nmapping:\n  registration: { field: ID }\n`
     );
     try {
       expect(() => loadSourceConfig(tmp)).toThrow(/Unrecognized key: .*discover_patern/);
@@ -531,7 +531,7 @@ describe('loadSourceConfig', () => {
     const tmp = tmpConfig('_test_unknown_map_key.yaml');
     writeFileSync(
       tmp,
-      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nsource_id: ID\nregistration: ID\nmapping:\n  registration: { field: ID, transfrom: trim_or_null }\n`
+      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nsource_id: ID\nmapping:\n  registration: { field: ID, transfrom: trim_or_null }\n`
     );
     try {
       expect(() => loadSourceConfig(tmp)).toThrow(/Unrecognized key: .*transfrom/);
@@ -544,7 +544,7 @@ describe('loadSourceConfig', () => {
     const tmp = tmpConfig('_test_const_transform.yaml');
     writeFileSync(
       tmp,
-      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nsource_id: ID\nregistration: ID\nmapping:\n  registration: { field: ID }\n  status: { constant: valid, lookup: { a: b } }\n`
+      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nsource_id: ID\nmapping:\n  registration: { field: ID }\n  status: { constant: valid, lookup: { a: b } }\n`
     );
     try {
       expect(() => loadSourceConfig(tmp)).toThrow(
@@ -559,7 +559,7 @@ describe('loadSourceConfig', () => {
     const tmp = tmpConfig('_test_field_constant.yaml');
     writeFileSync(
       tmp,
-      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nsource_id: ID\nregistration: ID\nmapping:\n  registration: { field: ID, constant: X }\n`
+      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nsource_id: ID\nmapping:\n  registration: { field: ID, constant: X }\n`
     );
     try {
       expect(() => loadSourceConfig(tmp)).toThrow(
@@ -574,7 +574,7 @@ describe('loadSourceConfig', () => {
     const tmp = tmpConfig('_test_two_transforms.yaml');
     writeFileSync(
       tmp,
-      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nsource_id: ID\nregistration: ID\nmapping:\n  registration: { field: ID, transform: trim_or_null, array_transform: faa_cert_ops }\n`
+      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nsource_id: ID\nmapping:\n  registration: { field: ID, transform: trim_or_null, array_transform: faa_cert_ops }\n`
     );
     try {
       expect(() => loadSourceConfig(tmp)).toThrow(
@@ -589,7 +589,7 @@ describe('loadSourceConfig', () => {
     const tmp = tmpConfig('_test_transform_requires_field.yaml');
     writeFileSync(
       tmp,
-      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nsource_id: ID\nregistration: ID\nmapping:\n  registration: { field: ID }\n  status: { fields: [A, B], compound_transform: br_status, transform: trim_or_null }\n`
+      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nsource_id: ID\nmapping:\n  registration: { field: ID }\n  status: { fields: [A, B], compound_transform: br_status, transform: trim_or_null }\n`
     );
     try {
       expect(() => loadSourceConfig(tmp)).toThrow(/transform requires field/);
@@ -602,7 +602,7 @@ describe('loadSourceConfig', () => {
     const tmp = tmpConfig('_test_dup_columns.yaml');
     writeFileSync(
       tmp,
-      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\ncolumns:\n  f: [REG, REG]\nsource_id: ID\nregistration: ID\nmapping:\n  registration: { field: REG }\n`
+      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\ncolumns:\n  f: [REG, REG]\nsource_id: ID\nmapping:\n  registration: { field: REG }\n`
     );
     try {
       expect(() => loadSourceConfig(tmp)).toThrow(
@@ -617,7 +617,7 @@ describe('loadSourceConfig', () => {
     const tmp = tmpConfig('_test_neg_ragged.yaml');
     writeFileSync(
       tmp,
-      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nallowed_ragged_rows: { f: -1 }\nsource_id: ID\nregistration: ID\nmapping:\n  registration: { field: ID }\n`
+      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nallowed_ragged_rows: { f: -1 }\nsource_id: ID\nmapping:\n  registration: { field: ID }\n`
     );
     try {
       expect(() => loadSourceConfig(tmp)).toThrow(/expected number to be >=0/);
@@ -627,7 +627,7 @@ describe('loadSourceConfig', () => {
   });
 
   const pdfYaml = (pdfLines: string): string =>
-    `id: t\nlabel: t\ncountry: MV\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.pdf\n  format: file\n  entries: { register: '.' }\nprimary: register\ndelimiter: ','\nformat: pdf\npdf:\n${pdfLines}columns:\n  register: [value, mark]\nsource_id: mark\nregistration: mark\nmapping:\n  registration: { field: mark }\n`;
+    `id: t\nlabel: t\ncountry: MV\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.pdf\n  format: file\n  entries: { register: '.' }\nprimary: register\ndelimiter: ','\nformat: pdf\npdf:\n${pdfLines}columns:\n  register: [value, mark]\nsource_id: mark\nmapping:\n  registration: { field: mark }\n`;
 
   const withPdfYaml = <T>(name: string, pdfLines: string, run: (path: string) => T): T => {
     const tmp = tmpConfig(name);
@@ -716,7 +716,7 @@ describe('loadSourceConfig', () => {
     const tmp = tmpConfig('_test_dl_discover.yaml');
     writeFileSync(
       tmp,
-      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/fallback.ods\n  format: file\n  entries: { register: '.' }\n  discover_url: https://example.com/index\n  discover_pattern: 'href="([^"]+\\.ods)"'\nprimary: register\ndelimiter: ','\nformat: ods\nsource_id: ID\nregistration: ID\nmapping:\n  registration: { field: ID }\n`
+      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/fallback.ods\n  format: file\n  entries: { register: '.' }\n  discover_url: https://example.com/index\n  discover_pattern: 'href="([^"]+\\.ods)"'\nprimary: register\ndelimiter: ','\nformat: ods\nsource_id: ID\nmapping:\n  registration: { field: ID }\n`
     );
     try {
       const config = loadSourceConfig(tmp);
@@ -728,7 +728,7 @@ describe('loadSourceConfig', () => {
   });
 
   const languageConfig = (language: string): string =>
-    `id: t\nlabel: t\ncountry: NZ\nlanguage: ${language}\nencoding: utf8\ndownload:\n  url: https://example.com/register.csv\n  format: file\n  entries: { register: register.csv }\nprimary: register\ndelimiter: ','\nsource_id: ID\nregistration: ID\nmapping:\n  registration: { field: ID }\n`;
+    `id: t\nlabel: t\ncountry: NZ\nlanguage: ${language}\nencoding: utf8\ndownload:\n  url: https://example.com/register.csv\n  format: file\n  entries: { register: register.csv }\nprimary: register\ndelimiter: ','\nsource_id: ID\nmapping:\n  registration: { field: ID }\n`;
 
   const withLanguageConfig = <T>(language: string, assert: (path: string) => T): T => {
     const tmp = tmpConfig('_test_language.yaml');
@@ -767,7 +767,7 @@ describe('loadSourceConfig', () => {
     // would store the English output as the untranslated original.
     writeFileSync(
       tmp,
-      `id: t\nlabel: t\ncountry: ES\nlanguage: es\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nsource_id: ID\nregistration: ID\nmapping:\n  registration: { field: ID }\n  airworthiness_class_source_txt: { field: CLASE }\n`
+      `id: t\nlabel: t\ncountry: ES\nlanguage: es\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nsource_id: ID\nmapping:\n  registration: { field: ID }\n  airworthiness_class_source_txt: { field: CLASE }\n`
     );
     try {
       expect(() => loadSourceConfig(tmp)).toThrow(/not a canonical schema path/i);
@@ -789,7 +789,7 @@ describe('loadSourceConfig', () => {
   });
 
   const caYaml = (caFile: string): string =>
-    `id: t\nlabel: t\ncountry: LK\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/r.pdf\n  format: file\n  ca_file: '${caFile}'\n  entries: { register: r.pdf }\nprimary: register\ndelimiter: ','\nsource_id: ID\nregistration: ID\nmapping:\n  registration: { field: ID }\n`;
+    `id: t\nlabel: t\ncountry: LK\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/r.pdf\n  format: file\n  ca_file: '${caFile}'\n  entries: { register: r.pdf }\nprimary: register\ndelimiter: ','\nsource_id: ID\nmapping:\n  registration: { field: ID }\n`;
 
   it('accepts a bare .pem ca_file', () => {
     expect(loadInline('_test_ca_ok.yaml', caYaml('lk-caasl.pem')).download.ca_file).toBe(
@@ -809,7 +809,7 @@ describe('loadSourceConfig', () => {
   it('accepts prime_url when every cookie-bearing request shares its origin', () => {
     const config = loadInline(
       '_test_prime_same_origin.yaml',
-      `id: t\nlabel: t\ncountry: NZ\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/register.csv\n  prime_url: https://example.com/\n  format: file\n  entries: { register: register.csv }\nprimary: register\ndelimiter: ','\nsource_id: ID\nregistration: ID\nmapping:\n  registration: { field: ID }\n`
+      `id: t\nlabel: t\ncountry: NZ\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/register.csv\n  prime_url: https://example.com/\n  format: file\n  entries: { register: register.csv }\nprimary: register\ndelimiter: ','\nsource_id: ID\nmapping:\n  registration: { field: ID }\n`
     );
 
     expect(config.download.prime_url).toBe('https://example.com/');
@@ -831,7 +831,7 @@ describe('loadSourceConfig', () => {
     const tmp = tmpConfig('_test_prime_origin.yaml');
     writeFileSync(
       tmp,
-      `id: t\nlabel: t\ncountry: NZ\nencoding: utf8\ndownload:\n  prime_url: https://example.com/\n  url: ${url}\n  format: file\n  entries: { register: register.csv }\n${discovery}primary: register\ndelimiter: ','\nsource_id: ID\nregistration: ID\nmapping:\n  registration: { field: ID }\n`
+      `id: t\nlabel: t\ncountry: NZ\nencoding: utf8\ndownload:\n  prime_url: https://example.com/\n  url: ${url}\n  format: file\n  entries: { register: register.csv }\n${discovery}primary: register\ndelimiter: ','\nsource_id: ID\nmapping:\n  registration: { field: ID }\n`
     );
     try {
       expect(() => loadSourceConfig(tmp)).toThrow(/prime_url must share an origin/i);
@@ -844,7 +844,7 @@ describe('loadSourceConfig', () => {
     const tmp = tmpConfig('_test_dl_discover_lonely.yaml');
     writeFileSync(
       tmp,
-      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.ods\n  format: file\n  entries: { register: '.' }\n  discover_url: https://example.com/index\nprimary: register\ndelimiter: ','\nformat: ods\nsource_id: ID\nregistration: ID\nmapping:\n  registration: { field: ID }\n`
+      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.ods\n  format: file\n  entries: { register: '.' }\n  discover_url: https://example.com/index\nprimary: register\ndelimiter: ','\nformat: ods\nsource_id: ID\nmapping:\n  registration: { field: ID }\n`
     );
     try {
       expect(() => loadSourceConfig(tmp)).toThrow(/discover_url.*discover_pattern.*together/i);
@@ -857,7 +857,7 @@ describe('loadSourceConfig', () => {
     const tmp = tmpConfig('_test_dl_discover_badre.yaml');
     writeFileSync(
       tmp,
-      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.ods\n  format: file\n  entries: { register: '.' }\n  discover_url: https://example.com/index\n  discover_pattern: '['\nprimary: register\ndelimiter: ','\nformat: ods\nsource_id: ID\nregistration: ID\nmapping:\n  registration: { field: ID }\n`
+      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.ods\n  format: file\n  entries: { register: '.' }\n  discover_url: https://example.com/index\n  discover_pattern: '['\nprimary: register\ndelimiter: ','\nformat: ods\nsource_id: ID\nmapping:\n  registration: { field: ID }\n`
     );
     try {
       expect(() => loadSourceConfig(tmp)).toThrow(/discover_pattern.*valid regular expression/i);
@@ -870,7 +870,7 @@ describe('loadSourceConfig', () => {
     const tmp = tmpConfig('_test_bad_regex.yaml');
     writeFileSync(
       tmp,
-      `id: t\nlabel: t\ncountry: CA\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nallowed_missing_source_id_rows:\n  max: 1\n  field: FOOTER\n  pattern: '['\nsource_id: ID\nregistration: ID\nmapping:\n  registration: { field: ID }\n`
+      `id: t\nlabel: t\ncountry: CA\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nallowed_missing_source_id_rows:\n  max: 1\n  field: FOOTER\n  pattern: '['\nsource_id: ID\nmapping:\n  registration: { field: ID }\n`
     );
     try {
       expect(() => loadSourceConfig(tmp)).toThrow(/valid regular expression/i);
@@ -883,7 +883,7 @@ describe('loadSourceConfig', () => {
     const tmp = tmpConfig('_test_record_count_ok.yaml');
     writeFileSync(
       tmp,
-      `id: t\nlabel: t\ncountry: CA\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nrecord_count:\n  pattern: 'Total: (\\d+)'\nsource_id: ID\nregistration: ID\nmapping:\n  registration: { field: ID }\n`
+      `id: t\nlabel: t\ncountry: CA\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nrecord_count:\n  pattern: 'Total: (\\d+)'\nsource_id: ID\nmapping:\n  registration: { field: ID }\n`
     );
     try {
       const config = loadSourceConfig(tmp);
@@ -897,7 +897,7 @@ describe('loadSourceConfig', () => {
     const tmp = tmpConfig('_test_record_count_badre.yaml');
     writeFileSync(
       tmp,
-      `id: t\nlabel: t\ncountry: CA\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nrecord_count:\n  pattern: '['\nsource_id: ID\nregistration: ID\nmapping:\n  registration: { field: ID }\n`
+      `id: t\nlabel: t\ncountry: CA\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nrecord_count:\n  pattern: '['\nsource_id: ID\nmapping:\n  registration: { field: ID }\n`
     );
     try {
       expect(() => loadSourceConfig(tmp)).toThrow(
@@ -912,7 +912,7 @@ describe('loadSourceConfig', () => {
     const tmp = tmpConfig('_test_record_count_nogroup.yaml');
     writeFileSync(
       tmp,
-      `id: t\nlabel: t\ncountry: CA\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nrecord_count:\n  pattern: 'Total: \\d+'\nsource_id: ID\nregistration: ID\nmapping:\n  registration: { field: ID }\n`
+      `id: t\nlabel: t\ncountry: CA\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nrecord_count:\n  pattern: 'Total: \\d+'\nsource_id: ID\nmapping:\n  registration: { field: ID }\n`
     );
     try {
       expect(() => loadSourceConfig(tmp)).toThrow(
@@ -927,7 +927,7 @@ describe('loadSourceConfig', () => {
     const tmp = tmpConfig('_test_record_count_twogroups.yaml');
     writeFileSync(
       tmp,
-      `id: t\nlabel: t\ncountry: CA\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nrecord_count:\n  pattern: '(Total): (\\d+)'\nsource_id: ID\nregistration: ID\nmapping:\n  registration: { field: ID }\n`
+      `id: t\nlabel: t\ncountry: CA\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nrecord_count:\n  pattern: '(Total): (\\d+)'\nsource_id: ID\nmapping:\n  registration: { field: ID }\n`
     );
     try {
       expect(() => loadSourceConfig(tmp)).toThrow(
@@ -1039,7 +1039,7 @@ describe('loadSourceConfig — JSON + POST sources', () => {
   it('loads a json source with a POST download and an empty record path', () => {
     const config = loadInline(
       '_test_json_post_root.yaml',
-      `id: t\nlabel: t\ncountry: CH\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x\n  format: file\n  method: POST\n  body: { q: 1 }\n  entries: { aircraft: '.' }\nprimary: aircraft\ndelimiter: ','\nformat: json\nrecord_path: ''\nsource_id: lfrId\nregistration: registration\nmapping:\n  registration: { field: registration }\n`
+      `id: t\nlabel: t\ncountry: CH\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x\n  format: file\n  method: POST\n  body: { q: 1 }\n  entries: { aircraft: '.' }\nprimary: aircraft\ndelimiter: ','\nformat: json\nrecord_path: ''\nsource_id: lfrId\nmapping:\n  registration: { field: registration }\n`
     );
     expect(config.format).toBe('json');
     expect(config.record_path).toBe('');
@@ -1055,7 +1055,7 @@ describe('loadSourceConfig — JSON + POST sources', () => {
     const tmp = tmpConfig('_test_body_no_post.yaml');
     writeFileSync(
       tmp,
-      `id: t\nlabel: t\ncountry: CH\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x\n  format: file\n  body: { q: 1 }\n  entries: { aircraft: '.' }\nprimary: aircraft\ndelimiter: ','\nformat: json\nsource_id: lfrId\nregistration: registration\nmapping:\n  registration: { field: registration }\n`
+      `id: t\nlabel: t\ncountry: CH\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x\n  format: file\n  body: { q: 1 }\n  entries: { aircraft: '.' }\nprimary: aircraft\ndelimiter: ','\nformat: json\nsource_id: lfrId\nmapping:\n  registration: { field: registration }\n`
     );
     try {
       expect(() => loadSourceConfig(tmp)).toThrow(/body is only valid with method POST/i);
@@ -1068,7 +1068,7 @@ describe('loadSourceConfig — JSON + POST sources', () => {
     const tmp = tmpConfig('_test_json_post.yaml');
     writeFileSync(
       tmp,
-      `id: t\nlabel: t\ncountry: CH\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x\n  format: file\n  method: POST\n  body: { q: 1 }\n  entries: { aircraft: '.' }\nprimary: aircraft\ndelimiter: ','\nformat: json\nrecord_path: data.items\nsource_id: lfrId\nregistration: registration\nmapping:\n  registration: { field: registration }\n`
+      `id: t\nlabel: t\ncountry: CH\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x\n  format: file\n  method: POST\n  body: { q: 1 }\n  entries: { aircraft: '.' }\nprimary: aircraft\ndelimiter: ','\nformat: json\nrecord_path: data.items\nsource_id: lfrId\nmapping:\n  registration: { field: registration }\n`
     );
     try {
       const config = loadSourceConfig(tmp);
@@ -1081,7 +1081,7 @@ describe('loadSourceConfig — JSON + POST sources', () => {
 });
 
 describe('loadSourceConfig — list-valued source_id', () => {
-  const head = `id: t\nlabel: t\ncountry: LT\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nregistration: A\nmapping:\n  registration: { field: A }\n`;
+  const head = `id: t\nlabel: t\ncountry: LT\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nmapping:\n  registration: { field: A }\n`;
   const load = (name: string, extra: string) => {
     const tmp = tmpConfig(name);
     writeFileSync(tmp, head + extra);
@@ -1110,7 +1110,7 @@ describe('loadSourceConfig — list-valued source_id', () => {
 
 describe('loadSourceConfig — download.manual', () => {
   const manualYaml = (download: string, extra = ''): string =>
-    `id: t\nlabel: t\ncountry: TH\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/register.pdf\n${download}primary: register\ndelimiter: ','\nformat: csv\n${extra}source_id: ID\nregistration: ID\nmapping:\n  registration: { field: ID }\n`;
+    `id: t\nlabel: t\ncountry: TH\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/register.pdf\n${download}primary: register\ndelimiter: ','\nformat: csv\n${extra}source_id: ID\nmapping:\n  registration: { field: ID }\n`;
 
   const load = (body: string): ReturnType<typeof loadSourceConfig> => {
     const tmp = tmpConfig('_test_manual.yaml');
@@ -1189,7 +1189,7 @@ describe('loadSourceConfig — download.manual', () => {
 
 describe('loadSourceConfig — download.allowed_origins', () => {
   const yaml = (download: string, extra = ''): string =>
-    `id: t\nlabel: t\ncountry: SG\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/page\n  format: file\n  entries: { register: r }\n${download}primary: register\ndelimiter: ','\nformat: csv\n${extra}source_id: ID\nregistration: ID\nmapping:\n  registration: { field: ID }\n`;
+    `id: t\nlabel: t\ncountry: SG\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/page\n  format: file\n  entries: { register: r }\n${download}primary: register\ndelimiter: ','\nformat: csv\n${extra}source_id: ID\nmapping:\n  registration: { field: ID }\n`;
   const load = (body: string): ReturnType<typeof loadSourceConfig> => {
     const tmp = tmpConfig('_test_origins.yaml');
     writeFileSync(tmp, body);
@@ -1244,7 +1244,7 @@ describe('loadSourceConfig — mapping and join merge guards', () => {
       unlinkSync(tmp);
     }
   };
-  const head = `id: t\nlabel: t\ncountry: CL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt, j: j.txt }\nprimary: f\ndelimiter: ','\nsource_id: ID\nregistration: ID\n`;
+  const head = `id: t\nlabel: t\ncountry: CL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt, j: j.txt }\nprimary: f\ndelimiter: ','\nsource_id: ID\n`;
 
   it('rejects null_values on a constant mapping', () => {
     expect(() =>
@@ -1268,7 +1268,7 @@ describe('loadSourceConfig — untranslated_fields', () => {
     const tmp = tmpConfig('_test_untranslated.yaml');
     writeFileSync(
       tmp,
-      `id: t\nlabel: t\ncountry: CL\nlanguage: es\n${extra}encoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nsource_id: ID\nregistration: ID\nmapping:\n  registration: { field: ID }\n`
+      `id: t\nlabel: t\ncountry: CL\nlanguage: es\n${extra}encoding: utf8\ndownload:\n  url: https://example.com/x.zip\n  format: zip\n  entries: { f: f.txt }\nprimary: f\ndelimiter: ','\nsource_id: ID\nmapping:\n  registration: { field: ID }\n`
     );
     try {
       return loadSourceConfig(tmp);

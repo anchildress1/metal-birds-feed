@@ -50,7 +50,6 @@ const MANUAL: SourceConfig = {
   format: 'pdf',
   joins: [],
   source_id: 'REG',
-  registration: 'REG',
   mapping: {},
 };
 

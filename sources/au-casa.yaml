@@ -20,7 +20,6 @@ delimiter: ','
 format: csv
 
 source_id: Mark
-registration: Mark
 
 mapping:
   registration:

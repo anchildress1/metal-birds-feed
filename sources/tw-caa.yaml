@@ -59,7 +59,6 @@ header_text:
 # generous safety ceiling (one 小計 per operator + one 總計); the pattern is the real gate —
 # any other id-less row fails the run rather than being silently skipped.
 source_id: registration
-registration: registration
 
 allowed_missing_source_id_rows:
   max: 80

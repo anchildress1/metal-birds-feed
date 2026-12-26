@@ -294,7 +294,6 @@ const SourceConfigSchema = z
       .default([]),
     source_id: z.union([z.string().min(1), z.array(z.string().min(1)).min(2)]),
     source_id_transform: z.enum(SCALAR_TRANSFORMS).optional(),
-    registration: z.string().min(1),
     cadence_days: z.number().int().positive().optional(),
     // A register silent for a year is stale whatever its history.
     stale_after_days: z.number().int().positive().max(365).optional(),

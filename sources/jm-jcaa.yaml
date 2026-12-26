@@ -76,7 +76,6 @@ header_text:
 # the page, so a reissued mark would sit beside its old row; the serial keys the new airframe as a
 # new row instead of colliding with the cancelled one.
 source_id: [mark, serial]
-registration: mark
 
 mapping:
   registration:

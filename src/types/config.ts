@@ -260,7 +260,6 @@ export interface SourceConfig {
   // dates and must still get an id.
   source_id: string | string[];
   source_id_transform?: ScalarTransformName;
-  registration: string;
   cadence_days?: number;
   stale_after_days?: number;
   merge_duplicates?: MergeDuplicatesConfig;

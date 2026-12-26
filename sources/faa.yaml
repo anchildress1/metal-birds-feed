@@ -32,7 +32,6 @@ joins:
     key: CODE
 
 source_id: 'UNIQUE ID'
-registration: 'N-NUMBER'
 
 mapping:
   registration:

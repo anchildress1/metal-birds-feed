@@ -42,7 +42,6 @@ columns:
 # rows; no separate permanent id). Active-only listing, so each mark appears once.
 source_id: mark
 source_id_transform: trim_or_null
-registration: mark
 
 mapping:
   registration:

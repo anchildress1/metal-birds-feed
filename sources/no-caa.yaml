@@ -26,7 +26,6 @@ delimiter: ','
 # snapshot, so it serves as source_id. (Norwegian marks can in principle be reissued, but the feed
 # carries no stable id to key on instead.)
 source_id: Registreringsmerke
-registration: Registreringsmerke
 
 mapping:
   registration:
