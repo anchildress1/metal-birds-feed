@@ -104,7 +104,12 @@ const brValidityDateOrNull = (value: string): string | null => {
   );
 };
 
-const ISO_TIME_TAIL = /^[T ]\d{2}(:\d{2}(:\d{2}(\.\d+)?)?)?(Z|[+-]\d{2}(:?\d{2})?)?$/;
+const ISO_TIME = /^[T ]\d{2}(?::\d{2}){0,2}(?:\.\d+)?/;
+const ISO_ZONE = /^(?:Z|[+-]\d{2}(?::?\d{2})?)?$/;
+const isoTimeTail = (tail: string): boolean => {
+  const time = ISO_TIME.exec(tail);
+  return time !== null && ISO_ZONE.test(tail.slice(time[0].length));
+};
 
 // NL ILT publishes TZ-shifted ISO datetimes ("2016-02-09T05:00:00.000Z" for a 2016-02-09 record);
 // keep the calendar date and discard time/zone.
@@ -115,7 +120,7 @@ const isoDateOnlyOrNull = (value: string): string | null => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(head)) return null;
   // Past the date only a full time part may follow: "2016-02-09garbage" and "2016-02-09Tjunk" are
   // drift, not dates.
-  if (v.length > 10 && !ISO_TIME_TAIL.test(v.slice(10))) return null;
+  if (v.length > 10 && !isoTimeTail(v.slice(10))) return null;
   return validateAndFormatYMD(head.slice(0, 4), head.slice(5, 7), head.slice(8, 10));
 };
 
