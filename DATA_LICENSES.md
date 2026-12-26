@@ -103,7 +103,7 @@ Hand-maintained tracker: agency correspondence and per-source posture. Deploymen
 | LCAA | Libya | none | n/a | none | excluded: sanctions |
 | n/a | Liechtenstein | none | n/a | confirmed | excluded |
 | TKA | Lithuania | n/a | 2026-05-10 | none (auto-ack only) | paused |
-| DAC | Luxembourg | n/a | 2026-05-10 | pending | sent |
+| DAC | Luxembourg | n/a | 2026-05-10 | pending | live |
 | AACM | Macao (SAR) | n/a | 2026-05-10 | pending | sent |
 | CAA Macedonia | Macedonia (North) | n/a | 2026-05-10 | pending | sent |
 | ACM | Madagascar | n/a | 2026-05-11 | pending (bounced) | sent |
@@ -197,6 +197,7 @@ Hand-maintained tracker: agency correspondence and per-source posture. Deploymen
 
 - cl-dgac: "Dirección General de Aeronáutica Civil (DGAC) of Chile — the sole official source and copyright holder of the information — https://www.dgac.gob.cl/aeronaves-2/registro-nacional-de-aeronaves/"
 - ee-tram: "Source: Estonian Transport Administration (Transpordiamet) – https://transpordiamet.ee/ohusoidukite-register"
+- lu-dac: "Contains information from Relevé luxembourgeois des immatriculations (https://data.public.lu/en/datasets/releve-luxembourgeois-des-immatriculations/), which is made available under the ODC Attribution License (https://opendatacommons.org/licenses/by/1-0/)."
 - mv-caa: "Whilst reasonable care is taken compiling the data, the CAA does not warrant it is free of error or omission."
 - nz-caa: "Source data from the Civil Aviation Authority of New Zealand"
 - sg-caas: "Civil Aviation Authority of Singapore — https://www.caas.gov.sg/industry/aircraft-operators/certificate-of-registration/"
@@ -224,6 +225,7 @@ Clearance basis, conditions, residual exposure, and coverage cost per active sou
 - jm-jcaa: no license or terms page; the Privacy Notice carries no reuse terms. Terms found: footer "© Copyright 2025. All rights reserved." and the register page's invitation to "Copy or export records to Excel, for offline access and analysis"; nothing restricting caching, storage, or automated access. Private-use under CC.1, shipped on the §CC.2 fallback. Residual exposure: "all rights reserved" with no explicit reuse grant, so private operator use only.
 - lk-caasl: no license, terms, disclaimer, or privacy page; the only term is the footer "Copyright © 2026 Civil Aviation Authority of Sri Lanka. All Rights Reserved.", nothing restricting reuse, caching, storage, or automated access; robots.txt leaves the register and its PDFs open. Private-use under CC.1, shipped on the §CC.2 fallback. Residual exposure: "all rights reserved" with no grant, so private operator use only. Coverage cost: no ICAO 24-bit hex and no serial, so tail-number lookups only and a reissued mark cannot be told from its predecessor. Gemini receives natural-person operator names; the register prints no addresses.
 - lt-tka: CC BY 4.0 via data.gov.lt (`https://creativecommons.org/licenses/by/4.0/deed.lt`); attribution, licence identification, and indication of changes are licence conditions. No agency reply needed. Coverage cost: no ICAO 24-bit address (tail-number lookups only). Access is paused; see `sources/lt-tka.yaml`.
+- lu-dac: ODC-BY 1.0, declared by DAC on its own data.public.lu dataset, Open under CC.1; no agency reply needed. Licence condition: public use carries the notice naming the dataset and the licence, with both links. Fetch from data.public.lu only: DAC's own site (dac.gouvernement.lu) grants consult, download and print, nothing more. The portal terms restrict no automated access or storage; the Data Use Guide they point to returns 404. Coverage cost: no ICAO 24-bit hex (tail-number lookups only). Gemini receives organization names; DAC withholds natural persons and prints no addresses.
 - lv-caa: CC0-1.0, Open under CC.1. No permission email required; credit is courtesy.
 - mv-caa: attribution is welcomed, not required ("Attribution - would be nice"); the error statement is the stated condition: "We feel it would be important to include a statement on errors similar to the one on our register". Gemini receives owner, lessor, mortgagee, and IDERA authorised-party names and addresses.
 - nl-ilt: CC-0 (public domain) per data.overheid.nl, Open under CC.1. No permission email required; credit is courtesy.
@@ -249,4 +251,5 @@ The refresh runs at the more frequent of declared and observed rhythm (AGENTS.md
 - CAAF Fiji: declared none; observed unknown; polled daily.
 - JCAA Jamaica: declared none; observed irregular, clustered edits with quiet gaps up to 179 days; polled daily.
 - CAASL Sri Lanka: declared none; observed irregular, 118 to 337 days between editions; polled daily.
+- DAC Luxembourg: declared monthly; observed monthly, around the 10th.
 - TKA Lithuania: declared three a year; observed gaps of 41, 41, 92 and 139 days; polled at the shortest gap.

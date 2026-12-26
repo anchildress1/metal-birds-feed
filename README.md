@@ -109,6 +109,7 @@ Active sources, alphabetical by country; ID is the `sources/<id>.yaml` stem. Cle
 | `jm-jcaa` | JCAA | Jamaica | ✅ Live |
 | `lv-caa` | CAA Latvia | Latvia | ✅ Live |
 | `lt-tka` | TKA | Lithuania | ⏸️ Paused — VPN-only upstream, manual refresh; last slice still served |
+| `lu-dac` | DAC | Luxembourg | ✅ Live |
 | `mv-caa` | CAA Maldives | Maldives | ✅ Live |
 | `nl-ilt` | ILT | Netherlands | ✅ Live |
 | `nz-caa` | CAA NZ | New Zealand | ✅ Live — manual browser drop (`make ingest`) |

@@ -24,7 +24,7 @@
 
 ## Discovered sources — Europe (same sweep)
 
-- [ ] Luxembourg DAC — PDF, ODC-BY (stated), monthly; `https://data.public.lu/en/datasets/releve-luxembourgeois-des-immatriculations`; PII already excluded upstream
+- [x] Luxembourg DAC — PDF, ODC-BY (stated), monthly; `https://data.public.lu/en/datasets/releve-luxembourgeois-des-immatriculations`; PII already excluded upstream
 - [ ] Moldova CAA — PDF, CC BY-SA 4.0 site-wide (ShareAlike: check effect on derived artifact); `https://www.caa.md/index.php/ro/aeronave-inmatriculate-rm`
 - [ ] Bulgaria CAA — xlsx (~400 rows, serial, no owner/status), dated filenames need `discover_url`; `https://www.caa.bg/bg/category/300/17238`
 - [ ] Cyprus DCA — PDF, half-yearly, Lotus Notes URL changes each edition; has owner/operator, MTOW, C of A

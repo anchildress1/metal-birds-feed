@@ -76,6 +76,12 @@ import {
   huKhYearRangeOrNull,
 } from './transforms/hu-kh.js';
 import { lkCaaslRegistration } from './transforms/lk-caasl.js';
+import {
+  luDacBuildCertification,
+  luDacPartyDetail,
+  luDacPartyKind,
+  luDacRegistration,
+} from './transforms/lu-dac.js';
 import { mvIderaParty, mvPartyAddress, mvPartyName } from './transforms/mv-caa.js';
 import { nlIltRegistrationOrNull, nlIltAirframe } from './transforms/nl-ilt.js';
 import {
@@ -155,6 +161,10 @@ const SCALAR_HANDLERS: Record<ScalarTransformName, (value: string) => string | n
   hu_kh_party_kind: huKhPartyKind,
   hu_kh_year_range_or_null: huKhYearRangeOrNull,
   lk_caasl_registration: lkCaaslRegistration,
+  lu_dac_registration: luDacRegistration,
+  lu_dac_party_detail: luDacPartyDetail,
+  lu_dac_party_kind: luDacPartyKind,
+  lu_dac_build_certification: luDacBuildCertification,
   foca_owner_address: focaOwnerAddress,
   foca_operator_address: focaOperatorAddress,
   no_owner_address: noOwnerAddress,
