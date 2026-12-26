@@ -10,9 +10,8 @@ import {
   download,
   fetchPublishedTotal,
   STREAM_THRESHOLD_BYTES,
-  type RetryOptions,
 } from '../src/downloader.js';
-import { DEFAULT_ATTEMPTS } from '../src/retry.js';
+import { DEFAULT_ATTEMPTS, type RetryOptions } from '../src/retry.js';
 import type { DownloadConfig } from '../src/types/config.js';
 
 // No-op sleep keeps backoff out of the test clock; assertions cover attempt counts, not timing.
@@ -122,6 +121,14 @@ describe('fetchPublishedTotal', () => {
     expect(body).toContain('17571');
     const [, init] = fn.mock.calls[0] as [string, RequestInit];
     expect(init.headers).toEqual({ 'x-k': 'v' });
+  });
+
+  it('rejects an endpoint body over the text cap without buffering it', async () => {
+    setFetch(mock().mockResolvedValue(new Response(Buffer.alloc(5 * 1024 * 1024 + 1, 0x31))));
+
+    await expect(fetchPublishedTotal('https://example.test/count', {}, FAST_RETRY)).rejects.toThrow(
+      /exceeds/
+    );
   });
 
   // A count that cannot be read is not a reason to accept an unverified download.
@@ -258,6 +265,18 @@ describe('download — stream vs buffer dispatch', () => {
     expect(res.arrayBuffer).not.toHaveBeenCalled();
     expect(files.has('master')).toBe(true);
   });
+
+  it.each(['', '-1', '1.5', '0x10'])(
+    'streams when Content-Length is the non-integer form %p',
+    async (header) => {
+      const res = streamZipResponse(header);
+      setFetch(mock().mockResolvedValue(res));
+
+      await download(FAA_DOWNLOAD_CONFIG);
+
+      expect(res.arrayBuffer).not.toHaveBeenCalled();
+    }
+  );
 
   it('throws without retrying when a stream-mode response has no body', async () => {
     const fn = mock().mockResolvedValue({
@@ -673,6 +692,28 @@ describe('download — discover_url + discover_pattern', () => {
     await expect(download(cfg)).rejects.toThrow(/captured no URL/i);
   });
 
+  it('lets the discovery request follow a redirect to the download url origin', async () => {
+    const html = '<a href="latest.ods">latest</a>';
+    const fn = mock<(url: string, init?: RequestInit) => Promise<Response>>();
+    fn.mockResolvedValueOnce(
+      new Response(null, { status: 302, headers: { location: 'https://files.example.test/index' } })
+    );
+    fn.mockResolvedValueOnce(
+      new Response(html, { headers: { 'content-length': String(html.length) } })
+    );
+    fn.mockResolvedValueOnce(new Response('ods', { headers: { 'content-length': '3' } }));
+    setFetch(fn);
+
+    const cfg: DownloadConfig = {
+      ...DISCOVER_CONFIG,
+      url: 'https://files.example.test/old-fallback.ods',
+      discover_pattern: 'href="([^"]+\\.ods)"',
+    };
+    await download(cfg);
+
+    expect(fn.mock.calls[1]?.[0]).toBe('https://files.example.test/index');
+  });
+
   it('resolves a relative URL against the discover_url base', async () => {
     const fetchFn = mockFetchSequence([
       { ok: true, status: 200, statusText: 'OK', body: '<a href="latest.ods">latest</a>' },
@@ -701,11 +742,49 @@ describe('download — discover_url + discover_pattern', () => {
 
     const cfg: DownloadConfig = {
       ...DISCOVER_CONFIG,
+      allowed_origins: ['https://cdn.example.org'],
       discover_pattern: 'href="(https://[^"]+\\.ods)"',
     };
     await download(cfg);
 
     expect(fetchFn.mock.calls[1]?.[0]).toBe('https://cdn.example.org/abs.ods');
+  });
+
+  it('rejects an unapproved discovery origin before downloading', async () => {
+    const fn = mockFetchSequence([
+      {
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+        body: '<a href="https://unapproved.example/abs.ods">file</a>',
+      },
+    ]);
+
+    await expect(
+      download(
+        {
+          ...DISCOVER_CONFIG,
+          discover_pattern: 'href="([^"]+)"',
+        },
+        FAST_RETRY
+      )
+    ).rejects.toThrow('not an approved HTTPS origin');
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+
+  it('checks each redirect destination before following it', async () => {
+    const fn = mock<(url: string, init?: RequestInit) => Promise<Response>>();
+    fn.mockResolvedValueOnce(Response.redirect('https://www.example.test/moved'));
+    fn.mockResolvedValueOnce(Response.redirect('https://unapproved.example/other'));
+    setFetch(fn);
+
+    await expect(download(DISCOVER_CONFIG, FAST_RETRY)).rejects.toThrow(
+      'not an approved HTTPS origin'
+    );
+    expect(fn).toHaveBeenCalledTimes(2);
+    expect(fn.mock.calls[0]?.[0]).toBe('https://www.example.test/register-data');
+    expect(fn.mock.calls[1]?.[0]).toBe('https://www.example.test/moved');
+    expect(fn.mock.calls[0]?.[1]).toMatchObject({ redirect: 'manual' });
   });
 
   it('returns the first matching URL when multiple matches exist', async () => {
@@ -973,7 +1052,7 @@ describe('prime_url cookie priming', () => {
       status: 200,
       statusText: 'OK',
       headers: new Headers(),
-      text: () => Promise.resolve('<a href="https://cdn.example.net/register.csv">download</a>'),
+      body: new Response('<a href="https://cdn.example.net/register.csv">download</a>').body,
     });
     setFetch(fn);
 
@@ -1073,13 +1152,13 @@ describe('ca_file', () => {
       status: 200,
       statusText: 'OK',
       headers: new Headers(),
-      text: () => Promise.resolve('<a href="/register.pdf">register</a>'),
+      body: new Response('<a href="/register.pdf">register</a>').body,
     });
     fn.mockResolvedValueOnce({
       ok: true,
       status: 200,
       statusText: 'OK',
-      headers: new Headers(),
+      headers: new Headers({ 'content-length': '4' }),
       arrayBuffer: () => Promise.resolve(new ArrayBuffer(4)),
     });
     setFetch(fn);
@@ -1119,7 +1198,7 @@ describe('ca_file', () => {
       ok: true,
       status: 200,
       statusText: 'OK',
-      headers: new Headers(),
+      headers: new Headers({ 'content-length': '4' }),
       arrayBuffer: () => Promise.resolve(new ArrayBuffer(4)),
     });
     setFetch(fn);
@@ -1181,5 +1260,383 @@ describe('ca_file', () => {
     } finally {
       unlinkSync(link);
     }
+  });
+});
+
+describe('download — size limits', () => {
+  const FILE_CONFIG: DownloadConfig = {
+    url: 'https://example.com/register.ods',
+    format: 'file',
+    entries: { register: '.' },
+  };
+  const ZIP_CONFIG: DownloadConfig = {
+    url: 'https://example.com/register.zip',
+    format: 'zip',
+    entries: { f: 'f.txt' },
+  };
+  const LIMIT = 64;
+
+  const response = (body: Buffer, contentLength?: number) => {
+    const headers = new Headers();
+    if (contentLength !== undefined) headers.set('content-length', String(contentLength));
+    return {
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+      headers,
+      body: new Response(new Uint8Array(body)).body,
+      arrayBuffer: mock(() => Promise.resolve(new Uint8Array(body).buffer)),
+    };
+  };
+
+  // Deflate collapses a repeated byte to a few bytes, so the wire stays under LIMIT while the
+  // inflated entry does not.
+  const bomb = (inflated: number): Buffer => {
+    const data = Buffer.alloc(inflated, 0x61);
+    const deflated = deflateRawSync(data);
+    const name = Buffer.from('f.txt');
+    const crc = crc32(data);
+
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(8, 8);
+    local.writeUInt32LE(crc, 14);
+    local.writeUInt32LE(deflated.byteLength, 18);
+    local.writeUInt32LE(data.byteLength, 22);
+    local.writeUInt16LE(name.byteLength, 26);
+    const localBlock = Buffer.concat([local, name, deflated]);
+
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt16LE(8, 10);
+    central.writeUInt32LE(crc, 16);
+    central.writeUInt32LE(deflated.byteLength, 20);
+    central.writeUInt32LE(data.byteLength, 24);
+    central.writeUInt16LE(name.byteLength, 28);
+    const centralBlock = Buffer.concat([central, name]);
+
+    const eocd = Buffer.alloc(22);
+    eocd.writeUInt32LE(0x06054b50, 0);
+    eocd.writeUInt16LE(1, 8);
+    eocd.writeUInt16LE(1, 10);
+    eocd.writeUInt32LE(centralBlock.byteLength, 12);
+    eocd.writeUInt32LE(localBlock.byteLength, 16);
+    return Buffer.concat([localBlock, centralBlock, eocd]);
+  };
+
+  // Stored entries, CRCs correct, so only the size and name rules under test can reject it.
+  const storedZip = (parts: { name: string; data: Buffer }[]): Buffer => {
+    const locals: Buffer[] = [];
+    const centrals: Buffer[] = [];
+    let offset = 0;
+    for (const { name, data } of parts) {
+      const nameBuf = Buffer.from(name);
+      const crc = crc32(data);
+      const local = Buffer.alloc(30);
+      local.writeUInt32LE(0x04034b50, 0);
+      local.writeUInt16LE(20, 4);
+      local.writeUInt32LE(crc, 14);
+      local.writeUInt32LE(data.byteLength, 18);
+      local.writeUInt32LE(data.byteLength, 22);
+      local.writeUInt16LE(nameBuf.byteLength, 26);
+      const block = Buffer.concat([local, nameBuf, data]);
+      const central = Buffer.alloc(46);
+      central.writeUInt32LE(0x02014b50, 0);
+      central.writeUInt16LE(20, 4);
+      central.writeUInt16LE(20, 6);
+      central.writeUInt32LE(crc, 16);
+      central.writeUInt32LE(data.byteLength, 20);
+      central.writeUInt32LE(data.byteLength, 24);
+      central.writeUInt16LE(nameBuf.byteLength, 28);
+      central.writeUInt32LE(offset, 42);
+      locals.push(block);
+      centrals.push(Buffer.concat([central, nameBuf]));
+      offset += block.byteLength;
+    }
+    const centralBlock = Buffer.concat(centrals);
+    const eocd = Buffer.alloc(22);
+    eocd.writeUInt32LE(0x06054b50, 0);
+    eocd.writeUInt16LE(parts.length, 8);
+    eocd.writeUInt16LE(parts.length, 10);
+    eocd.writeUInt32LE(centralBlock.byteLength, 12);
+    eocd.writeUInt32LE(offset, 16);
+    return Buffer.concat([...locals, centralBlock, eocd]);
+  };
+
+  const fetchOnce = (res: unknown) => {
+    const fn = mock(() => Promise.resolve(res));
+    setFetch(fn);
+    return fn;
+  };
+
+  it('accepts a file exactly at the limit', async () => {
+    const body = Buffer.alloc(LIMIT, 1);
+    fetchOnce(response(body, LIMIT));
+
+    const files = await download(FILE_CONFIG, FAST_RETRY, LIMIT);
+
+    expect(files.get('register')!.byteLength).toBe(LIMIT);
+  });
+
+  it('rejects a file whose declared size exceeds the limit without retrying', async () => {
+    const res = response(Buffer.alloc(LIMIT + 1, 1), LIMIT + 1);
+    const fn = fetchOnce(res);
+
+    await expect(download(FILE_CONFIG, FAST_RETRY, LIMIT)).rejects.toThrow(/download limit/);
+    expect(fn).toHaveBeenCalledTimes(1);
+    expect(res.arrayBuffer).not.toHaveBeenCalled();
+  });
+
+  it('rejects a file with no declared size once the body passes the limit', async () => {
+    const fn = fetchOnce(response(Buffer.alloc(LIMIT * 4, 1)));
+
+    await expect(download(FILE_CONFIG, FAST_RETRY, LIMIT)).rejects.toThrow(/download limit/);
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+
+  it('accepts an undeclared file body that stays within the limit', async () => {
+    fetchOnce(response(Buffer.alloc(LIMIT, 1)));
+
+    const files = await download(FILE_CONFIG, FAST_RETRY, LIMIT);
+
+    expect(files.get('register')!.byteLength).toBe(LIMIT);
+  });
+
+  it('rejects an oversized ZIP in buffer mode without retrying', async () => {
+    const zip = buildStoredZip('f.txt', Buffer.alloc(LIMIT * 2, 1), 0);
+    const fn = fetchOnce(response(zip, zip.byteLength));
+
+    await expect(download(ZIP_CONFIG, FAST_RETRY, LIMIT)).rejects.toThrow(/download limit/);
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects a streamed ZIP once the wire passes the limit', async () => {
+    const zip = buildStoredZip('f.txt', Buffer.alloc(LIMIT * 2, 1), 0);
+    const fn = fetchOnce(response(zip));
+
+    await expect(download(ZIP_CONFIG, FAST_RETRY, LIMIT)).rejects.toThrow(/download limit/);
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects an entry that inflates past the limit in buffer mode', async () => {
+    const zip = bomb(LIMIT * 100);
+    expect(zip.byteLength).toBeLessThan(LIMIT * 4);
+    const fn = fetchOnce(response(zip, zip.byteLength));
+
+    await expect(download(ZIP_CONFIG, FAST_RETRY, LIMIT * 4)).rejects.toThrow(
+      /ZIP entry "f\.txt".*download limit/
+    );
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects an entry that inflates past the limit in stream mode', async () => {
+    const zip = bomb(LIMIT * 100);
+    const fn = fetchOnce(response(zip));
+
+    await expect(download(ZIP_CONFIG, FAST_RETRY, LIMIT * 4)).rejects.toThrow(
+      /ZIP entry "f\.txt".*download limit/
+    );
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not trust a Content-Length on a content-encoded body', async () => {
+    const res = response(Buffer.alloc(LIMIT * 4, 1), 8);
+    res.headers.set('content-encoding', 'gzip');
+    const fn = fetchOnce(res);
+
+    await expect(download(FILE_CONFIG, FAST_RETRY, LIMIT)).rejects.toThrow(/download limit/);
+    expect(fn).toHaveBeenCalledTimes(1);
+    expect(res.arrayBuffer).not.toHaveBeenCalled();
+  });
+
+  it('throws without retrying when the response has no body to count', async () => {
+    const res = { ...response(Buffer.alloc(1)), body: null };
+    const fn = fetchOnce(res);
+
+    await expect(download(FILE_CONFIG, FAST_RETRY, LIMIT)).rejects.toThrow(/no body/);
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+
+  it('cancels the body of a failed response before throwing', async () => {
+    const cancel = mock(() => Promise.resolve());
+    const fn = fetchOnce({
+      ok: false,
+      status: 404,
+      statusText: 'Not Found',
+      headers: new Headers(),
+      body: { cancel },
+    });
+
+    await expect(download(FILE_CONFIG, FAST_RETRY, LIMIT)).rejects.toThrow(/404/);
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+
+  const TWO_ENTRIES: DownloadConfig = {
+    ...ZIP_CONFIG,
+    entries: { a: 'a.txt', b: 'b.txt' },
+  };
+  const half = Buffer.alloc(40, 0x61);
+
+  it.each([
+    ['buffer', true],
+    ['stream', false],
+  ])('shares one inflated budget across entries in %s mode', async (_mode, declared) => {
+    const zip = storedZip([
+      { name: 'a.txt', data: half },
+      { name: 'b.txt', data: half },
+    ]);
+    const fn = fetchOnce(response(zip, declared ? zip.byteLength : undefined));
+
+    await expect(download(TWO_ENTRIES, FAST_RETRY, 100)).rejects.toThrow(/download limit/);
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['buffer', true],
+    ['stream', false],
+  ])('accepts entries that fit the shared budget in %s mode', async (_mode, declared) => {
+    const zip = storedZip([
+      { name: 'a.txt', data: half },
+      { name: 'b.txt', data: half },
+    ]);
+    fetchOnce(response(zip, declared ? zip.byteLength : undefined));
+
+    const files = await download(TWO_ENTRIES, FAST_RETRY, 1000);
+
+    expect(files.get('a')!.byteLength + files.get('b')!.byteLength).toBe(80);
+  });
+
+  it.each([
+    ['buffer', true],
+    ['stream', false],
+  ])('rejects an archive listing a wanted name twice in %s mode', async (_mode, declared) => {
+    const zip = storedZip([
+      { name: 'f.txt', data: half },
+      { name: 'f.txt', data: half },
+    ]);
+    const fn = fetchOnce(response(zip, declared ? zip.byteLength : undefined));
+
+    await expect(download(ZIP_CONFIG, FAST_RETRY, 1000)).rejects.toThrow(/more than once/);
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+
+  it('accepts an entry that inflates to exactly the limit', async () => {
+    const zip = bomb(LIMIT);
+    fetchOnce(response(zip, zip.byteLength));
+
+    const files = await download(ZIP_CONFIG, FAST_RETRY, LIMIT * 4);
+
+    expect(files.get('f')!.byteLength).toBe(LIMIT);
+  });
+});
+
+describe('download — redirects', () => {
+  const REG: DownloadConfig = {
+    url: 'https://registry.example/file.ods',
+    format: 'file',
+    entries: { register: '.' },
+    allowed_origins: ['https://cdn.example'],
+  };
+  const move = (status: number, location: string) =>
+    new Response(null, { status, headers: { location } });
+  const body = () => new Response('ok', { headers: { 'content-length': '2' } });
+  const sequence = (...responses: Response[]) => {
+    const fn = mock<(url: string, init?: RequestInit) => Promise<Response>>();
+    for (const r of responses) fn.mockResolvedValueOnce(r);
+    setFetch(fn);
+    return fn;
+  };
+
+  it('follows an approved absolute redirect and a relative one', async () => {
+    const fn = sequence(move(302, 'https://cdn.example/a'), move(301, '/b'), body());
+
+    const files = await download(REG, FAST_RETRY);
+
+    expect(files.get('register')!.toString()).toBe('ok');
+    expect(fn.mock.calls.map((c) => c[0])).toEqual([
+      'https://registry.example/file.ods',
+      'https://cdn.example/a',
+      'https://cdn.example/b',
+    ]);
+  });
+
+  it('refuses a redirect that downgrades to http', async () => {
+    const fn = sequence(move(302, 'http://registry.example/file.ods'));
+
+    await expect(download(REG, FAST_RETRY)).rejects.toThrow('not an approved HTTPS origin');
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses a redirect to a URL carrying credentials', async () => {
+    sequence(move(302, 'https://user:pw@cdn.example/a'));
+
+    await expect(download(REG, FAST_RETRY)).rejects.toThrow('not an approved HTTPS origin');
+  });
+
+  it('fails without retrying on a malformed Location', async () => {
+    const fn = sequence(move(302, 'https://[bad'));
+
+    await expect(download(REG, FAST_RETRY)).rejects.toThrow('not an approved HTTPS origin');
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops a redirect loop without retrying', async () => {
+    const fn = mock(() => Promise.resolve(move(302, '/again')));
+    setFetch(fn);
+
+    await expect(download(REG, FAST_RETRY)).rejects.toThrow('Too many registry redirects');
+    expect(fn).toHaveBeenCalledTimes(21);
+  });
+
+  it('refuses to carry a custom key header to another origin', async () => {
+    const fn = sequence(move(302, 'https://cdn.example/a'));
+
+    await expect(download({ ...REG, headers: { 'X-Api-Key': 'k' } }, FAST_RETRY)).rejects.toThrow(
+      'across origins'
+    );
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+
+  it('carries a benign header across origins', async () => {
+    const fn = sequence(move(302, 'https://cdn.example/a'), body());
+
+    await download({ ...REG, headers: { 'User-Agent': 'mbf' } }, FAST_RETRY);
+
+    expect(new Headers(fn.mock.calls[1]?.[1]?.headers).get('user-agent')).toBe('mbf');
+  });
+
+  it('refuses to carry credentials to another origin', async () => {
+    const fn = sequence(move(302, 'https://cdn.example/a'));
+
+    await expect(
+      download({ ...REG, headers: { Authorization: 'Bearer x' } }, FAST_RETRY)
+    ).rejects.toThrow('across origins');
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([301, 302, 303])('turns a POST into a bodiless GET on %i', async (status) => {
+    const fn = sequence(move(status, '/next'), body());
+
+    await download({ ...REG, method: 'POST', body: { q: 1 } }, FAST_RETRY);
+
+    expect(fn.mock.calls[0]?.[1]).toMatchObject({ method: 'POST' });
+    const hop = fn.mock.calls[1]?.[1];
+    expect(hop?.method).toBe('GET');
+    expect(hop?.body).toBeUndefined();
+    expect(new Headers(hop?.headers).has('content-type')).toBe(false);
+  });
+
+  it.each([307, 308])('keeps the POST and its body on %i', async (status) => {
+    const fn = sequence(move(status, '/next'), body());
+
+    await download({ ...REG, method: 'POST', body: { q: 1 } }, FAST_RETRY);
+
+    const hop = fn.mock.calls[1]?.[1];
+    expect(hop?.method).toBe('POST');
+    expect(hop?.body).toBe('{"q":1}');
   });
 });

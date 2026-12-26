@@ -53,8 +53,6 @@ export interface ParseSpreadsheetOptions extends BaseSpreadsheetOptions {
   format: HucreFormat;
 }
 
-export type ParseXlsOptions = BaseSpreadsheetOptions;
-
 // Headers are trimmed when inferred: registry CSVs (FAA) ship names with trailing whitespace that
 // silently breaks every per-field lookup.
 //
@@ -187,8 +185,7 @@ const flattenRecord = (record: unknown): Row => {
       return;
     }
     if (typeof value === 'string') row[prefix] = value;
-    else if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint')
-      row[prefix] = String(value);
+    else if (typeof value === 'number' || typeof value === 'boolean') row[prefix] = String(value);
   };
   walk(record, '');
   return row;
@@ -231,7 +228,7 @@ const sheetToRows = (sheet: XLSX.WorkSheet, options: BaseSpreadsheetOptions): Ro
 };
 
 // Cells read raw: numeric serials kept, dates deferred to transforms.
-export function parseXls(buf: Buffer, options: ParseXlsOptions): Promise<Row[]> {
+export function parseXls(buf: Buffer, options: BaseSpreadsheetOptions): Promise<Row[]> {
   return Promise.try(() => {
     const wb = XLSX.read(buf, { type: 'buffer' });
     return sheetToRows(wb.Sheets[pickXlsSheet(wb.SheetNames, options.sheet)], options);
@@ -392,6 +389,12 @@ const resolveHeadersAndData = (
 };
 
 const headersToRow = (headers: string[], cells: string[]): Row => {
+  // A populated cell past the last header would be dropped unmapped; fail so a widened register
+  // surfaces instead of shipping without that column.
+  if (cells.slice(headers.length).some((cell) => cell.trim() !== ''))
+    throw new Error(
+      `Row has ${cells.length} cells but only ${headers.length} columns are declared`
+    );
   const row: Row = {};
   for (let i = 0; i < headers.length; i++) {
     const header = headers[i];

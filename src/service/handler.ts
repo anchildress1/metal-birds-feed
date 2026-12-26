@@ -2,6 +2,7 @@
 // (src/service/server.ts) so it typechecks, lints, and is unit-tested in the main Bun suite. The
 // server injects a SQLite-backed RunQuery and the rate-limit CheckLimit; the decisions live here.
 
+import { createHash, timingSafeEqual } from 'node:crypto';
 import type { FeedRow } from '../feed-row.js';
 import { registrationKey, REGISTRATION_KEY_RE } from '../registration.js';
 import { attributionFor } from './attributions.js';
@@ -43,23 +44,15 @@ export class HttpError extends Error {
   }
 }
 
-// Length-independent compare over the full string so a valid-vs-invalid token can't be
-// distinguished by response timing. The length check leaks only the token length, which is fixed
-// and not itself the secret.
-const timingSafeEqual = (a: string, b: string): boolean => {
-  if (a.length !== b.length) return false;
-  let mismatch = 0;
-  // Indices are always in range (equal lengths, i < length), so codePointAt never returns
-  // undefined; the ?? 0 only satisfies the type.
-  for (let i = 0; i < a.length; i++) mismatch |= (a.codePointAt(i) ?? 0) ^ (b.codePointAt(i) ?? 0);
-  return mismatch === 0;
-};
+// Hashing first gives equal-length inputs, so the compare is constant-time and the token length
+// is not observable either.
+const digest = (value: string): Buffer => createHash('sha256').update(value).digest();
 
 // Single-consumer private endpoint: a shared UUID bearer secret is the whole gate. A missing
 // server-side token is a 500 (misconfiguration), never an open door.
 export const authorize = (header: string | null, token: string | undefined): void => {
   if (!token) throw new HttpError(500, 'server misconfigured');
-  if (header === null || !timingSafeEqual(header, `Bearer ${token}`))
+  if (header === null || !timingSafeEqual(digest(header), digest(`Bearer ${token}`)))
     throw new HttpError(401, 'unauthorized');
 };
 
@@ -145,7 +138,7 @@ const handleFeed = async (
   // the shared budget out from under the legitimate consumer.
   authorize(authHeader, token);
   // `/feed` keys on icao_hex and is the ADS-B path; `/feed/registration` keys on the normalized
-  // mark and reaches the nine sources that publish no hex. Both are batched exact point lookups —
+  // mark and reaches the sources that publish no hex. Both are batched exact point lookups —
   // neither exposes an attribute query, filter, or list surface.
   if (path !== '/feed' && path !== '/feed/registration') throw new HttpError(404, 'not found');
   if (method !== 'POST') throw new HttpError(405, 'method not allowed');

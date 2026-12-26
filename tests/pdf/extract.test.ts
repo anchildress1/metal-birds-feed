@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { PDFDocument } from 'pdf-lib';
 import { z } from 'zod';
 import { loadSourceConfig } from '../../src/config/loader.js';
-import { DEFAULT_REQUESTS_PER_MINUTE } from '../../src/localize/gemini-client.js';
+import { DEFAULT_REQUESTS_PER_MINUTE } from '../../src/gemini.js';
 import type { PdfExtraction } from '../../src/pdf/extract.js';
 import { recordedTableRows } from './recorded-extraction.js';
 
@@ -663,6 +663,20 @@ describe('extractPdfRows extraction cache', () => {
       logSpy.mockRestore();
     }
     expect(write.mock.calls).toEqual([[stored], [stored]]);
+  });
+
+  it('skips the end-of-run rewrite when a later write repaired the failed one', async () => {
+    const stored = await storedForMv();
+    const { cache, write } = cacheOf(null);
+    write.mockRejectedValueOnce(new Error('PUT 500'));
+    const logSpy = spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      await extractPdfRows(MV_PDF, { ...options, cache });
+    } finally {
+      logSpy.mockRestore();
+    }
+    expect(write).toHaveBeenCalledTimes(2);
+    expect(write.mock.calls.at(-1)).toEqual([stored]);
   });
 
   it('lands each cache write after the one before it, the end-of-run rewrite last', async () => {

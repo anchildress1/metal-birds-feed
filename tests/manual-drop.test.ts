@@ -50,7 +50,6 @@ const MANUAL: SourceConfig = {
   format: 'pdf',
   joins: [],
   source_id: 'REG',
-  registration: 'REG',
   mapping: {},
 };
 
@@ -306,8 +305,8 @@ describe('ingest', () => {
     expect(mockMapRows).not.toHaveBeenCalled();
   });
 
-  it('rejects a traversal-bearing source id before loading anything', async () => {
-    await expect(ingest('../faa', FILE, false)).rejects.toThrow(/traversal/);
+  it('rejects a malformed source id before loading anything', async () => {
+    await expect(ingest('../faa', FILE, false)).rejects.toThrow(/Invalid source id/);
     expect(mockLoadSourceConfig).not.toHaveBeenCalled();
   });
 

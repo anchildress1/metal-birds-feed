@@ -41,7 +41,6 @@ columns:
 # this edition. The mark is the only key, so a reissued mark cannot be told from its predecessor.
 source_id: mark
 source_id_transform: lk_caasl_registration
-registration: mark
 
 mapping:
   registration:

@@ -2,8 +2,13 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 
 // Explicit, not derived from Aircraft: idera_authorised_party is a string field and never a candidate.
-export type TranslatableField =
-  'cancellation_reason' | 'airworthiness_class' | 'lien_status' | 'operational_classes';
+export const TRANSLATABLE_FIELDS = [
+  'cancellation_reason',
+  'airworthiness_class',
+  'lien_status',
+  'operational_classes',
+] as const;
+export type TranslatableField = (typeof TRANSLATABLE_FIELDS)[number];
 
 // Non-empty: the primary field falls back with `?? text`, which an empty string passes through,
 // blanking a populated value.

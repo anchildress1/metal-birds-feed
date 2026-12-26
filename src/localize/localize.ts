@@ -1,4 +1,5 @@
 import type { Aircraft } from '../schema.js';
+import type { SourceConfig } from '../types/config.js';
 import type { R2ArtifactWriter } from '../writer.js';
 import { readPositiveIntegerEnv, requireEnv } from '../env.js';
 import {
@@ -11,7 +12,8 @@ import {
   type TranslationEntries,
   type TranslationFailures,
 } from './cache.js';
-import { translateBatch, isGeminiAuthError, DEFAULT_REQUESTS_PER_MINUTE } from './gemini-client.js';
+import { translateBatch } from './gemini-client.js';
+import { isGeminiAuthError, DEFAULT_REQUESTS_PER_MINUTE } from '../gemini.js';
 import { log, errorMessage } from '../logger.js';
 
 // operational_classes is translated too, as an array with one cache entry per element.
@@ -22,14 +24,6 @@ const TRANSLATABLE_SCALAR_FIELDS = [
   'lien_status',
 ] as const satisfies readonly TranslatableField[];
 
-// Fields already rendered in English by deterministic source mappings. Guard both collection and
-// application: a cache entry written before an exclusion existed must not overwrite the mapping.
-const FIELD_EXCLUDED_FOR_SOURCE = new Map<string, ReadonlySet<TranslatableField>>([
-  ['cl-dgac', new Set(['operational_classes'])],
-  ['es-aesa', new Set(['airworthiness_class'])],
-  ['no-caa', new Set(['operational_classes'])],
-]);
-
 // Below this share of a chunk's requested items coming back, the response reads as truncated rather
 // than as the model rejecting individual strings — so no item is charged an attempt.
 const MIN_CHUNK_RETURN_RATIO = 0.5;
@@ -38,8 +32,12 @@ const MIN_CHUNK_RETURN_RATIO = 0.5;
 // in one refresh is a defect, not a publication.
 const MIN_RETAIN_RATIO = 0.5;
 
-const isFieldExcluded = (sourceId: string, field: TranslatableField): boolean =>
-  FIELD_EXCLUDED_FOR_SOURCE.get(sourceId)?.has(field) ?? false;
+// Guards collection and application alike: a cache entry written before an exclusion existed must
+// not overwrite the mapping.
+const isFieldExcluded = (source: LocalizeSource, field: TranslatableField): boolean =>
+  source.untranslated_fields?.includes(field) ?? false;
+
+export type LocalizeSource = Pick<SourceConfig, 'id' | 'language' | 'untranslated_fields'>;
 
 export interface LocalizationStats {
   candidates: number;
@@ -52,16 +50,16 @@ type Candidate = { field: TranslatableField; text: string };
 
 const collectCandidates = (
   records: Map<string, Aircraft>,
-  sourceId: string
+  source: LocalizeSource
 ): Map<string, Candidate> => {
   const candidates = new Map<string, Candidate>();
   for (const record of records.values()) {
     for (const field of TRANSLATABLE_SCALAR_FIELDS) {
       const text = record[field];
-      if (text !== null && !isFieldExcluded(sourceId, field))
+      if (text !== null && !isFieldExcluded(source, field))
         candidates.set(hashTranslatable(field, text), { field, text });
     }
-    if (!isFieldExcluded(sourceId, 'operational_classes'))
+    if (!isFieldExcluded(source, 'operational_classes'))
       for (const text of record.operational_classes) {
         candidates.set(hashTranslatable('operational_classes', text), {
           field: 'operational_classes',
@@ -118,8 +116,6 @@ interface ResolvedTranslations {
   stats: { cache_hits: number; translated: number; failed: number };
 }
 
-// Persists on any success, not `failed === 0`: a partial batch's successes must not be re-billed.
-// Throws only via requireEnv('GEMINI_API_KEY'); every other failure degrades.
 // Reports whether the cache read worked: an empty cache from a failed read would make the delta the
 // whole source and bill for it.
 const readCache = async (
@@ -151,6 +147,8 @@ const persistCache = async (
   }
 };
 
+// Persists on any success, not `failed === 0`: a partial batch's successes must not be re-billed.
+// Throws only via requireEnv('GEMINI_API_KEY') and a rejected key; every other failure degrades.
 const resolveTranslations = async (
   candidates: Map<string, Candidate>,
   sourceId: string,
@@ -313,16 +311,16 @@ const resolveTranslations = async (
 const applyTranslations = (
   records: Map<string, Aircraft>,
   cache: TranslationCache,
-  sourceId: string
+  source: LocalizeSource
 ): Map<string, Aircraft> => {
   const localized = new Map<string, Aircraft>();
   for (const [id, record] of records) {
     const translateScalar = (field: TranslatableField, text: string | null): string | null => {
-      if (text === null || isFieldExcluded(sourceId, field)) return text;
+      if (text === null || isFieldExcluded(source, field)) return text;
       return cache.entries[hashTranslatable(field, text)] ?? text;
     };
     const translateArray = (values: string[]): string[] =>
-      isFieldExcluded(sourceId, 'operational_classes')
+      isFieldExcluded(source, 'operational_classes')
         ? values
         : values.map((v) => cache.entries[hashTranslatable('operational_classes', v)] ?? v);
 
@@ -339,8 +337,7 @@ const applyTranslations = (
 
 export const localizeRecords = async (
   records: Map<string, Aircraft>,
-  sourceId: string,
-  language: string,
+  source: LocalizeSource,
   writer: R2ArtifactWriter,
   dryRun = false,
   // Pruning is destructive and irreversible for this run's cache; the caller owns the judgement of
@@ -350,25 +347,25 @@ export const localizeRecords = async (
   // An English register has nothing to translate, and asking for one anyway is actively harmful:
   // the model rewords curated labels (tc-ca's "Certificate of Airworthiness") and invents meaning
   // for bare codes (faa's "1", "4"), overwriting the canonical field in the artifact and the feed.
-  if (language === 'en') {
+  if (source.language === 'en') {
     return { records, stats: { candidates: 0, cache_hits: 0, translated: 0, failed: 0 } };
   }
 
-  const candidates = collectCandidates(records, sourceId);
+  const candidates = collectCandidates(records, source);
   if (candidates.size === 0) {
     return { records, stats: { candidates: 0, cache_hits: 0, translated: 0, failed: 0 } };
   }
 
   const { cache, stats } = await resolveTranslations(
     candidates,
-    sourceId,
+    source.id,
     writer,
     dryRun,
     allowPrune
   );
 
   return {
-    records: applyTranslations(records, cache, sourceId),
+    records: applyTranslations(records, cache, source),
     stats: { candidates: candidates.size, ...stats },
   };
 };

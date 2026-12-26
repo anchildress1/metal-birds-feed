@@ -1,4 +1,5 @@
-import { resolve, sep } from 'node:path';
+import { realpathSync } from 'node:fs';
+import { isAbsolute, relative, resolve, sep } from 'node:path';
 
 // Strength is entropy, not shape: policing the format would reject good secrets. Fail at startup
 // only on an absent or trivially short token.
@@ -35,6 +36,14 @@ const databasePath = (input: string | undefined, root: string): string => {
   if (path === sandboxRoot || !path.startsWith(`${sandboxRoot}${sep}`))
     throw new Error('MBF_FEED_DB_PATH must stay within the service root');
   return path;
+};
+
+export const resolveDatabaseFile = (path: string, root = process.cwd()): string => {
+  const resolvedPath = realpathSync(path);
+  const rel = relative(realpathSync(root), resolvedPath);
+  if (rel === '' || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel))
+    throw new Error('MBF_FEED_DB_PATH must stay within the service root');
+  return resolvedPath;
 };
 
 export const loadServiceConfig = (

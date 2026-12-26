@@ -91,6 +91,8 @@ describe('applyScalar', () => {
     it('returns null for zero speed', () =>
       expect(applyScalar('mph_to_ktas_or_null', '0')).toBeNull());
     it('returns null for empty', () => expect(applyScalar('mph_to_ktas_or_null', '')).toBeNull());
+    it('returns null for a unit-suffixed cell rather than reading its prefix', () =>
+      expect(applyScalar('mph_to_ktas_or_null', '180 mph')).toBeNull());
     it('returns null for negative', () =>
       expect(applyScalar('mph_to_ktas_or_null', '-10')).toBeNull());
     it('rounds to one decimal', () =>
@@ -196,8 +198,44 @@ describe('applyScalar', () => {
       expect(applyScalar('iso_date_only_or_null', 'never')).toBeNull());
     it('returns null for an impossible calendar date', () =>
       expect(applyScalar('iso_date_only_or_null', '2026-02-30T00:00:00Z')).toBeNull());
-    it('returns null for a date-shaped value with garbage tail', () =>
+    it('returns null for an impossible month and day', () =>
       expect(applyScalar('iso_date_only_or_null', '2020-13-40T00:00:00Z')).toBeNull());
+    it.each([
+      '2016-02-09garbage',
+      '2016-02-0912',
+      '2016-02-09x',
+      '2016-02-09Tgarbage',
+      '2016-02-09 12junk',
+      '2016-02-09T',
+      '2016-02-09T05:00:00Zjunk',
+    ])('returns null for a valid date followed by %p', (v) => {
+      expect(applyScalar('iso_date_only_or_null', v)).toBeNull();
+      expect(applyScalar('iso_year_or_null', v)).toBeNull();
+    });
+    it.each([
+      '2016-02-09',
+      '2016-02-09T05:00:00.000Z',
+      '2016-02-09 05:00:00',
+      '2016-02-09T05:00',
+      '2016-02-09T05:00:00+02:00',
+    ])('keeps the calendar date of %p', (v) =>
+      expect(applyScalar('iso_date_only_or_null', v)).toBe('2016-02-09')
+    );
+  });
+
+  describe('numeric transforms reject non-decimal forms', () => {
+    it.each(['0x10', '0b11', 'Infinity', '1,800', '2x'] as const)('int_or_null rejects %p', (v) =>
+      expect(applyScalar('int_or_null', v)).toBeNull()
+    );
+    it.each(['0x10', 'NaN'] as const)('float_or_null rejects %p', (v) =>
+      expect(applyScalar('float_or_null', v)).toBeNull()
+    );
+    it('excel_serial_year_or_null rejects hex', () =>
+      expect(applyScalar('excel_serial_year_or_null', '0x10')).toBeNull());
+    it('mph_to_ktas_or_null rejects hex', () =>
+      expect(applyScalar('mph_to_ktas_or_null', '0x64')).toBeNull());
+    it('float_or_null keeps a leading-dot decimal', () =>
+      expect(applyScalar('float_or_null', '.5')).toBe('0.5'));
   });
 
   describe('nl_ilt_registration_or_null', () => {
@@ -352,6 +390,8 @@ describe('applyCompound', () => {
   describe('tc_airframe', () => {
     it('maps Aeroplane + 1 engine to fixed-wing-single-engine', () =>
       expect(applyCompound('tc_airframe', ['Aeroplane', '1'])).toBe('fixed-wing-single-engine'));
+    it('returns null for an engine count with trailing text', () =>
+      expect(applyCompound('tc_airframe', ['Aeroplane', '2x'])).toBeNull());
     it('maps Aeroplane + 2 engines to fixed-wing-multi-engine', () =>
       expect(applyCompound('tc_airframe', ['Aeroplane', '2'])).toBe('fixed-wing-multi-engine'));
     it('maps Aeroplane + 4 engines to fixed-wing-multi-engine', () =>
@@ -1131,6 +1171,11 @@ describe('hr_ccaa_registration', () => {
 
 describe('hr_ccaa_owner_country', () => {
   const run = (v: string): string | null => applyScalar('hr_ccaa_owner_country', v);
+
+  it.each(['constructor', 'toString', '__proto__'])(
+    'returns null for the Object.prototype member %s',
+    (v) => expect(run(`Zagreb, ${v}`)).toBeNull()
+  );
 
   it.each([
     ['Ireland', 'IE'],

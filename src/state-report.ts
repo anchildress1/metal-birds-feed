@@ -2,7 +2,7 @@ import { resolve } from 'node:path';
 import { daysSinceChange, isOverdue, stalenessThresholdDays, type SourceState } from './cadence.js';
 import { loadSourceConfig } from './config/loader.js';
 import { log } from './logger.js';
-import { r2ConfigFromEnv, validateSourceId } from './pipeline.js';
+import { r2ConfigFromEnv, validateSourceId } from './env.js';
 import type { SourceConfig } from './types/config.js';
 import { R2ArtifactWriter } from './writer.js';
 
@@ -41,9 +41,9 @@ export const reportSourceState = async (
   deps: Partial<StateReportDeps> = {}
 ): Promise<StateReport> => {
   const { readState, loadConfig, now } = { ...defaults(), ...deps };
-  validateSourceId(source);
   if (source === '')
     throw new Error('usage: make state SOURCE=<id>, or set REFRESH_SOURCE in .env');
+  validateSourceId(source);
   const config = loadConfig(source);
   const threshold = stalenessThresholdDays(config) ?? null;
   const state = await readState(source);

@@ -33,7 +33,6 @@ const DUPLICATE_JOIN_CONFIG: SourceConfig = {
   format: 'csv',
   joins: [{ name: 'j', file: 'jf', key: 'K', on: 'ID' }],
   source_id: 'ID',
-  registration: 'REG',
   mapping: {
     registration: { field: 'REG' },
     manufacturer: { field: 'j.EXTRA', transform: 'trim_or_null' },
@@ -944,7 +943,6 @@ describe('engine — negative and edge cases', () => {
       format: 'csv',
       joins: [],
       source_id: 'ID',
-      registration: 'REG',
       mapping: {
         registration: { field: 'REG' },
         'owner.kind': { field: 'KIND', lookup: { individual: 'individual' }, default: null },
@@ -967,6 +965,35 @@ describe('engine — negative and edge cases', () => {
     }
   });
 
+  it('maps a blank cell to null before the lookup, not to its default', async () => {
+    const config: SourceConfig = {
+      id: 'synthetic-blank-lookup',
+      label: 'synthetic',
+      country: 'US',
+      language: 'en',
+      encoding: 'utf8',
+      download: { url: 'https://example.com/x.zip', format: 'zip', entries: { primary: 'p.csv' } },
+      primary: 'primary',
+      delimiter: ',',
+      trim_all: true,
+      format: 'csv',
+      joins: [],
+      source_id: 'ID',
+      mapping: {
+        registration: { field: 'REG' },
+        'owner.kind': {
+          field: 'KIND',
+          lookup: { individual: 'individual' },
+          default: 'corporation',
+        },
+      },
+    };
+    const files = new Map([['primary', Buffer.from('ID,REG,KIND\n1,N1,\n2,N2,mystery\n', 'utf8')]]);
+    const { records } = await mapRows(config, files);
+    expect(records.get('1')?.owner.kind).toBeNull();
+    expect(records.get('2')?.owner.kind).toBe('corporation');
+  });
+
   it('fails the run when a declared join matches zero rows', async () => {
     const config: SourceConfig = {
       id: 'synthetic-join-miss',
@@ -981,7 +1008,6 @@ describe('engine — negative and edge cases', () => {
       format: 'csv',
       joins: [{ name: 'j', file: 'jf', key: 'K', on: 'ID' }],
       source_id: 'ID',
-      registration: 'REG',
       mapping: { registration: { field: 'REG' } },
     };
     // Total miss = key drift (e.g. FAA renames the ACFTREF key column). All joined fields are
@@ -1007,7 +1033,6 @@ describe('engine — negative and edge cases', () => {
       format: 'csv',
       joins: [{ name: 'j', file: 'jf', key: 'K', on: 'ID' }],
       source_id: 'ID',
-      registration: 'REG',
       mapping: {
         registration: { field: 'REG' },
         manufacturer: { field: 'j.EXTRA', transform: 'trim_or_null' },
@@ -1169,7 +1194,6 @@ describe('engine — negative and edge cases', () => {
       format: 'csv',
       joins: [{ name: 'j', file: 'jf', key: 'K', on: 'ID' }],
       source_id: 'ID',
-      registration: 'REG',
       mapping: { registration: { field: 'REG' } },
     };
     // Zero-record refusal lives in the writer; mapping itself must not misreport an empty
@@ -1196,7 +1220,6 @@ describe('engine — negative and edge cases', () => {
       format: 'csv',
       joins: [],
       source_id: 'ID',
-      registration: 'REG',
       mapping: { registration: { field: 'REG' } },
     };
     // A renamed/broken registration mapping nulls every mark; row count and content hash both
@@ -1221,7 +1244,6 @@ describe('engine — negative and edge cases', () => {
       format: 'csv',
       joins: [],
       source_id: 'ID',
-      registration: 'REG',
       mapping: { registration: { field: 'REG' } },
     };
     const files = new Map([['primary', Buffer.from('ID,REG\n1,"   "\n', 'utf8')]]);
@@ -1244,7 +1266,6 @@ describe('engine — negative and edge cases', () => {
       format: 'csv',
       joins: [],
       source_id: 'ID',
-      registration: 'REG',
       mapping: { 'owner.name': { field: 'REG' } },
     };
     const files = new Map([['primary', Buffer.from('ID,REG\n1,N1\n', 'utf8')]]);
@@ -1268,7 +1289,6 @@ describe('engine — negative and edge cases', () => {
       format: 'csv',
       joins: [],
       source_id: 'ID',
-      registration: 'REG',
       mapping: {
         registration: { field: 'REG' },
         status: { field: 'STATUS', lookup: { cancelled: 'cancelled', valid: 'valid' } },
@@ -1298,7 +1318,6 @@ describe('engine — negative and edge cases', () => {
       format: 'csv',
       joins: [],
       source_id: 'ID',
-      registration: 'REG',
       mapping: {
         registration: { field: 'REG' },
         status: {
@@ -1329,7 +1348,6 @@ describe('engine — negative and edge cases', () => {
       format: 'csv',
       joins: [],
       source_id: 'ID',
-      registration: 'REG',
       mapping: {
         registration: { field: 'REG' },
         status: { field: 'STATUS', lookup: { cancelled: 'cancelled', valid: 'valid' } },
@@ -1358,7 +1376,6 @@ describe('engine — negative and edge cases', () => {
       format: 'csv',
       joins: [],
       source_id: 'ID',
-      registration: 'REG',
       mapping: {
         registration: { field: 'REG' },
         status: { field: 'STATUS', lookup: { cancelled: 'cancelled', valid: 'valid' } },
@@ -1397,7 +1414,6 @@ describe('engine — negative and edge cases', () => {
       format: 'csv',
       joins: [],
       source_id: 'ID',
-      registration: 'REG',
       mapping: {
         registration: { field: 'REG' },
         certification_date: { field: 'CERT' },
@@ -1427,7 +1443,6 @@ describe('engine — negative and edge cases', () => {
       format: 'csv',
       joins: [],
       source_id: 'ID',
-      registration: 'REG',
       mapping: {
         registration: { field: 'REG' },
         last_action_date: { field: 'ACTION' },
@@ -1458,7 +1473,6 @@ describe('engine — negative and edge cases', () => {
       format: 'csv',
       joins: [],
       source_id: 'ID',
-      registration: 'REG',
       mapping: {
         registration: { field: 'REG' },
         status: { field: 'STATUS', lookup: { cancelled: 'cancelled', valid: 'valid' } },
@@ -1496,7 +1510,6 @@ describe('engine — negative and edge cases', () => {
       format: 'csv',
       joins: [],
       source_id: 'ID',
-      registration: 'REG',
       mapping: {
         registration: { field: 'REG' },
         last_action_date: { field: 'ACTION' },
@@ -1527,7 +1540,6 @@ describe('engine — negative and edge cases', () => {
       format: 'csv',
       joins: [],
       source_id: 'ID',
-      registration: 'REG',
       mapping: { registration: { field: 'REG' } },
     };
     const files = new Map([['primary', Buffer.from('ID,REG\n1,N1\n1,N1\n', 'utf8')]]);
@@ -1554,7 +1566,6 @@ describe('engine — negative and edge cases', () => {
       format: 'csv',
       joins: [],
       source_id: 'ID',
-      registration: 'REG',
       mapping: {
         registration: { field: 'REG' },
         status: { field: 'STATUS', lookup: { cancelled: 'cancelled', valid: 'valid' } },
@@ -1584,7 +1595,6 @@ describe('engine — negative and edge cases', () => {
       format: 'csv',
       joins: [],
       source_id: 'ID',
-      registration: 'REG',
       mapping: {
         registration: { field: 'REG' },
         status: { field: 'STATUS', lookup: { cancelled: 'cancelled', unknown: 'unknown' } },
@@ -1612,7 +1622,6 @@ describe('engine — negative and edge cases', () => {
       format: 'csv',
       joins: [],
       source_id: 'ID',
-      registration: 'REG',
       mapping: {
         registration: { field: 'REG' },
         status: { field: 'STATUS', lookup: { cancelled: 'cancelled', valid: 'valid' } },
@@ -1640,7 +1649,6 @@ describe('engine — negative and edge cases', () => {
       format: 'csv',
       joins: [],
       source_id: 'ID',
-      registration: 'REG',
       mapping: {
         registration: { field: 'REG' },
       },
@@ -1664,7 +1672,6 @@ describe('engine — negative and edge cases', () => {
       format: 'csv',
       joins: [],
       source_id: 'ID',
-      registration: 'REG',
       mapping: {
         registration: { field: 'REG' },
         country: { field: 'CTRY' },
@@ -1689,7 +1696,6 @@ describe('engine — negative and edge cases', () => {
       format: 'csv',
       joins: [],
       source_id: 'ID',
-      registration: 'REG',
       mapping: {
         registration: { field: 'REG' },
         operational_classes: { field: 'CLS' },
@@ -1715,7 +1721,6 @@ describe('engine — negative and edge cases', () => {
       format: 'csv',
       joins: [],
       source_id: 'ID',
-      registration: 'REG',
       mapping: {
         registration: { field: 'REG' },
         operational_classes: { field: 'CLS' },
@@ -1740,7 +1745,6 @@ describe('engine — negative and edge cases', () => {
       format: 'csv',
       joins: [],
       source_id: 'ID',
-      registration: 'REG',
       mapping: { registration: { field: 'REG' } },
     };
     // File order must not arbitrate; guessing would silently drop upstream data.
@@ -1765,7 +1769,6 @@ describe('engine — negative and edge cases', () => {
       format: 'csv',
       joins: [],
       source_id: 'ID',
-      registration: 'REG',
       mapping: { registration: { field: 'REG' }, 'owner.state': { field: 'ST' } },
     };
     // Mirrors ANAC's PSORO. Sparse row first so the "candidate is richer" branch runs.
@@ -1790,7 +1793,6 @@ describe('engine — negative and edge cases', () => {
     format: 'csv',
     joins: [],
     source_id: 'ID',
-    registration: 'REG',
     mapping: {
       registration: { field: 'REG' },
       status: {
@@ -1872,7 +1874,6 @@ describe('engine — negative and edge cases', () => {
       format: 'csv',
       joins: [],
       source_id: 'ID',
-      registration: 'REG',
       mapping: { registration: { field: 'REG' }, 'owner.state': { field: 'ST' } },
     };
     // Richer row first: the sparser candidate must not overwrite it. Completeness resolution is
@@ -1909,7 +1910,6 @@ describe('engine — negative and edge cases', () => {
       format: 'csv',
       joins: [],
       source_id: 'ID',
-      registration: 'REG',
       mapping: {
         registration: { field: 'REG' },
         'owner.name': { field: 'NAME' },
@@ -1940,7 +1940,6 @@ describe('engine — negative and edge cases', () => {
       format: 'csv',
       joins: [],
       source_id: 'ID',
-      registration: 'REG',
       mapping: { registration: { field: 'REG' } },
     };
     // EXTRA is unmapped, so raw rows differ but canonical records are identical (mirrors ANAC's RAB):
@@ -1967,7 +1966,6 @@ describe('engine — negative and edge cases', () => {
       format: 'csv',
       joins: [],
       source_id: 'ID',
-      registration: 'REG',
       allowed_missing_source_id_rows: { max: 1, field: 'KIND', pattern: '^banner$' },
       mapping: { registration: { field: 'REG' } },
     };
@@ -2001,7 +1999,6 @@ describe('engine — spreadsheet dispatch (parsePrimary)', () => {
     format: 'ods',
     joins: [],
     source_id: 'ID',
-    registration: 'REG',
     mapping: {
       registration: { field: 'REG' },
       icao_hex: { constant: null },
@@ -4209,7 +4206,6 @@ describe('engine — merge_duplicates edge cases', () => {
     format: 'ods',
     joins: [],
     source_id: 'ID',
-    registration: 'REG',
     merge_duplicates: { fields: ['owner.name'], separator: ' Y ', set_on_merge: setOnMerge },
     mapping: {
       registration: { field: 'REG' },
@@ -4312,7 +4308,6 @@ describe('engine — merge_duplicates edge cases', () => {
       format: 'ods',
       joins: [],
       source_id: 'ID',
-      registration: 'REG',
       mapping: {
         registration: { field: 'REG' },
         status: { constant: 'valid' },
@@ -4359,7 +4354,6 @@ describe('engine — merge_duplicates edge cases', () => {
       format: 'ods',
       joins: [],
       source_id: 'ID',
-      registration: 'REG',
       merge_duplicates: { fields: ['year_manufactured'] },
       mapping: {
         registration: { field: 'REG' },
@@ -4391,7 +4385,6 @@ describe('engine — merge_duplicates edge cases', () => {
       format: 'ods',
       joins: [],
       source_id: 'ID',
-      registration: 'REG',
       merge_duplicates: {
         fields: ['owner.name'],
         separator: ' Y ',
@@ -4431,7 +4424,6 @@ describe('engine — merge_duplicates edge cases', () => {
       format: 'ods',
       joins: [],
       source_id: 'ID',
-      registration: 'REG',
       merge_duplicates: {
         fields: ['owner.name'],
         separator: ' Y ',
@@ -4867,7 +4859,6 @@ describe('latest_snapshot_by', () => {
     format: 'csv' as const,
     joins: [],
     source_id: 'ID',
-    registration: 'REG',
     latest_snapshot_by: 'PUB',
     mapping: {
       registration: { field: 'REG' },
@@ -5221,7 +5212,6 @@ describe('list-valued source_id', () => {
     format: 'csv',
     joins: [],
     source_id: ['MARK', 'FIRST', 'BUILT'],
-    registration: 'MARK',
     mapping: { registration: { field: 'MARK' } },
     ...extra,
   });
@@ -5350,7 +5340,6 @@ describe('mapSnapshots', () => {
     format: 'csv',
     joins: [],
     source_id: 'MARK',
-    registration: 'MARK',
     latest_snapshot_by: 'PUBLISHED',
     mapping: { registration: { field: 'MARK' } },
     ...extra,

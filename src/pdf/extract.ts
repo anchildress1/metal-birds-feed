@@ -3,7 +3,7 @@ import { setTimeout } from 'node:timers/promises';
 import { extractTextItems, getDocumentProxy } from 'unpdf';
 import { z } from 'zod';
 import { readPositiveIntegerEnv } from '../env.js';
-import { DEFAULT_REQUESTS_PER_MINUTE } from '../localize/gemini-client.js';
+import { DEFAULT_REQUESTS_PER_MINUTE } from '../gemini.js';
 import { errorMessage, log } from '../logger.js';
 import type { Row } from '../parser.js';
 import type { RetryOptions } from '../retry.js';
@@ -174,7 +174,11 @@ export async function extractPdfRows(pdf: Buffer, options: ExtractPdfOptions): P
   const persist = (): void => {
     const snapshot = { entries: { ...cached, ...validated } };
     writes = writes
-      .then(() => options.cache.write(snapshot))
+      .then(async () => {
+        await options.cache.write(snapshot);
+        // Each snapshot is a superset of the last, so a later success repairs an earlier failure.
+        writeFailed = false;
+      })
       .catch((err: unknown) => {
         writeFailed = true;
         log('error', 'pdf_extract_cache_write_failed', {

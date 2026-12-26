@@ -38,7 +38,6 @@ columns:
 # CAAT publishes no permanent per-aircraft id; the mark is unique within each publication.
 source_id: mark
 source_id_transform: trim_or_null
-registration: mark
 
 mapping:
   registration:

@@ -49,7 +49,6 @@ columns:
 # fails as a key even within one snapshot and is left unmapped.
 source_id: mark
 source_id_transform: trim_or_null
-registration: mark
 
 mapping:
   registration:

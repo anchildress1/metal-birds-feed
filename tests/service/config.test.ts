@@ -1,8 +1,60 @@
-import { describe, expect, it } from 'bun:test';
-import { resolve } from 'node:path';
-import { loadServiceConfig } from '../../src/service/config.js';
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { loadServiceConfig, resolveDatabaseFile } from '../../src/service/config.js';
 
 const TOKEN = '00000000-0000-4000-8000-000000000001';
+
+describe('resolveDatabaseFile', () => {
+  let sandbox = '';
+  let root = '';
+  beforeEach(() => {
+    sandbox = realpathSync(mkdtempSync(join(tmpdir(), 'mbf-service-')));
+    root = join(sandbox, 'root');
+    mkdirSync(root);
+  });
+  afterEach(() => rmSync(sandbox, { recursive: true, force: true }));
+
+  it('accepts a file resolved inside the service root', () => {
+    const db = join(root, 'feed.sqlite');
+    writeFileSync(db, '');
+    expect(resolveDatabaseFile(db, root)).toBe(db);
+  });
+
+  it('resolves an in-root link to an in-root file to the file itself', () => {
+    const db = join(root, 'feed.sqlite');
+    writeFileSync(db, '');
+    symlinkSync(db, join(root, 'current'));
+    expect(resolveDatabaseFile(join(root, 'current'), root)).toBe(db);
+  });
+
+  it('rejects a link to a file outside the root', () => {
+    const outside = join(sandbox, 'outside.sqlite');
+    writeFileSync(outside, '');
+    symlinkSync(outside, join(root, 'link'));
+    expect(() => resolveDatabaseFile(join(root, 'link'), root)).toThrow(
+      'must stay within the service root'
+    );
+  });
+
+  it('rejects a sibling directory that shares the root as a name prefix', () => {
+    const evil = join(sandbox, 'root-evil');
+    mkdirSync(evil);
+    writeFileSync(join(evil, 'db'), '');
+    expect(() => resolveDatabaseFile(join(evil, 'db'), root)).toThrow(
+      'must stay within the service root'
+    );
+  });
+
+  it('rejects the root itself', () => {
+    expect(() => resolveDatabaseFile(root, root)).toThrow('must stay within the service root');
+  });
+
+  it('fails on a missing file', () => {
+    expect(() => resolveDatabaseFile(join(root, 'absent.sqlite'), root)).toThrow(/ENOENT/);
+  });
+});
 
 describe('loadServiceConfig', () => {
   it('loads secure defaults with a valid token', () => {

@@ -1,3 +1,5 @@
+import type { TranslatableField } from '../localize/cache.js';
+
 // Single source of truth: the unions derive from these arrays and the loader enums + transform
 // handler maps key off them, so a new name won't compile without a handler.
 export const SCALAR_TRANSFORMS = [
@@ -166,6 +168,7 @@ export interface DownloadConfig {
   // copy. Storing rather than pausing lets a schema bump regenerate the slice unattended.
   manual?: boolean;
   ca_file?: string;
+  allowed_origins?: string[];
   discover_url?: string;
   discover_pattern?: string;
 }
@@ -213,6 +216,9 @@ export interface SourceConfig {
   // ISO 639-1 code of the language the register publishes in. `en` skips the Gemini pass entirely —
   // asking a translator to render English as English rewords curated values and mangles bare codes.
   language: string;
+  // Fields the mapping already renders in English: the translator must neither request nor apply
+  // them, or it overwrites curated values with a paraphrase.
+  untranslated_fields?: TranslatableField[];
   encoding: 'utf8' | 'latin1';
   // Excluded from the scheduled refresh while upstream is unreachable for reasons no config change
   // can fix (a WAF block on the whole publisher domain). Feed assembly still includes it; naming it
@@ -254,7 +260,6 @@ export interface SourceConfig {
   // dates and must still get an id.
   source_id: string | string[];
   source_id_transform?: ScalarTransformName;
-  registration: string;
   cadence_days?: number;
   stale_after_days?: number;
   merge_duplicates?: MergeDuplicatesConfig;

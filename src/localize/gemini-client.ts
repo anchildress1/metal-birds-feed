@@ -1,7 +1,12 @@
-import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
+import { FinishReason, GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import { z } from 'zod';
 import { retry, type RetryOptions } from '../retry.js';
-import { log } from '../logger.js';
+import { log, errorMessage } from '../logger.js';
+import {
+  DEFAULT_REQUESTS_PER_MINUTE,
+  isGeminiAuthError,
+  isRetryableGeminiError,
+} from '../gemini.js';
 import type { TranslatableField } from './cache.js';
 
 export interface TranslationItem {
@@ -12,7 +17,6 @@ export interface TranslationItem {
 
 export interface GeminiClientConfig {
   apiKey: string;
-  model?: string;
   retryOptions?: RetryOptions;
   requestsPerMinute?: number;
   rateLimitSleep?: (ms: number) => Promise<void>;
@@ -25,7 +29,7 @@ export interface GeminiClientConfig {
   ) => Promise<void>;
 }
 
-const DEFAULT_MODEL = 'gemini-3.1-flash-lite';
+const MODEL = 'gemini-3.1-flash-lite';
 
 const MAX_BATCH_ITEMS = 200; // safety cap, not a real limit at today's volumes
 
@@ -79,25 +83,9 @@ const parseTranslations = (raw: unknown): Map<string, string> => {
   return translated;
 };
 
-const RETRYABLE_STATUS = new Set([429, 500, 502, 503, 504]);
-export const DEFAULT_REQUESTS_PER_MINUTE = 10;
 const MINUTE_MS = 60_000;
 const defaultSleep = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms));
-
-// ApiError carries an HTTP-shaped `status`. A network-level failure (DNS, reset, timeout) has no
-// status at all — mirrors isTransientS3Error's "status === undefined is transient" convention.
-export const isRetryableGeminiError = (error: unknown): boolean => {
-  const status = (error as { status?: unknown } | null)?.status;
-  return status === undefined || (typeof status === 'number' && RETRYABLE_STATUS.has(status));
-};
-
-// 401/403 is a setup bug like a missing key: degrading would ship untranslated data behind a green
-// pipeline, and staleness keys off upstream_hash, which keeps advancing.
-export const isGeminiAuthError = (error: unknown): boolean => {
-  const status = (error as { status?: unknown } | null)?.status;
-  return status === 401 || status === 403;
-};
 
 const chunk = <T>(items: T[], size: number): T[][] => {
   const chunks: T[][] = [];
@@ -105,10 +93,20 @@ const chunk = <T>(items: T[], size: number): T[][] => {
   return chunks;
 };
 
+// A chunk that ends short of STOP is truncated the same way on every attempt, so retrying only
+// re-bills it.
+class IncompleteResponseError extends Error {}
+
+// A stalled socket would otherwise hold the sequential batch loop, and every later chunk's
+// checkpoint, until the job timeout.
+const REQUEST_TIMEOUT_MS = 120_000;
+
+const isRetryableTranslationError = (error: unknown): boolean =>
+  !(error instanceof IncompleteResponseError) && isRetryableGeminiError(error);
+
 const translateChunk = async (
   items: TranslationItem[],
   ai: GoogleGenAI,
-  model: string,
   retryOptions: RetryOptions | undefined,
   beforeRequest: () => Promise<void>
 ): Promise<Map<string, string>> => {
@@ -116,7 +114,7 @@ const translateChunk = async (
     async () => {
       await beforeRequest();
       const response = await ai.models.generateContent({
-        model,
+        model: MODEL,
         contents: JSON.stringify(items),
         config: {
           systemInstruction: SYSTEM_INSTRUCTION,
@@ -124,8 +122,14 @@ const translateChunk = async (
           responseSchema: RESPONSE_SCHEMA,
           // no temperature: deprecated and silently ignored on this model generation
           thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          httpOptions: { timeout: REQUEST_TIMEOUT_MS },
         },
       });
+      const finish = response.candidates?.[0]?.finishReason;
+      if (finish !== FinishReason.STOP)
+        throw new IncompleteResponseError(
+          `Gemini translation ended with ${finish ?? 'no finish reason'}, not STOP`
+        );
       const text = response.text;
       if (text === undefined) throw new Error('Gemini response contained no text');
 
@@ -133,7 +137,7 @@ const translateChunk = async (
       // transient malformed response should receive the same bounded recovery as transport errors.
       return parseTranslations(JSON.parse(text));
     },
-    { ...retryOptions, isRetryable: isRetryableGeminiError }
+    { ...retryOptions, isRetryable: isRetryableTranslationError }
   );
 };
 
@@ -159,39 +163,27 @@ const translateAtRate = async (
     requestStarted = true;
   };
 
-  // Each paid chunk finishes its checkpoint before the next request, or concurrent cache writes
-  // discard completed translations. A rejected key fails every later chunk identically.
-  let keyRejected = false;
-  let pending = Promise.resolve();
+  // Sequential: each paid chunk finishes its checkpoint before the next request, or concurrent cache
+  // writes discard completed translations. A rejected key fails every later chunk identically.
   for (const items of chunks) {
-    pending = pending.then(async () => {
-      if (keyRejected) return;
-      let value: Map<string, string> | undefined;
+    let value: Map<string, string> | undefined;
+    try {
+      value = await translateChunk(items, ai, config.retryOptions, beforeRequest);
+      results.push({ status: 'fulfilled', value });
+    } catch (reason) {
+      results.push({ status: 'rejected', reason });
+      if (isGeminiAuthError(reason)) break;
+    }
+    // Outside the result try/catch so a throwing callback cannot record a chunk as both fulfilled
+    // and rejected; wrapped in its own so it cannot abort the batch and discard paid results.
+    if (value) {
       try {
-        value = await translateChunk(
-          items,
-          ai,
-          config.model ?? DEFAULT_MODEL,
-          config.retryOptions,
-          beforeRequest
-        );
-        results.push({ status: 'fulfilled', value });
-      } catch (reason) {
-        keyRejected = isGeminiAuthError(reason);
-        results.push({ status: 'rejected', reason });
+        await config.onChunkTranslated?.(value, items);
+      } catch (err) {
+        log('warn', 'localize_chunk_callback_failed', { msg: errorMessage(err) });
       }
-      // Outside the result try/catch so a throwing callback cannot record a chunk as both fulfilled
-      // and rejected; wrapped in its own so it cannot abort the batch and discard paid results.
-      if (value) {
-        try {
-          await config.onChunkTranslated?.(value, items);
-        } catch (err) {
-          log('warn', 'localize_chunk_callback_failed', { msg: String(err) });
-        }
-      }
-    });
+    }
   }
-  await pending;
   return results;
 };
 

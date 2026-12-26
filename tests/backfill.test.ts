@@ -11,7 +11,7 @@ const mockSeedHistory = mock();
 const mockR2Constructor = mock();
 
 // Captured before the mock so the sandbox check under test is the production one.
-const { validateSourceId } = await import('../src/pipeline.js');
+const { validateSourceId } = await import('../src/env.js');
 
 void mock.module('../src/config/loader.js', () => ({ loadSourceConfig: mockLoadSourceConfig }));
 void mock.module('../src/downloader.js', () => ({
@@ -20,7 +20,7 @@ void mock.module('../src/downloader.js', () => ({
 }));
 void mock.module('../src/engine.js', () => ({ mapSnapshots: mockMapSnapshots }));
 void mock.module('../src/logger.js', () => ({ log: mock() }));
-void mock.module('../src/pipeline.js', () => ({
+void mock.module('../src/env.js', () => ({
   r2ConfigFromEnv: () => ({}),
   validateSourceId,
 }));
@@ -243,7 +243,7 @@ describe('backfillHistory', () => {
   it.each(['../x', 'a/b', 'a\\b'])(
     'rejects a traversal-bearing source id before touching anything: %s',
     async (id) => {
-      await expect(backfillHistory(id, false)).rejects.toThrow(/Path traversal/);
+      await expect(backfillHistory(id, false)).rejects.toThrow(/Invalid source id/);
       expect(mockDownload).not.toHaveBeenCalled();
     }
   );

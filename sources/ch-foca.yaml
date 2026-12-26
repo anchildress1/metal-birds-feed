@@ -34,7 +34,6 @@ delimiter: ','
 
 # lfrId is FOCA's permanent per-aircraft key; registration marks can be reissued.
 source_id: lfrId
-registration: registration
 
 mapping:
   registration:

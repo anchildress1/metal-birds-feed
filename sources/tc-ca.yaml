@@ -131,7 +131,6 @@ joins:
         TYPE_OF_OWNER_E: 'Co-owner'
 
 source_id: TRIMMED_MARK
-registration: TRIMMED_MARK
 
 mapping:
   registration:

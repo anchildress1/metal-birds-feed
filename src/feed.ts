@@ -37,9 +37,6 @@ const firstSeenOf = (r: Aircraft, history: HistorySummary): string => {
   return seen;
 };
 
-// Re-exported so existing importers (and tests) keep reaching it from here.
-export { registrationKey };
-
 const groupInto = (map: Map<string, Aircraft[]>, key: string, record: Aircraft): void => {
   const existing = map.get(key);
   if (existing === undefined) map.set(key, [record]);
@@ -221,9 +218,7 @@ export const mergeFeedRows = (slices: FeedSlice[]): FeedRow[] => {
   const byHex = new Map<string, { row: SliceRow; start: string }[]>();
   const hexless: FeedRow[] = [];
   for (const { history_start: start, rows: group } of slices) {
-    // No cancelled filter here. Every slice is written by toFeedRows, which excludes them, and the
-    // pre-change slices were deleted so each source regenerated one — filtering again would be a
-    // compatibility shim for data that no longer exists.
+    // No cancelled filter: every slice comes from toFeedRows, which already excludes them.
     for (const row of group) {
       if (row.icao_hex === null) {
         // Not deduped on the mark across sources: a hex is globally unique, so two sources sharing
@@ -366,6 +361,7 @@ const FeedRowObjectSchema = z.strictObject(
   ) as FeedRowShape
 );
 export const FEED_SLICE_VERSION = 4;
+export const FEED_DB_VERSION = 11;
 
 // Only the current version is accepted: an older slice lacks fields or rows the current producer
 // keeps, so migrating it would publish that gap. A rejected slice regenerates from the register.
@@ -404,7 +400,7 @@ export const buildFeedDb = (rows: FeedRow[]): Uint8Array => {
   const db = new Database(':memory:');
   try {
     db.run('PRAGMA journal_mode = OFF');
-    db.run('PRAGMA user_version = 11');
+    db.run(`PRAGMA user_version = ${FEED_DB_VERSION}`);
     db.run(DDL);
     db.run('CREATE INDEX idx_feed_country ON feed (country)');
     // Unique: NULLs never collide, so hex-less rows and cleared marks coexist.

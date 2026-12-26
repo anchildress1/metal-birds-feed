@@ -59,7 +59,6 @@ header_text:
 # normalizes the spaced form ("ES - MBA") to canonical "ES-MBA" for both id and registration.
 source_id: registration_mark
 source_id_transform: ee_registration
-registration: registration_mark
 
 mapping:
   registration:

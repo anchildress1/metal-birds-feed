@@ -18,7 +18,12 @@ const isReuse = (stored: ArtifactRow, incoming: ArtifactRow): boolean => {
   return before !== null && after !== null && before !== after;
 };
 
-const sourceId = (row: ArtifactRow): string => text(row, 'source_id') ?? '';
+const sourceId = (row: ArtifactRow): string => {
+  const id = text(row, 'source_id');
+  // An empty fallback would merge every id-less row into one key.
+  if (id === null) throw new Error('source_id missing on stored row');
+  return id;
+};
 
 const byRecency = (a: ArtifactRow, b: ArtifactRow): number =>
   (text(a, 'removed_on') ?? '').localeCompare(text(b, 'removed_on') ?? '') ||

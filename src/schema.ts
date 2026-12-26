@@ -99,12 +99,6 @@ export const OwnerSchema = z.object({
 });
 export type Owner = z.infer<typeof OwnerSchema>;
 
-export const OperatorSchema = OwnerSchema;
-
-// Title-holder / financier, distinct from the registered owner and the operator; modelling it
-// avoids collapsing a lessor into the operator slot (CAA Maldives publishes all three).
-export const LegalOwnerSchema = OwnerSchema;
-
 const isoDate = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'must be an ISO YYYY-MM-DD date')
@@ -177,8 +171,10 @@ export const AircraftSchema = z.object({
   // cannot distinguish it from unknown.
   home_base: z.string().nullable(),
   owner: OwnerSchema,
-  operator: OperatorSchema,
-  legal_owner: LegalOwnerSchema,
+  operator: OwnerSchema,
+  // Title-holder / financier, distinct from the registered owner and the operator; modelling it
+  // avoids collapsing a lessor into the operator slot (CAA Maldives publishes all three).
+  legal_owner: OwnerSchema,
   idera_authorised_party: z.string().nullable(),
   certification_date: isoDate,
   airworthiness_date: isoDate,

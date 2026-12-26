@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { FinishReason, GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import { requireEnv } from '../env.js';
 import { retry, type RetryOptions } from '../retry.js';
-import { isRetryableGeminiError } from '../localize/gemini-client.js';
+import { isRetryableGeminiError } from '../gemini.js';
 import { errorMessage, log } from '../logger.js';
 
 // Flash-Lite tiers dropped rows on dense tables while reporting STOP.
@@ -92,9 +92,9 @@ export const requestTableRows = async (
       });
     },
     {
+      ...retryOptions,
       onRetry: (attempt, err) =>
         log('warn', 'pdf_extract_retry', { ...trace, attempt, error: errorMessage(err) }),
-      ...retryOptions,
       isRetryable: isRetryableGeminiError,
     }
   );

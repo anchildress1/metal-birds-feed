@@ -176,8 +176,6 @@ allowed_missing_source_id_rows:
 
 joins: []
 
-registration: Registration
-
 mapping:
   registration:
     field: Registration

@@ -55,7 +55,6 @@ columns:
 # reissued.
 source_id: sn
 source_id_transform: trim_or_null
-registration: mark
 
 mapping:
   registration:

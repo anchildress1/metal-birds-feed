@@ -1,12 +1,12 @@
 import { Database } from 'bun:sqlite';
-import { loadServiceConfig } from './config.js';
+import { loadServiceConfig, resolveDatabaseFile } from './config.js';
 import { createRateLimiter, makeRunQuery, serveRequest } from './serve-core.js';
 
 // Runtime shell, like the pipeline's CLI bootstrap: no test imports it.
 
 const config = loadServiceConfig();
 
-const runQuery = makeRunQuery(new Database(config.dbPath, { readonly: true }));
+const runQuery = makeRunQuery(new Database(resolveDatabaseFile(config.dbPath), { readonly: true }));
 const checkLimit = createRateLimiter(config.rateLimit, config.rateWindowMs, Date.now);
 
 Bun.serve({

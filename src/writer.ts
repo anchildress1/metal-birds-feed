@@ -1,5 +1,11 @@
-import { S3Client, GetObjectCommand, PutObjectCommand, NoSuchKey } from '@aws-sdk/client-s3';
-import type { ZodType } from 'zod';
+import {
+  S3Client,
+  GetObjectCommand,
+  PutObjectCommand,
+  NoSuchKey,
+  type GetObjectCommandOutput,
+} from '@aws-sdk/client-s3';
+import { z, type ZodType } from 'zod';
 import type { Aircraft } from './schema.js';
 import { FeedSliceSchema, serializeFeedSlice, type FeedSlice } from './feed.js';
 import { buildSqlite, hashArtifact, readArtifactRows, toRow, DB_SCHEMA_VERSION } from './db.js';
@@ -79,7 +85,7 @@ export interface R2Config {
 
 // Caught up only when the schema version matches and lastModified is not after state's last_run: a
 // newer object is a partial run (write() succeeded, writeFeedRows/writeState failed) or an external
-// replacement, which a hash match cannot tell apart. Shared with pipeline.ts's cadence gate.
+// replacement, which a hash match cannot tell apart.
 export function isArtifactCaughtUp(
   header: { schemaVersion: number; lastModified: Date } | null,
   referenceState: SourceState | null
@@ -91,6 +97,8 @@ export function isArtifactCaughtUp(
     header.lastModified.getTime() <= new Date(referenceState.last_run).getTime()
   );
 }
+
+const artifactKey = (source: string): string => `aircraft/${source}.sqlite`;
 
 export class R2ArtifactWriter {
   private readonly client: S3Client;
@@ -157,13 +165,12 @@ export class R2ArtifactWriter {
       };
     }
 
-    const bytes = buildSqlite(rows);
-    await this.put(`aircraft/${source}.sqlite`, bytes, 'application/vnd.sqlite3');
+    const bytes = await this.putArtifact(source, rows);
     log('info', 'artifact_written', {
       source,
       dry_run: this.dryRun,
       record_count: records.size,
-      bytes: bytes.byteLength,
+      bytes,
     });
     // `changed` is UPSTREAM change only: a self-heal or translation-only rewrite must not stamp
     // last_content_change or close staleness issues.
@@ -183,26 +190,14 @@ export class R2ArtifactWriter {
     const stored = await this.readStoredRows(source, today);
     if (stored?.some((r) => r['removed_on'] !== null))
       throw new Error(`Refusing to seed "${source}": its artifact already carries closed history`);
-    const bytes = buildSqlite(rows);
-    await this.put(`aircraft/${source}.sqlite`, bytes, 'application/vnd.sqlite3');
-    log('info', 'history_seeded', {
-      source,
-      dry_run: this.dryRun,
-      rows: rows.length,
-      bytes: bytes.byteLength,
-    });
+    const bytes = await this.putArtifact(source, rows);
+    log('info', 'history_seeded', { source, dry_run: this.dryRun, rows: rows.length, bytes });
   }
 
   private async readStoredRows(source: string, today: string): Promise<ArtifactRow[] | null> {
     let bytes: Uint8Array | undefined;
     try {
-      const res = await retry(
-        () =>
-          this.client.send(
-            new GetObjectCommand({ Bucket: this.bucket, Key: `aircraft/${source}.sqlite` })
-          ),
-        S3_RETRY
-      );
+      const res = await this.getObject(artifactKey(source));
       bytes = await res.Body?.transformToByteArray();
     } catch (err) {
       if (err instanceof NoSuchKey) return null;
@@ -232,17 +227,7 @@ export class R2ArtifactWriter {
   ): Promise<{ schemaVersion: number; lastModified: Date } | null> {
     if (this.dryRun) return { schemaVersion: DB_SCHEMA_VERSION, lastModified: new Date(0) };
     try {
-      const res = await retry(
-        () =>
-          this.client.send(
-            new GetObjectCommand({
-              Bucket: this.bucket,
-              Key: `aircraft/${source}.sqlite`,
-              Range: 'bytes=60-63',
-            })
-          ),
-        S3_RETRY
-      );
+      const res = await this.getObject(artifactKey(source), 'bytes=60-63');
       const bytes = await res.Body?.transformToByteArray();
       if (bytes?.byteLength !== 4 || !res.LastModified) return null;
       const schemaVersion = new DataView(bytes.buffer, bytes.byteOffset, 4).getUint32(0, false);
@@ -281,10 +266,7 @@ export class R2ArtifactWriter {
     rethrowOnCorruption = false
   ): Promise<T> {
     try {
-      const res = await retry(
-        () => this.client.send(new GetObjectCommand({ Bucket: this.bucket, Key: key })),
-        S3_RETRY
-      );
+      const res = await this.getObject(key);
       const body = await res.Body?.transformToString();
       if (!body) {
         if (!rethrowOnCorruption) return fallback;
@@ -409,13 +391,7 @@ export class R2ArtifactWriter {
   // ingested; a real R2 error rethrows rather than reading as absent.
   async readDrop(source: string): Promise<Buffer | null> {
     try {
-      const res = await retry(
-        () =>
-          this.client.send(
-            new GetObjectCommand({ Bucket: this.bucket, Key: `aircraft/_drop/${source}` })
-          ),
-        S3_RETRY
-      );
+      const res = await this.getObject(`aircraft/_drop/${source}`);
       const bytes = await res.Body?.transformToByteArray();
       return bytes ? Buffer.from(bytes) : null;
     } catch (err) {
@@ -432,32 +408,31 @@ export class R2ArtifactWriter {
   // Content hash of the consolidated feed last deployed to Cloud Run. The scheduled deploy job reads
   // it to decide whether a redeploy is warranted, and advances it only after a successful deploy.
   async readDeployedFeedHash(): Promise<string | null> {
-    try {
-      const res = await retry(
-        () =>
-          this.client.send(
-            new GetObjectCommand({ Bucket: this.bucket, Key: 'aircraft/_feed/_deployed.json' })
-          ),
-        S3_RETRY
-      );
-      const body = await res.Body?.transformToString();
-      if (!body) return null;
-      try {
-        const parsed = JSON.parse(body) as { hash?: unknown };
-        return typeof parsed.hash === 'string' ? parsed.hash : null;
-      } catch {
-        log('error', 'deployed_feed_hash_parse_failed', { reason: 'invalid_json' });
-        return null;
-      }
-    } catch (err) {
-      if (err instanceof NoSuchKey) return null;
-      log('error', 'deployed_feed_hash_load_failed', { msg: errorMessage(err) });
-      throw err;
-    }
+    const deployed = await this.readJson(
+      'aircraft/_feed/_deployed.json',
+      z.strictObject({ hash: z.string() }),
+      'deployed_feed_hash',
+      null,
+      {}
+    );
+    return deployed?.hash ?? null;
   }
 
   async writeDeployedFeedHash(hash: string): Promise<void> {
     await this.put('aircraft/_feed/_deployed.json', JSON.stringify({ hash }), 'application/json');
+  }
+
+  private getObject(key: string, range?: string): Promise<GetObjectCommandOutput> {
+    return retry(
+      () => this.client.send(new GetObjectCommand({ Bucket: this.bucket, Key: key, Range: range })),
+      S3_RETRY
+    );
+  }
+
+  private async putArtifact(source: string, rows: ArtifactRow[]): Promise<number> {
+    const bytes = buildSqlite(rows);
+    await this.put(artifactKey(source), bytes, 'application/vnd.sqlite3');
+    return bytes.byteLength;
   }
 
   private async put(key: string, body: Uint8Array | string, contentType: string): Promise<void> {

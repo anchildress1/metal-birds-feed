@@ -44,7 +44,6 @@ record_count:
 # corrects or reformats those between publications. A reserved mark carries no dates and keeps
 # blank segments.
 source_id: [registracijos_nr, pirma_registracija, pagaminimas]
-registration: registracijos_nr
 
 mapping:
   # Published as "LY XXX"; registration_key strips the space.

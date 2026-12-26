@@ -23,7 +23,6 @@ skip_rows: 1
 
 # MARCAS is the permanent registration mark and ANAC's stable per-aircraft key.
 source_id: MARCAS
-registration: MARCAS
 
 mapping:
   registration:

@@ -24,18 +24,28 @@ const naOrNull = (value: string): string | null => {
 const lowercase = (value: string): string => value.trim().toLowerCase();
 
 // Number(), not parseInt/parseFloat: parse* accept a numeric prefix ("1,800" -> 1, "180 HP" -> 180),
-// turning a thousands-separated or unit-suffixed cell into a plausible wrong value.
+// turning a thousands-separated or unit-suffixed cell into a plausible wrong value. Gated on decimal
+// notation (exponent allowed) because Number() also reads hex ("0x10") and binary as numbers.
+const DECIMAL = /^[+-]?(\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?$/i;
+const decimalOrNaN = (value: string): number => (DECIMAL.test(value) ? Number(value) : Number.NaN);
+
+const fixedWingByEngines = (raw: string): string | null => {
+  const n = decimalOrNaN(raw.trim());
+  if (!Number.isSafeInteger(n) || n < 1) return null;
+  return n === 1 ? 'fixed-wing-single-engine' : 'fixed-wing-multi-engine';
+};
+
 const intOrNull = (value: string): string | null => {
   const v = value.trim();
   if (v.length === 0) return null;
-  const n = Number(v);
+  const n = decimalOrNaN(v);
   return Number.isSafeInteger(n) ? String(n) : null;
 };
 
 const floatOrNull = (value: string): string | null => {
   const v = value.trim();
   if (v.length === 0) return null;
-  const n = Number(v);
+  const n = decimalOrNaN(v);
   return Number.isFinite(n) ? String(n) : null;
 };
 
@@ -94,6 +104,13 @@ const brValidityDateOrNull = (value: string): string | null => {
   );
 };
 
+const ISO_TIME = /^[T ]\d{2}(?::\d{2}){0,2}(?:\.\d+)?/;
+const ISO_ZONE = /^(?:Z|[+-]\d{2}(?::?\d{2})?)?$/;
+const isoTimeTail = (tail: string): boolean => {
+  const time = ISO_TIME.exec(tail);
+  return time !== null && ISO_ZONE.test(tail.slice(time[0].length));
+};
+
 // NL ILT publishes TZ-shifted ISO datetimes ("2016-02-09T05:00:00.000Z" for a 2016-02-09 record);
 // keep the calendar date and discard time/zone.
 const isoDateOnlyOrNull = (value: string): string | null => {
@@ -101,6 +118,9 @@ const isoDateOnlyOrNull = (value: string): string | null => {
   if (v.length === 0) return null;
   const head = v.length >= 10 ? v.slice(0, 10) : v;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(head)) return null;
+  // Past the date only a full time part may follow: "2016-02-09garbage" and "2016-02-09Tjunk" are
+  // drift, not dates.
+  if (v.length > 10 && !isoTimeTail(v.slice(10))) return null;
   return validateAndFormatYMD(head.slice(0, 4), head.slice(5, 7), head.slice(8, 10));
 };
 
@@ -196,7 +216,7 @@ const MS_PER_DAY = 86_400_000;
 const excelSerialYearOrNull = (value: string): string | null => {
   const v = value.trim();
   if (v.length === 0) return null;
-  const serial = Number(v);
+  const serial = decimalOrNaN(v);
   if (!Number.isFinite(serial) || serial <= 0) return null;
   const year = new Date(EXCEL_EPOCH_UTC + Math.trunc(serial) * MS_PER_DAY).getUTCFullYear();
   return year >= 1900 && year <= 2100 ? String(year) : null;
@@ -205,8 +225,8 @@ const excelSerialYearOrNull = (value: string): string | null => {
 const mphToKtasOrNull = (value: string): string | null => {
   const v = value.trim();
   if (v.length === 0) return null;
-  const n = Number.parseFloat(v);
-  if (Number.isNaN(n) || n <= 0) return null;
+  const n = decimalOrNaN(v);
+  if (!Number.isFinite(n) || n <= 0) return null;
   return String(Math.round(n * KNOTS_PER_MPH * 10) / 10);
 };
 
@@ -354,7 +374,9 @@ const HR_CCAA_COUNTRY_CODES: Record<string, string> = {
 
 const hrCcaaOwnerCountry = (value: string): string | null => {
   const country = lastCommaSegmentOrNull(value);
-  return country ? (HR_CCAA_COUNTRY_CODES[country] ?? null) : null;
+  return country && Object.hasOwn(HR_CCAA_COUNTRY_CODES, country)
+    ? HR_CCAA_COUNTRY_CODES[country]
+    : null;
 };
 
 // CCAA prints the bare 3-letter mark; restore the 9A- prefix (ABC -> 9A-ABC). Null if not exactly 3
@@ -937,9 +959,7 @@ const tcAirframe = (values: string[]): string | null => {
   if (category === 'Balloon') return 'balloon';
   if (category === 'Gyroplane') return 'gyroplane';
   if (category !== 'Aeroplane') return null;
-  const engineCount = Number.parseInt(values[1]?.trim() ?? '', 10);
-  if (Number.isNaN(engineCount) || engineCount < 1) return null;
-  return engineCount === 1 ? 'fixed-wing-single-engine' : 'fixed-wing-multi-engine';
+  return fixedWingByEngines(values[1] ?? '');
 };
 
 // Engines holds an integer for powered records and "-"/empty otherwise, so a non-positive count
@@ -954,9 +974,7 @@ const nlIltAirframe = (values: string[]): string | null => {
   if (group === 'Drones') return 'uav';
 
   if (group === 'Small aeroplane' || group === 'Large aeroplane' || group === 'MLA, MLH') {
-    const n = Number.parseInt(enginesRaw, 10);
-    if (Number.isNaN(n) || n < 1) return null;
-    return n === 1 ? 'fixed-wing-single-engine' : 'fixed-wing-multi-engine';
+    return fixedWingByEngines(enginesRaw);
   }
 
   return null;
@@ -975,9 +993,7 @@ const casaAirframe = (values: string[]): string | null => {
   if (airframe === 'Rotorcraft') return 'rotorcraft';
   if (airframe.startsWith('RPA - ')) return 'uav';
   if (airframe === 'Power Driven Aeroplane') {
-    const n = Number.parseInt(engnumRaw, 10);
-    if (Number.isNaN(n) || n < 1) return null;
-    return n === 1 ? 'fixed-wing-single-engine' : 'fixed-wing-multi-engine';
+    return fixedWingByEngines(engnumRaw);
   }
   return null;
 };
@@ -995,9 +1011,7 @@ const esAesaAirframe = (values: string[]): string | null => {
   if (base.startsWith('AUTOGIRO')) return 'gyroplane';
   if (base.startsWith('PENDULAR')) return 'weight-shift';
   if (base.startsWith('AVION')) {
-    const n = Number.parseInt((values[1] ?? '').trim(), 10);
-    if (Number.isNaN(n) || n < 1) return null;
-    return n === 1 ? 'fixed-wing-single-engine' : 'fixed-wing-multi-engine';
+    return fixedWingByEngines(values[1] ?? '');
   }
   return null;
 };

@@ -45,7 +45,6 @@ header_text:
 # No certificate number or per-aircraft id is published. The serial keys a reissued mark as a new
 # row; it does not dedupe, since the register prints one MSN against two marks in places.
 source_id: [mark, msn]
-registration: mark
 
 mapping:
   registration:

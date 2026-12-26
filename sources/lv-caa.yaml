@@ -22,7 +22,6 @@ format: csv
 # no suffix-prefixing transform like CASA/TC. Used both as the canonical source_id and as
 # the registration field.
 source_id: Registration_Mark
-registration: Registration_Mark
 
 mapping:
   registration:

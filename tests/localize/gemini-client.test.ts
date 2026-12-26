@@ -3,12 +3,7 @@ import { setImmediate } from 'node:timers/promises';
 import { ApiError } from '@google/genai';
 import { z } from 'zod';
 import type { RetryOptions } from '../../src/retry.js';
-import {
-  translateBatch,
-  isRetryableGeminiError,
-  isGeminiAuthError,
-  type TranslationItem,
-} from '../../src/localize/gemini-client.js';
+import { translateBatch, type TranslationItem } from '../../src/localize/gemini-client.js';
 import { fakeGeminiHttp, geminiReply, geminiStatus, type SentRequest } from '../gemini-http.js';
 
 // No-op sleep keeps backoff out of the test clock, mirroring tests/downloader.test.ts's FAST_RETRY.
@@ -19,7 +14,6 @@ type ChunkCallback = (
   requested: TranslationItem[]
 ) => Promise<void>;
 
-const apiError = (status: number) => new ApiError({ message: `status ${status}`, status });
 const textResponse = (body: unknown) => geminiReply(JSON.stringify(body));
 // The SDK sends a string `contents` as one user text part.
 const sentItems = (req: SentRequest): { id: string; text: string }[] =>
@@ -33,50 +27,6 @@ beforeEach(() => {
 });
 afterEach(() => {
   gemini.restore();
-});
-
-describe('isRetryableGeminiError', () => {
-  it('treats 429/5xx as retryable', () => {
-    for (const status of [429, 500, 502, 503, 504]) {
-      expect(isRetryableGeminiError(apiError(status))).toBe(true);
-    }
-  });
-
-  it('treats 4xx auth/request errors as terminal', () => {
-    for (const status of [400, 401, 403, 404]) {
-      expect(isRetryableGeminiError(apiError(status))).toBe(false);
-    }
-  });
-
-  it('treats a network-level error with no status as retryable', () => {
-    expect(isRetryableGeminiError(new TypeError('fetch failed'))).toBe(true);
-    expect(isRetryableGeminiError(null)).toBe(true);
-    expect(isRetryableGeminiError('boom')).toBe(true);
-  });
-
-  it('treats a non-numeric status as terminal', () => {
-    expect(isRetryableGeminiError({ status: 'nope' })).toBe(false);
-  });
-});
-
-describe('isGeminiAuthError', () => {
-  it.each([401, 403])('treats %i as an auth failure', (status) => {
-    expect(isGeminiAuthError(apiError(status))).toBe(true);
-  });
-
-  it.each([400, 404, 429, 500, 503])('does not treat %i as an auth failure', (status) => {
-    expect(isGeminiAuthError(apiError(status))).toBe(false);
-  });
-
-  it.each([
-    ['undefined', undefined],
-    ['null', null],
-    ['a string', 'boom'],
-    ['a network error with no status', new TypeError('fetch failed')],
-    ['a non-numeric status', { status: '401' }],
-  ])('does not treat %s as an auth failure', (_label, value) => {
-    expect(isGeminiAuthError(value)).toBe(false);
-  });
 });
 
 describe('translateBatch', () => {
@@ -188,6 +138,36 @@ describe('translateBatch', () => {
     expect(errors).toHaveLength(1);
     expect(translated.get('ok')).toBe('EN:x');
     expect(translated.has('fails')).toBe(false);
+  });
+
+  it('fails a truncated response without retrying it', async () => {
+    gemini.respond.mockImplementation(() => geminiReply('[]', 'MAX_TOKENS'));
+    const { translated, errors } = await translateBatch(
+      [{ id: 'a', field: 'cancellation_reason', text: 'x' }],
+      { apiKey: 'k', retryOptions: FAST_RETRY, rateLimitSleep: async () => {} }
+    );
+    expect(gemini.sent).toHaveLength(1);
+    expect(errors.map(String).join()).toContain('MAX_TOKENS');
+    expect(translated.size).toBe(0);
+  });
+
+  it('fails a response with no candidate', async () => {
+    gemini.respond.mockImplementation(() => geminiReply(undefined, null));
+    const { errors } = await translateBatch(
+      [{ id: 'a', field: 'cancellation_reason', text: 'x' }],
+      {
+        apiKey: 'k',
+        retryOptions: FAST_RETRY,
+        rateLimitSleep: async () => {},
+      }
+    );
+    expect(errors.map(String).join()).toContain('no finish reason');
+  });
+
+  it('bounds each request with a server timeout', async () => {
+    gemini.respond.mockImplementation(() => textResponse([{ id: 'a', text: 'x' }]));
+    await translateBatch([{ id: 'a', field: 'cancellation_reason', text: 'x' }], { apiKey: 'k' });
+    expect(gemini.sent[0]?.headers['x-server-timeout']).toBe('120');
   });
 
   it('stops sending chunks once the key is rejected', async () => {
