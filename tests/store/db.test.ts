@@ -56,12 +56,14 @@ const make = (id: string, hex: string | null, reg: string): Aircraft => ({
     horsepower: null,
     thrust_lbs: null,
   },
-  owner: { name: null, kind: null, state: null, country: null },
-  operator: { name: null, kind: null, state: null, country: null },
-  legal_owner: { name: null, kind: null, state: null, country: null },
+  owner: { name: null, kind: null, state: null, country: null, address: null, detail: null },
+  operator: { name: null, kind: null, state: null, country: null, address: null, detail: null },
+  legal_owner: { name: null, kind: null, state: null, country: null, address: null, detail: null },
   propeller: null,
   home_base: null,
+  home_base_address: null,
   idera_authorised_party: null,
+  idera_authorised_party_detail: null,
   certification_date: null,
   airworthiness_date: null,
   expiration_date: null,
@@ -113,12 +115,35 @@ const populated: Aircraft = {
     horsepower: 80,
     thrust_lbs: 5000,
   },
-  owner: { name: 'Beispiel, Anna', kind: 'co-owner', state: 'SO', country: 'Switzerland' },
-  operator: { name: 'Betrieb AG', kind: 'corporation', state: 'BE', country: 'Germany' },
-  legal_owner: { name: 'Leasing Trust Ltd', kind: 'corporation', state: 'ZH', country: 'Ireland' },
+  owner: {
+    name: 'Beispiel, Anna',
+    kind: 'co-owner',
+    state: 'SO',
+    country: 'Switzerland',
+    address: null,
+    detail: null,
+  },
+  operator: {
+    name: 'Betrieb AG',
+    kind: 'corporation',
+    state: 'BE',
+    country: 'Germany',
+    address: null,
+    detail: null,
+  },
+  legal_owner: {
+    name: 'Leasing Trust Ltd',
+    kind: 'corporation',
+    state: 'ZH',
+    country: 'Ireland',
+    address: null,
+    detail: null,
+  },
   propeller: 'Hartzell 2-blade',
   home_base: 'LSZK',
+  home_base_address: null,
   idera_authorised_party: 'IDERA Bank AG',
+  idera_authorised_party_detail: null,
   certification_date: '2025-08-15',
   airworthiness_date: '2024-01-02',
   expiration_date: '2030-06-30',
@@ -229,7 +254,9 @@ describe('buildSqlite', () => {
       legal_owner_country: 'Ireland',
       propeller: 'Hartzell 2-blade',
       home_base: 'LSZK',
+      home_base_address: null,
       idera_authorised_party: 'IDERA Bank AG',
+      idera_authorised_party_detail: null,
       certification_date: '2025-08-15',
       airworthiness_date: '2024-01-02',
       expiration_date: '2030-06-30',
@@ -340,17 +367,25 @@ describe('buildSqlite', () => {
       'owner_kind',
       'owner_state',
       'owner_country',
+      'owner_address',
+      'owner_detail',
       'operator_name',
       'operator_kind',
       'operator_state',
       'operator_country',
+      'operator_address',
+      'operator_detail',
       'legal_owner_name',
       'legal_owner_kind',
       'legal_owner_state',
       'legal_owner_country',
+      'legal_owner_address',
+      'legal_owner_detail',
       'propeller',
       'home_base',
+      'home_base_address',
       'idera_authorised_party',
+      'idera_authorised_party_detail',
       'certification_date',
       'airworthiness_date',
       'expiration_date',
@@ -429,8 +464,8 @@ describe('artifact history columns', () => {
     missing_since: null,
   });
 
-  it('pins the schema version at 16', () => {
-    expect(DB_SCHEMA_VERSION).toBe(16);
+  it('pins the schema version at 17', () => {
+    expect(DB_SCHEMA_VERSION).toBe(17);
   });
 
   it('keeps a closed and a live row for the same source_id', () => {
@@ -597,7 +632,18 @@ describe('readArtifactRows', () => {
     expect(readArtifactRows(db.serialize(), '2026-10-12')[0]['status']).toBe('unknown');
   });
 
-  it.each([12, 17])('has no path from version %i, so it fails closed', (version) => {
+  it('carries a version-16 row forward without the party detail it never held', () => {
+    const db = new DatabaseSync(':memory:');
+    db.exec('PRAGMA user_version = 16');
+    db.exec('CREATE TABLE aircraft (source_id TEXT, removed_on TEXT)');
+    db.exec("INSERT INTO aircraft VALUES ('1', '2026-05-01')");
+
+    expect(readArtifactRows(db.serialize(), '2026-10-12')).toEqual([
+      { source_id: '1', removed_on: '2026-05-01' },
+    ]);
+  });
+
+  it.each([12, 18])('has no path from version %i, so it fails closed', (version) => {
     const db = new DatabaseSync(':memory:');
     db.exec(`PRAGMA user_version = ${version}`);
     db.exec('CREATE TABLE aircraft (source_id TEXT)');
@@ -631,12 +677,18 @@ describe('readArtifactRows', () => {
         hops.push(15);
         return rows.map((r) => ({ ...r, at15: 'w' }));
       },
+      16: (rows: ArtifactRow[]): ArtifactRow[] => {
+        hops.push(16);
+        return rows.map((r) => ({ ...r, at16: 'v' }));
+      },
     };
 
     const rows = readArtifactRows(db.serialize(), '2026-10-12', migrations);
 
-    expect(hops).toEqual([12, 13, 14, 15]);
-    expect(rows).toEqual([{ source_id: '1', at12: 'x', at13: 'y', at14: 'z', at15: 'w' }]);
+    expect(hops).toEqual([12, 13, 14, 15, 16]);
+    expect(rows).toEqual([
+      { source_id: '1', at12: 'x', at13: 'y', at14: 'z', at15: 'w', at16: 'v' },
+    ]);
   });
 
   it('fails closed when a mid-chain version has no entry', () => {

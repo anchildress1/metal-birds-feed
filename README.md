@@ -134,7 +134,7 @@ Active sources, alphabetical by country; ID is the `sources/<id>.yaml` stem. Cle
 ## Security
 
 - **Feed access:** bearer `FEED_TOKEN`, rate-limited, exact key lookups only. No list, filter, or bulk download.
-- **Personal data:** owner and operator keep only name, kind, state, and country.
+- **Personal data:** private artifacts store whatever a register publishes, addresses and identifiers included. The feed serves only each party's name, kind, state, and country.
 - **Gemini sees full pages:** PDF pages, owner names and addresses included, go to Google's paid Gemini API. [DATA_LICENSES.md](DATA_LICENSES.md) records that exposure per source.
 
 ---

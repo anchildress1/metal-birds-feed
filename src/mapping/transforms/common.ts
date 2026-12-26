@@ -169,6 +169,19 @@ export const dateMonthDYyyyOrNull = (value: string): string | null => {
 export const firstLineOrNull = (value: string): string | null =>
   trimOrNull(value.split('\n')[0] ?? '');
 
+export const tailLinesOrNull = (value: string): string | null =>
+  trimOrNull(value.split('\n').slice(1).join('\n'));
+
+const joinNonBlank = (values: string[], separator: string): string | null =>
+  values
+    .map((v) => v.trim())
+    .filter(Boolean)
+    .join(separator) || null;
+
+export const joinCommaOrNull = (values: string[]): string | null => joinNonBlank(values, ', ');
+
+export const joinLinesOrNull = (values: string[]): string | null => joinNonBlank(values, '\n');
+
 export const collapseWsOrNull = (value: string): string | null => {
   const v = value.replace(/\s+/g, ' ').trim();
   return v.length > 0 ? v : null;
@@ -214,7 +227,7 @@ export const binaryToHexOrNull = (value: string): string | null => {
 };
 
 // Registers publishing one comma-separated postal address put the country last (CAA NZ); pair with
-// a `lookup`. Everything ahead of it is street/suburb/postcode and stays dropped (PII).
+// a `lookup`.
 export const lastCommaSegmentOrNull = (value: string): string | null => {
   // Collapses whitespace first (a multi-line PDF cell joins on "\n") so a segment wrapped mid-name
   // ("Republika\nIrska") still matches a caller's `lookup`.

@@ -386,6 +386,34 @@ describe('applyArray', () => {
   });
 });
 
+describe('published address and party detail transforms', () => {
+  it('returns every line after the name, or null when there is only a name', () => {
+    expect(applyScalar('tail_lines_or_null', 'Acme\n1 Road\nMale')).toBe('1 Road\nMale');
+    expect(applyScalar('tail_lines_or_null', 'Acme')).toBeNull();
+  });
+
+  it('joins only non-blank parts', () => {
+    expect(applyCompound('join_comma_or_null', ['1 Road', ' ', 'Perth '])).toBe('1 Road, Perth');
+    expect(applyCompound('join_lines_or_null', ['A', '', 'B'])).toBe('A\nB');
+    expect(applyCompound('join_comma_or_null', ['', ' '])).toBeNull();
+  });
+
+  it.each(['foca_owner_address', 'foca_operator_address', 'no_owner_address'] as const)(
+    '%s nulls a blank cell',
+    (name) => expect(applyScalar(name, '')).toBeNull()
+  );
+
+  it('skips the blank parts of a structured address', () => {
+    expect(applyScalar('no_owner_address', '[{"Navn":"A","Land":"Norge"}]')).toBe('Norge');
+    expect(
+      applyScalar(
+        'foca_owner_address',
+        '[{"holderCategory":{"categoryNames":{"en":"Main Owner"}},"address":{"city":"Bern"}}]'
+      )
+    ).toBe('Bern');
+  });
+});
+
 describe('applyCompound', () => {
   describe('tc_airframe', () => {
     it('maps Aeroplane + 1 engine to fixed-wing-single-engine', () =>

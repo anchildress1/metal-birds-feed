@@ -82,6 +82,13 @@ describe('CAAT Thailand fixture mapping (PDF)', () => {
     const privates = [...thRecords.values()].filter((r) => r.operator.name === 'PRIVATE AIRCRAFT');
     expect(privates.length).toBeGreaterThan(0);
     for (const r of thRecords.values())
-      expect(r.owner).toEqual({ name: null, kind: null, state: null, country: null });
+      expect(r.owner).toEqual({
+        name: null,
+        kind: null,
+        state: null,
+        country: null,
+        address: null,
+        detail: null,
+      });
   });
 });

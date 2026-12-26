@@ -129,6 +129,18 @@ mapping:
     field: regholdCountry
     transform: trim_or_null
 
+  owner.address:
+    fields:
+      [
+        'regholdadd1',
+        'regholdadd2',
+        'regholdSuburb',
+        'regholdState',
+        'regholdPostcode',
+        'regholdCountry',
+      ]
+    compound_transform: join_comma_or_null
+
   operator.name:
     field: regopName
     transform: trim_or_null
@@ -143,6 +155,10 @@ mapping:
   operator.country:
     field: regopCountry
     transform: trim_or_null
+
+  operator.address:
+    fields: ['regopadd1', 'regopadd2', 'regopSuburb', 'regopState', 'regopPostcode', 'regopCountry']
+    compound_transform: join_comma_or_null
 
   idera_authorised_party:
     field: IDERA_Authorised_Party

@@ -142,8 +142,7 @@ export const brPartyState = (value: string): string | null => {
 };
 
 // kind from DOCUMENTO length, not digits: CPFs arrive pre-masked (e.g. "587XXXXXX00"), so 11 =
-// CPF (individual), 14 = CNPJ (corporation), >1 party = co-owner. The id is read for length
-// only, never stored (PII).
+// CPF (individual), 14 = CNPJ (corporation), >1 party = co-owner.
 export const brPartyKind = (value: string): string | null => {
   const parties = parseBrParties(value);
   if (!parties || parties.length === 0) return null;

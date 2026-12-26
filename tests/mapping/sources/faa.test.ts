@@ -72,7 +72,7 @@ describe('FAA fixture mapping', () => {
       expect(r.engine.horsepower).toBe(150);
     });
 
-    it('maps owner without PII', () => {
+    it('maps the registered owner', () => {
       expect(r.owner.name).toBe('JOHN DOE');
       expect(r.owner.kind).toBe('individual');
       expect(r.owner.state).toBe('KS');
@@ -82,7 +82,14 @@ describe('FAA fixture mapping', () => {
     });
 
     it('defaults operator and IDERA to null when source does not publish them', () => {
-      expect(r.operator).toEqual({ name: null, kind: null, state: null, country: null });
+      expect(r.operator).toEqual({
+        name: null,
+        kind: null,
+        state: null,
+        country: null,
+        address: null,
+        detail: null,
+      });
       expect(r.idera_authorised_party).toBeNull();
     });
 

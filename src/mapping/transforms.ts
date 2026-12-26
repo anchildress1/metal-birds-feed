@@ -27,6 +27,9 @@ import {
   dateDdDotOrNull,
   lastCommaSegmentOrNull,
   joinWsOrNull,
+  tailLinesOrNull,
+  joinCommaOrNull,
+  joinLinesOrNull,
 } from './transforms/common.js';
 import {
   casaFullRegistration,
@@ -54,6 +57,8 @@ import {
   focaOperatorState,
   focaOperatorKind,
   focaOperatorCountry,
+  focaOwnerAddress,
+  focaOperatorAddress,
 } from './transforms/ch-foca.js';
 import { clRegistration } from './transforms/cl-dgac.js';
 import { eeRegistration } from './transforms/ee-tram.js';
@@ -81,6 +86,7 @@ import {
   noOwnerKind,
   noAirworthinessClasses,
   noOperatorKind,
+  noOwnerAddress,
 } from './transforms/no-caa.js';
 import { tcFullRegistration, tcAirframe } from './transforms/tc-ca.js';
 
@@ -148,6 +154,10 @@ const SCALAR_HANDLERS: Record<ScalarTransformName, (value: string) => string | n
   hu_kh_party_kind: huKhPartyKind,
   hu_kh_year_range_or_null: huKhYearRangeOrNull,
   lk_caasl_registration: lkCaaslRegistration,
+  tail_lines_or_null: tailLinesOrNull,
+  foca_owner_address: focaOwnerAddress,
+  foca_operator_address: focaOperatorAddress,
+  no_owner_address: noOwnerAddress,
 };
 
 export const applyScalar = (name: ScalarTransformName, value: string): string | null =>
@@ -186,6 +196,8 @@ const COMPOUND_HANDLERS: Record<CompoundTransformName, (values: string[]) => str
   no_operator_kind: noOperatorKind,
   br_status: brStatus,
   join_ws_or_null: joinWsOrNull,
+  join_comma_or_null: joinCommaOrNull,
+  join_lines_or_null: joinLinesOrNull,
 };
 
 export const applyCompound = (name: CompoundTransformName, values: string[]): string | null =>

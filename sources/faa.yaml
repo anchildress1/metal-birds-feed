@@ -239,6 +239,16 @@ mapping:
     field: 'COUNTRY'
     transform: trim_or_null
 
+  owner.address:
+    fields: ['STREET', 'STREET2', 'CITY', 'STATE', 'ZIP CODE', 'COUNTRY']
+    compound_transform: join_comma_or_null
+
+  # Further registrants, printed beside NAME.
+  owner.detail:
+    fields:
+      ['OTHER NAMES(1)', 'OTHER NAMES(2)', 'OTHER NAMES(3)', 'OTHER NAMES(4)', 'OTHER NAMES(5)']
+    compound_transform: join_lines_or_null
+
   certification_date:
     field: 'CERT ISSUE DATE'
     transform: date_yyyymmdd_or_null

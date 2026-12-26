@@ -603,14 +603,30 @@ function resolveJoinGroup(config: SourceConfig, join: JoinConfig, key: string, g
       const value = row[field] ?? '';
       if (value !== '' && !seen.includes(value)) seen.push(value);
     }
-    merged[field] = seen.join(separator);
+    merged[field] = seen.join(merge.separators?.[field] ?? separator);
   }
   // A key only "merged" when the group held more than one genuinely distinct party — byte-identical
   // repeats (e.g. a register listing the same party twice) are not co-ownership.
-  const relevantColumns = [...merge.fields, ...Object.keys(merge.set_on_merge ?? {})];
+  // Composed columns never make a party distinct: a stale address on a repeated row is not a second
+  // owner.
+  const relevantColumns = [...merge.fields, ...Object.keys(merge.set_on_merge ?? {})].filter(
+    (column) => !Object.hasOwn(join.compose ?? {}, column)
+  );
   if (countDistinctRows(group, relevantColumns) > 1)
     for (const [field, value] of Object.entries(merge.set_on_merge ?? {})) merged[field] = value;
   return merged;
+}
+
+// Runs per row, before the merge: concatenating street, city and postcode as separate bags would
+// scramble which belongs to which party.
+function composeColumns(row: Row, compose: Record<string, string[]>): Row {
+  const composed: Row = { ...row };
+  for (const [name, columns] of Object.entries(compose))
+    composed[name] = columns
+      .map((column) => row[column] ?? '')
+      .filter(Boolean)
+      .join(', ');
+  return composed;
 }
 
 async function buildJoinMaps(
@@ -632,9 +648,10 @@ async function buildJoinMaps(
       for (const row of rows) {
         const key = row[join.key] ?? '';
         if (!key) continue;
+        const composed = join.compose ? composeColumns(row, join.compose) : row;
         const group = groups.get(key);
-        if (group) group.push(row);
-        else groups.set(key, [row]);
+        if (group) group.push(composed);
+        else groups.set(key, [composed]);
       }
       const index = new Map<string, Row>();
       for (const [key, group] of groups) {
@@ -949,6 +966,8 @@ interface PartyFields {
   kind: string | null;
   state: string | null;
   country: string | null;
+  address: string | null;
+  detail: string | null;
 }
 
 function partyFields(mapping: FieldMap, row: Row, prefix: string, source: string): PartyFields {
@@ -957,6 +976,8 @@ function partyFields(mapping: FieldMap, row: Row, prefix: string, source: string
     kind: scalarField(mapping, row, `${prefix}.kind`, source),
     state: scalarField(mapping, row, `${prefix}.state`, source),
     country: scalarField(mapping, row, `${prefix}.country`, source),
+    address: scalarField(mapping, row, `${prefix}.address`, source),
+    detail: scalarField(mapping, row, `${prefix}.detail`, source),
   };
 }
 
@@ -1012,10 +1033,12 @@ function buildRecord(config: SourceConfig, row: Row, sourceId: string): unknown 
     },
     propeller: scalarField(m, row, 'propeller', s),
     home_base: scalarField(m, row, 'home_base', s),
+    home_base_address: scalarField(m, row, 'home_base_address', s),
     owner: partyFields(m, row, 'owner', s),
     operator: partyFields(m, row, 'operator', s),
     legal_owner: partyFields(m, row, 'legal_owner', s),
     idera_authorised_party: scalarField(m, row, 'idera_authorised_party', s),
+    idera_authorised_party_detail: scalarField(m, row, 'idera_authorised_party_detail', s),
     certification_date: scalarField(m, row, 'certification_date', s),
     airworthiness_date: scalarField(m, row, 'airworthiness_date', s),
     expiration_date: scalarField(m, row, 'expiration_date', s),

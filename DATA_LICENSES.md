@@ -209,7 +209,9 @@ Hand-maintained tracker: agency correspondence and per-source posture. Deploymen
 
 Clearance basis, conditions, residual exposure, and coverage cost per active source. The served credit line is `src/service/attributions.ts`.
 
-- Gemini-read PDF sources: only the named PII reaches the Gemini API (paid tier). Validated responses, address cells included, persist in the private R2 extraction cache (`aircraft/_pdf_extraction/`); addresses are dropped at mapping and never reach the feed.
+- Gemini-read PDF sources: only the named PII reaches the Gemini API (paid tier). Validated responses, address cells included, persist in the private R2 extraction cache (`aircraft/_pdf_extraction/`).
+
+- Published personal data (addresses, identifiers, co-parties) is stored in the private per-source artifacts and never reaches the feed (PRD §CC.6). Residual exposure: permission emails sent before this rule told each agency that street addresses are not retained.
 
 - au-casa: CC BY 4.0 site-wide (https://www.casa.gov.au/about-us/about-website/copyright). Licence conditions: attribution to CASA, a link to the licence, an indication that the material was changed.
 - br-anac: open data, no prior authorization; "proper citation of the source is mandatory" and the data "may be used freely, provided that the source is appropriately cited". No wording prescribed.

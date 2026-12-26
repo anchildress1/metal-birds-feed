@@ -12,6 +12,8 @@
 - No `.skip` on tests. Never lower coverage thresholds.
 - No silent loss of upstream information. Extend `src/schema.ts` rather than drop a structurally meaningful field at mapping config. A field restating a type-level property derivable from mapped fields is not structurally meaningful.
 - No invented data. Null beats a plausible guess.
+- Store every party detail a register publishes, addresses and identifiers included: `address` and `detail` on each party, `home_base_address`, `idera_authorised_party_detail`, `lien_status_source_text`. Never drop one as PII.
+- Never serve those fields: `toFeedRows` carries name, kind, state, and country only, and widening it needs an explicit request.
 
 ## Code style
 
@@ -101,7 +103,7 @@ Lint enforces only `no-var` and `prefer-const`.
   - A mark printed as split glyph runs: widen `mark_pattern` (`\s*`), never drop the item.
   - A real row the model missed is a prompt or model problem, never an exclusion.
 - A mark-less page outside the trailing `pdf.markless_pages` (default 0) fails the run before any paid call. Budget only trailing pages the register genuinely prints without marks; never mid-document. Record the residual gap in the YAML beside a nonzero budget.
-- Cells keep every printed line, joined with `\n`: `first_line_or_null` and party transforms read the name off line one; a joined address leaks into the name.
+- Cells keep every printed line, joined with `\n`: `first_line_or_null` and party transforms read the name off line one; a joined address leaks into the served name.
 - Retry transport errors only, each attempt under a request timeout. A non-STOP finish, malformed JSON, or schema break fails the run.
   - An aborted request is still billed and then retried: keep the timeout several times the slowest chunk's normal generation.
 - Extraction cache `aircraft/_pdf_extraction/<id>.json`: one entry per chunk, keyed on pages' text + columns + `PDF_EXTRACT_FINGERPRINT` (model + system instruction; any change re-bills every source once). Without it an unchanged PDF advances `upstream_hash`.
@@ -175,7 +177,7 @@ Key collapse on `icao_hex` where published and on `registration_key` where not; 
   - A field a parse-time transform already renders English must declare its source-text mapping explicitly, or the raw value is lost.
   - A cache miss falls back to source text, never null.
 - A translating run writes the cache back before calling Gemini and skips the batch when that write fails. An unwritable cache re-bills the identical delta every run; that PUT guards spend — never remove it as redundant.
-- A party NAME is never a translation candidate.
+- A party name, address, or detail is never a translation candidate.
 - A rejected Gemini key throws: staleness keys off `upstream_hash`, which keeps advancing while the translator stays broken. Every other Gemini failure, and any translation-cache read failure, degrades to source text; the PDF extraction cache never degrades.
 
 ## Refresh and staleness

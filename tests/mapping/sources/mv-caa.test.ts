@@ -58,7 +58,14 @@ describe('CAA Maldives fixture mapping (PDF)', () => {
     it('maps the legal owner (lessor) to legal_owner', () =>
       expect(r.legal_owner.name).toBe('DHC6 Invest ApS'));
     it('leaves the operator slot null (registrant is the operator)', () =>
-      expect(r.operator).toEqual({ name: null, kind: null, state: null, country: null }));
+      expect(r.operator).toEqual({
+        name: null,
+        kind: null,
+        state: null,
+        country: null,
+        address: null,
+        detail: null,
+      }));
     it('parses the D-MMM-YY dates', () => {
       expect(r.certification_date).toBe('2023-11-30');
       expect(r.last_action_date).toBe('2025-06-15');
@@ -67,13 +74,14 @@ describe('CAA Maldives fixture mapping (PDF)', () => {
       expect(r.max_takeoff_weight_kg).toBe(5670);
       expect(r.year_manufactured).toBe(1978);
     });
-    it('takes the first mortgagee name and drops the address block (PII)', () => {
+    it('takes the first mortgagee name and keeps the whole cell as source text', () => {
       expect(r.lien_status).toBe('LEN-Promotion ApS');
       expect(r.lien_status).not.toContain('Vedbaek Strandvej');
+      expect(r.lien_status_source_text).toContain('Vedbaek Strandvej');
     });
     it('leaves idera null — the column is absent from this layout', () =>
       expect(r.idera_authorised_party).toBeNull());
-    it('drops owner/legal-owner address PII (no street/postal keys)', () =>
+    it('keeps owner and legal-owner addresses apart from the names', () =>
       expect(Object.keys(r)).not.toContain('owner_street'));
   });
 
@@ -117,7 +125,7 @@ describe('CAA Maldives fixture mapping (PDF)', () => {
       expect(rotated.get('21')!.registration).toBe('8Q-OEQ'));
 
     // The rotated table prints an IDERA column the unrotated one omits.
-    it('recovers the IDERA authorised party and drops its address (PII)', () => {
+    it('recovers the IDERA authorised party and keeps its address in the detail column', () => {
       const withIdera = [...rotated.values()].filter((r) => r.idera_authorised_party !== null);
       expect(withIdera.length).toBeGreaterThan(0);
       expect(

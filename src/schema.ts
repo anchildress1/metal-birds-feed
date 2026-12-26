@@ -96,6 +96,11 @@ export const OwnerSchema = z.object({
   kind: OwnerKindSchema.nullable(),
   state: z.string().nullable(),
   country: z.string().nullable(),
+  // The postal address as published. Stored in the per-source artifact, never served.
+  address: z.string().nullable(),
+  // Published party data with no field of its own, verbatim: co-parties, identifiers, trade and
+  // care-of names. A raw cell where the register publishes a structured one. Never served.
+  detail: z.string().nullable(),
 });
 export type Owner = z.infer<typeof OwnerSchema>;
 
@@ -170,12 +175,15 @@ export const AircraftSchema = z.object({
   // oro uostas"). A register's explicit "no base" maps to null at the source config: the schema
   // cannot distinguish it from unknown.
   home_base: z.string().nullable(),
+  home_base_address: z.string().nullable(),
   owner: OwnerSchema,
   operator: OwnerSchema,
   // Title-holder / financier, distinct from the registered owner and the operator; modelling it
   // avoids collapsing a lessor into the operator slot (CAA Maldives publishes all three).
   legal_owner: OwnerSchema,
   idera_authorised_party: z.string().nullable(),
+  // The whole published cell, the party's address and letter reference included.
+  idera_authorised_party_detail: z.string().nullable(),
   certification_date: isoDate,
   airworthiness_date: isoDate,
   expiration_date: isoDate,

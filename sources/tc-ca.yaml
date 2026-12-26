@@ -69,9 +69,6 @@ columns:
     - PHYSICAL_FILE_REGION_F
     - EX_MILITARY_MARK
     - TRIMMED_MARK
-  # PII columns (STREET_NAME, STREET_NAME2, CITY, POSTAL_CODE, CARE_OF) are
-  # listed below for parser completeness. They are intentionally NOT mapped
-  # below — TC owner addresses are dropped per AGENTS.md PII policy.
   carsownr:
     - MARK_LINK
     - FULL_NAME
@@ -111,19 +108,36 @@ joins:
   # carsownr carries one row per registered party, so a co-owned mark repeats with a different name,
   # address and owner type each time. Merging keeps every party; picking the MAIL_RECIPIENT="Y" row
   # would drop the rest. Province and country are concatenated too, since co-owners are not always in
-  # one place. The address columns are deliberately unlisted: they are dropped as PII below.
+  # one place.
   # owner.name/state/country are each their own deduplicated, blank-skipping bag, not index-parallel
   # arrays: name[i] is not guaranteed to pair with state[i].
   - name: ownr
     file: carsownr
     on: TRIMMED_MARK
     key: TRIMMED_MARK
+    compose:
+      ADDRESS:
+        - STREET_NAME
+        - STREET_NAME2
+        - CITY
+        - PROVINCE_OR_STATE_E
+        - POSTAL_CODE
+        - COUNTRY_E
+      DETAIL:
+        - TRADE_NAME
+        - CARE_OF
+        - OWNER_NAME_OLD_FORMAT
     merge_duplicates:
       fields:
         - FULL_NAME
         - PROVINCE_OR_STATE_E
         - COUNTRY_E
+        - ADDRESS
+        - DETAIL
       separator: ', '
+      separators:
+        ADDRESS: '; '
+        DETAIL: '; '
       # Each party's row states its own type ("Individual"), which stops being true of the mark once
       # several parties share it. Stamped in TC's own vocabulary so the owner.kind lookup below
       # still does the canonical mapping.
@@ -244,6 +258,14 @@ mapping:
 
   owner.country:
     field: 'ownr.COUNTRY_E'
+    transform: trim_or_null
+
+  owner.address:
+    field: 'ownr.ADDRESS'
+    transform: trim_or_null
+
+  owner.detail:
+    field: 'ownr.DETAIL'
     transform: trim_or_null
 
   certification_date:

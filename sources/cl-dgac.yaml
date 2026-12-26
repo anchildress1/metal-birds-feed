@@ -143,10 +143,9 @@ mapping:
     constant: ~
 
   # The register publishes only NOMBRE DEL OPERADOR — no owner or legal-owner party. It maps to the
-  # operator slot; owner/legal_owner stay null (nothing to drop — no address PII in this source).
+  # operator slot; owner/legal_owner stay null (the register publishes no address).
   # operator.kind is null for single-party rows and stamped co-owner by merge_duplicates when a tail
-  # lists more than one party. Personal names are kept verbatim (a bare name is not the PII this
-  # project drops).
+  # lists more than one party. Personal names are kept verbatim.
   owner.name:
     constant: ~
 

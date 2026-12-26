@@ -135,8 +135,7 @@ mapping:
 
   # Owner and operator are both published and frequently differ (a foreign lessor/trust owns; an
   # Estonian airline operates), so both are mapped. "eraisik" (private individual) is the source's
-  # own privacy redaction and is kept verbatim. Owner address is not published, so there is no PII
-  # to drop here.
+  # own privacy redaction and is kept verbatim. Owner address is not published.
   owner.name:
     field: owner
     transform: collapse_ws_or_null

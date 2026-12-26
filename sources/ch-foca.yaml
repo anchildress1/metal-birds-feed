@@ -143,6 +143,15 @@ mapping:
     field: ownerOperators
     transform: foca_owner_country
 
+  owner.address:
+    field: ownerOperators
+    transform: foca_owner_address
+
+  # One cell lists every party of both roles, part owners included.
+  owner.detail:
+    field: ownerOperators
+    transform: trim_or_null
+
   operator.name:
     field: ownerOperators
     transform: foca_operator_name
@@ -158,6 +167,10 @@ mapping:
   operator.country:
     field: ownerOperators
     transform: foca_operator_country
+
+  operator.address:
+    field: ownerOperators
+    transform: foca_operator_address
 
   idera_authorised_party:
     constant: ~

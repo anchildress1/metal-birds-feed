@@ -36,7 +36,7 @@ The mapping engine stays generic: a new country is a config file (plus a parser 
 2. **Live flight data.** `metal-birds-watch` stays the source of live position; this only answers "what is N12345 / hex A1B2C3?"
 3. **Real-time refresh.** The pipeline syncs at each registry's cadence.
 4. **Ownership tracing across LLC shells.** This is a registry mirror, not an investigative tool.
-5. **Any public, commercial, or query-surface access, and owner PII beyond name/kind/state/country.** See CC.3, CC.4, and `AGENTS.md`.
+5. **Any public, commercial, or query-surface access, and serving party data beyond name/kind/state/country.** See CC.3, CC.4, CC.6, and `AGENTS.md`.
 
 ---
 
@@ -67,6 +67,8 @@ The mapping engine stays generic: a new country is a config file (plus a parser 
 **CC.4 Private output only.** The maintained deployment writes normalized artifacts only to Ashley's private R2 bucket. R2 is a build and intermediate store: only the operator's own pipeline credentials read it, and no application or third party does. Ashley-operated applications are served through the feed service below. There is no hosted **public** read endpoint, public download, public query surface, or public dataset publication. A **private, authenticated** endpoint is not a public read API and remains permitted under this rule: the feed service (Cloud Run, serving one consolidated `feed.sqlite`) serves a descriptive point-lookup slice to a single authorized consumer application over a UUID bearer secret, rate-limited, server-side — no unauthenticated access, no bulk/enumeration/query surface, no full-artifact access. Two keys are exposed, `icao_hex` and a normalized registration, because a register does not have to publish a Mode S address; both are batched exact lookups on a unique key, which is what keeps this inside the rule. Adding an attribute query, filter, or list surface would not be. The prohibition is on _public_ (unauthenticated) surfaces; an authenticated private API for a named consumer is not one. Source-available code (Polyform Shield) lets third parties fork and self-host against their own R2 buckets and their own per-source source-use assessments.
 
 **CC.5 Storage/caching gate.** The decisive blocker for non-open sources is private storage. If a source's terms prohibit copying, caching, automated extraction, database storage, or use beyond on-site viewing, exclude it unless written permission exists. If terms are silent and the source is publicly fetchable and parseable, it may proceed as Private-use after CC.2 research.
+
+**CC.6 Published personal data.** Whatever a register publishes about a party (postal address, identifiers, co-parties, trade and care-of names) is stored in the private per-source artifact. The served feed slice carries only the party's name, kind, state, and country.
 
 ### Core platform (shipped)
 

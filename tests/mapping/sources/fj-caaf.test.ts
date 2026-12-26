@@ -101,9 +101,9 @@ describe('CAAF Fiji (HTML) fixture mapping', () => {
     expect(byMark(fj, 'DQ-KVV').manufacturer).toBe('VIKING CANADA');
   });
 
-  it('never carries the operator address into a record', () => {
+  it('keeps the operator address and reads no location or owner from it', () => {
+    expect(byMark(fj, 'DQ-FED').operator.address).toBe('P.O. BOX 1259,\nSUVA, FIJI');
     for (const r of fj.values()) {
-      expect(JSON.stringify(r)).not.toMatch(/BOX|NASOSO|HANGAR|SUVA/);
       expect([r.operator.state, r.operator.country, r.owner.name, r.owner.country]).toEqual([
         null,
         null,

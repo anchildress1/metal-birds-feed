@@ -99,7 +99,7 @@ describe('AESA Spain fixture mapping (PDF)', () => {
   it('types a multi-engine aeroplane via the engine count', () =>
     expect(esRecords.get('EC-DXJ')!.airframe_type).toBe('fixed-wing-multi-engine'));
 
-  it('keeps the amateur-built (AFI) builder name in manufacturer (a bare name is not dropped PII)', () => {
+  it('keeps the amateur-built (AFI) builder name in manufacturer', () => {
     const r = esRecords.get('EC-XAR')!;
     expect(r.airworthiness_class).toBe('amateur-built airplane');
     expect(r.manufacturer).not.toBeNull();
@@ -109,8 +109,15 @@ describe('AESA Spain fixture mapping (PDF)', () => {
   it('marks the active-only register as valid', () =>
     expect([...esRecords.values()].every((r) => r.status === 'valid')).toBe(true));
 
-  it('publishes no party data (the register carries no owner/operator, so no PII)', () => {
-    const nullParty = { name: null, kind: null, state: null, country: null };
+  it('publishes no party data (the register carries no owner/operator)', () => {
+    const nullParty = {
+      name: null,
+      kind: null,
+      state: null,
+      country: null,
+      address: null,
+      detail: null,
+    };
     for (const r of esRecords.values()) {
       expect(r.owner).toEqual(nullParty);
       expect(r.operator).toEqual(nullParty);

@@ -63,14 +63,14 @@ describe('CASA fixture mapping', () => {
       expect(r.operating_environment).toBeNull();
       expect(r.year_manufactured).toBe(2025);
     });
-    it('captures owner name and drops PII (street/suburb/postcode)', () => {
+    it('captures owner name and the published location', () => {
       expect(r.owner.name).toBe('CIRRUS DESIGN CORPORATION');
       expect(r.owner.kind).toBeNull();
       expect(r).not.toHaveProperty('regholdadd1');
       expect(r).not.toHaveProperty('regholdSuburb');
       expect(r).not.toHaveProperty('regholdPostcode');
     });
-    it('captures operator name (same as owner here) and drops PII', () => {
+    it('captures operator name (same as owner here) with no further detail', () => {
       expect(r.operator.name).toBe('CIRRUS DESIGN CORPORATION');
       expect(r.operator.kind).toBeNull();
       expect(r).not.toHaveProperty('regopadd1');

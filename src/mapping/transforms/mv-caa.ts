@@ -1,5 +1,5 @@
 // IDERA cell is a multi-line block: optional "None" / "Letter No: ..." / parenthetical-date prefix,
-// the party name, then a postal address (PII, dropped at the boundary). A reference too long for the
+// the party name, then a postal address (kept in the `_detail` column, not the name). A reference too long for the
 // cell wraps its date onto the next line, which reads as a party name unless that line is
 // recognised as a bare date.
 const MV_IDERA_REF = /^Letter No\b/i;

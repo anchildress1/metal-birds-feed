@@ -8,8 +8,8 @@ import { log } from '../shared/logger.js';
 import { validateSourceId } from '../shared/env.js';
 import { r2ConfigFromEnv } from '../store/r2-config.js';
 
-// Register files carry owner addresses before mapping drops them; confining drops to one ignored
-// directory keeps them out of anything git might stage.
+// Register files carry owner addresses; confining drops to one ignored directory keeps them out of
+// anything git might stage.
 export const DROP_DIR = 'drops';
 
 function assertInsideDrop(sandbox: string, path: string, input: string): void {

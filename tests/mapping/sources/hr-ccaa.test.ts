@@ -51,16 +51,16 @@ describe('CCAA Croatia fixture mapping (PDF)', () => {
     expect(hrRecords.get('BFT')!.owner.kind).toBe('other'));
 
   // The wrapped VLASNIK continuation line ("PZO") reads like a mark; it belongs to this owner name.
-  it('keeps a wrapped MORH government owner name whole and drops its street address (PII)', () => {
+  it('keeps a wrapped MORH government owner name whole and keeps its street address', () => {
     const r = hrRecords.get('DAZ')!;
     expect(r.owner.name).toBe('MORH Zapovjedništvo HRZ I PZO');
     expect(r.owner.kind).toBe('government');
     expect(r.owner.state).toBeNull();
     expect(r.owner.country).toBeNull();
-    expect(JSON.stringify(r)).not.toContain('Maksimirska');
+    expect(r.owner.address).toBe('Maksimirska 63, 10 000 Zagreb');
   });
 
-  it('reads the trailing country component of a foreign lessor address, dropping the street', () => {
+  it('reads the trailing country component of a foreign lessor address', () => {
     const ber = hrRecords.get('BER')!;
     expect(ber.owner.name).toBe('ACS Aero 4 Delta Limited');
     expect(ber.owner.kind).toBe('corporation');
@@ -100,7 +100,14 @@ describe('CCAA Croatia fixture mapping (PDF)', () => {
     expect(hrRecords.get('BTI')!.build_certification).toBeNull());
 
   it('publishes no operator or legal_owner data (the register has one party column only)', () => {
-    const nullParty = { name: null, kind: null, state: null, country: null };
+    const nullParty = {
+      name: null,
+      kind: null,
+      state: null,
+      country: null,
+      address: null,
+      detail: null,
+    };
     for (const r of hrRecords.values()) {
       expect(r.operator).toEqual(nullParty);
       expect(r.legal_owner).toEqual(nullParty);

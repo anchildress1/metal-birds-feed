@@ -69,7 +69,7 @@ describe('TC-CA fixture mapping', () => {
       expect(r.last_action_date).toBe('2002-05-17');
     });
     it('maps Individual owner kind', () => expect(r.owner.kind).toBe('individual'));
-    it('drops PII (no street, postal, city)', () => {
+    it('keeps only the schema party fields', () => {
       expect(r).not.toHaveProperty('street');
       expect(r).not.toHaveProperty('postal_code');
       expect(r.owner).not.toHaveProperty('street');
@@ -88,7 +88,14 @@ describe('TC-CA fixture mapping', () => {
       expect(r.engine.model).toBeNull();
     });
     it('defaults operator and IDERA to null (TC does not publish)', () => {
-      expect(r.operator).toEqual({ name: null, kind: null, state: null, country: null });
+      expect(r.operator).toEqual({
+        name: null,
+        kind: null,
+        state: null,
+        country: null,
+        address: null,
+        detail: null,
+      });
       expect(r.idera_authorised_party).toBeNull();
     });
     it('returns empty array for operational_classes', () =>

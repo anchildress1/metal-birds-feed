@@ -37,6 +37,18 @@ describe('BR-ANAC fixture mapping', () => {
     expect(brRecords.size).toBe(10);
   });
 
+  // The file publishes some marks twice, differing only inside a party cell.
+  it('keeps both party cells when a mark repeats with no mapped difference', async () => {
+    const [banner, header, row] = brBuffer('dados_aeronaves.csv').toString('utf8').split('\n');
+    const twin = row.replace('""SAE"":""N""', '""SAE"":""S""');
+    const { records, stats } = await mapRows(
+      loadSourceConfig(BR_CONFIG_PATH),
+      new Map([['aircraft', Buffer.from([banner, header, row, twin].join('\n'))]])
+    );
+    expect(stats.failed).toBe(0);
+    expect(records.get('PPJPG')?.operator.detail?.split('\n')).toHaveLength(2);
+  });
+
   describe('PPJPG — single-engine piston, individual owner, valid', () => {
     let r: Aircraft;
     beforeAll(() => {
@@ -108,6 +120,12 @@ describe('BR-ANAC fixture mapping', () => {
       expect(brRecords.get('PPJCR')?.owner.name).toBe('SERGIO MURILO LEANDRO COSTA'));
   });
 
+  it('keeps every co-owner with its identifier in owner.detail', () => {
+    const detail = brRecords.get('PPJCR')!.owner.detail!;
+    expect(JSON.parse(detail)).toHaveLength(3);
+    expect(detail).toContain('DOCUMENTO');
+  });
+
   describe('PPAPA — helicopter, undisclosed operator', () => {
     let r: Aircraft;
     beforeAll(() => {
@@ -118,7 +136,14 @@ describe('BR-ANAC fixture mapping', () => {
     it('maps MOTOR TURBOEIXO to turbo-shaft', () => expect(r.engine.type).toBe('turbo-shaft'));
     it('records the owner but nulls the Indisponível operator entirely', () => {
       expect(r.owner.name).toBe('HBR AVIACAO S.A');
-      expect(r.operator).toEqual({ name: null, kind: null, state: null, country: 'BR' });
+      expect(r.operator).toEqual({
+        name: null,
+        kind: null,
+        state: null,
+        country: 'BR',
+        address: null,
+        detail: '[{"NOME":"Indisponível","DOCUMENTO":"Indisponível","UF":"Indisponível"}]',
+      });
     });
     it('leaves dates and unpublished capacity fields null', () => {
       expect(r.certification_date).toBeNull();

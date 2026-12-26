@@ -6,7 +6,7 @@ import type { ArtifactRow, Bind } from './history.js';
 // Written into PRAGMA user_version and salted into the artifact's content_hash (writer.ts): a
 // DDL-only change that alters no serialized row would otherwise never bust the write-skip gate.
 // Salting the hash, not the state envelope, keeps record_count/upstream_hash valid through the migration.
-export const DB_SCHEMA_VERSION = 16;
+export const DB_SCHEMA_VERSION = 17;
 
 const bySourceId = (a: Aircraft, b: Aircraft): number => {
   if (a.source_id < b.source_id) return -1;
@@ -81,17 +81,25 @@ const toColumns = (r: Aircraft): Record<FlatColumn, Bind> => ({
   owner_kind: r.owner.kind,
   owner_state: r.owner.state,
   owner_country: r.owner.country,
+  owner_address: r.owner.address,
+  owner_detail: r.owner.detail,
   operator_name: r.operator.name,
   operator_kind: r.operator.kind,
   operator_state: r.operator.state,
   operator_country: r.operator.country,
+  operator_address: r.operator.address,
+  operator_detail: r.operator.detail,
   legal_owner_name: r.legal_owner.name,
   legal_owner_kind: r.legal_owner.kind,
   legal_owner_state: r.legal_owner.state,
   legal_owner_country: r.legal_owner.country,
+  legal_owner_address: r.legal_owner.address,
+  legal_owner_detail: r.legal_owner.detail,
   propeller: r.propeller,
   home_base: r.home_base,
+  home_base_address: r.home_base_address,
   idera_authorised_party: r.idera_authorised_party,
+  idera_authorised_party_detail: r.idera_authorised_party_detail,
   certification_date: r.certification_date,
   airworthiness_date: r.airworthiness_date,
   expiration_date: r.expiration_date,
@@ -147,17 +155,25 @@ const DDL = `CREATE TABLE aircraft (
   owner_kind TEXT,
   owner_state TEXT,
   owner_country TEXT,
+  owner_address TEXT,
+  owner_detail TEXT,
   operator_name TEXT,
   operator_kind TEXT,
   operator_state TEXT,
   operator_country TEXT,
+  operator_address TEXT,
+  operator_detail TEXT,
   legal_owner_name TEXT,
   legal_owner_kind TEXT,
   legal_owner_state TEXT,
   legal_owner_country TEXT,
+  legal_owner_address TEXT,
+  legal_owner_detail TEXT,
   propeller TEXT,
   home_base TEXT,
+  home_base_address TEXT,
   idera_authorised_party TEXT,
+  idera_authorised_party_detail TEXT,
   certification_date TEXT,
   airworthiness_date TEXT,
   expiration_date TEXT,
@@ -261,6 +277,8 @@ const MIGRATIONS: Record<number, Migration> = {
         ? { ...r, status: 'unknown' }
         : r
     ),
+  // Adds the party address and detail columns: live rows regenerate, closed rows never carried them.
+  16: (rows) => rows,
 };
 
 /**

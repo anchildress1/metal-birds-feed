@@ -159,7 +159,8 @@ MBF_R2_BUCKET_NAME=metal-birds
 Gemini reads the table out of every `format: pdf` source (five pages per call, paced at
 `GEMINI_REQUESTS_PER_MINUTE`, default 10) and renders descriptive fields in English for any source
 whose `language:` is not `en`. Pages sent to Google include owner names and addresses where the
-register prints them. Check a source's YAML for `format:` and `language:`.
+register prints them. The artifacts in your bucket store those addresses too, for every source that
+publishes them. Check a source's YAML for `format:` and `language:`.
 
 Skip this if you only pull English, non-PDF sources. Otherwise:
 

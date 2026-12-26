@@ -401,6 +401,29 @@ describe('engine — negative and edge cases', () => {
       expect(records.get('1')?.manufacturer).toBe('Cessna, Piper');
     });
 
+    it('composes columns per row and joins them with their own separator', async () => {
+      const files = new Map([
+        primary(),
+        ['jf', Buffer.from('K,STREET,CITY,KIND\n1,1 A St,Bath,a\n1,,York,a\n', 'utf8')],
+      ]);
+      const config = merging({ fields: ['EXTRA', 'KIND'], separators: { EXTRA: '; ' } });
+      config.joins[0].compose = { EXTRA: ['STREET', 'CITY'] };
+      const { records } = await mapRows(config, files);
+      expect(records.get('1')?.manufacturer).toBe('1 A St, Bath; York');
+    });
+
+    it('does not call a party distinct on a composed column alone', async () => {
+      const files = new Map([
+        primary(),
+        ['jf', Buffer.from('K,STREET,KIND\n1,old,a\n1,new,a\n', 'utf8')],
+      ]);
+      const config = merging({ fields: ['EXTRA', 'KIND'], set_on_merge: { OTHER: 'x' } });
+      config.joins[0].compose = { EXTRA: ['STREET'] };
+      config.mapping['model'] = { field: 'j.OTHER', transform: 'trim_or_null' };
+      const { records } = await mapRows(config, files);
+      expect(records.get('1')?.model).toBeNull();
+    });
+
     it('honours a custom separator', async () => {
       const files = new Map([
         primary(),
