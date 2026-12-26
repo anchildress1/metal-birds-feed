@@ -63,7 +63,8 @@ export function log(level: LogLevel, event: string, fields: Record<string, unkno
     parts.push(`${k}=${escape(v)}`);
   }
   const line = parts.join(' ');
-  console.log(line);
+  // stderr: stdout carries a command's result, which callers parse.
+  console.error(line);
   ensureLogDir();
   try {
     appendFileSync(LOG_PATH, line + '\n');

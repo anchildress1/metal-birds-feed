@@ -26,7 +26,7 @@ Lint enforces only `no-var` and `prefer-const`.
 
 ## Tests
 
-- `tests/` mirrors `src/`; never colocate — Vitest collects `tests/**` only, so a `src/*.test.ts` never runs.
+- `tests/` mirrors `src/`; never colocate — Vitest collects `tests/**` only, so a `src/*.test.ts` never runs. `tests/workflows/` covers `.github/scripts/`.
 - Fixture assertions: `tests/mapping/sources/<id>.test.ts`. Engine behavior: `tests/mapping/engine.test.ts`. PDF sources map through `tests/mapping/pdf-harness.ts`.
 - Keep Vitest's per-file isolation on: `vi.mock` registrations must not leak across files.
 - Run tests with `make test`. The gate thresholds lines, functions, statements and branches per file (`vitest.config.ts`).
@@ -181,7 +181,7 @@ Key collapse on `icao_hex` where published and on `registration_key` where not; 
 
 - Declared cadence ≠ observed rhythm: run at the more frequent; record both in `DATA_LICENSES.md` `## Update cadence`.
 - A source publishing faster than the cron gets its own workflow.
-- Sources that call Gemini (`format: pdf` or a non-English `language:`) run one at a time against the project RPM. `writeDiscoveredSources` splits the CI matrix with the pipeline's own loader; never classify sources by grepping YAML.
+- Sources that call Gemini (`format: pdf` or a non-English `language:`) run one at a time against the project RPM. `planRefresh()` splits the CI matrix with the pipeline's own loader; never classify sources by grepping YAML.
 - Cadence compares whole UTC days, never an ms window: `last_run` is stamped at completion, so a window drifts a day later every cycle.
 - A cadence skip requires the source's slice to exist; a missing slice forces the run.
 - Exactly three things bypass the cadence gate: `DRY_RUN`, `FORCE_REFRESH`, and overdue escalation. No fourth.
@@ -189,11 +189,14 @@ Key collapse on `icao_hex` where published and on `registration_key` where not; 
   - `FORCE_REFRESH` without `REFRESH_SOURCE` throws in `resolveSources()`.
 - Every source declares an alarm: `cadence_days` (alarm at 1.5×) or `stale_after_days`.
   - `stale_after_days` overrides the 1.5× threshold. Set it where observed gaps run past 1.5× the poll interval: 1.5× the longest observed gap, at most 365, above `cadence_days`. Without `cadence_days` the source polls every tick.
-- Staleness issues open and close on level, evaluated every CI run. Never close only on the run that saw new content: a run without a GitHub token (local, VPN, `make ingest`) moves state with nobody to close the issue.
-- A paused source is outside the matrix: the `paused-staleness` job reads its stored state without fetching.
+- Staleness issues open and close on level, evaluated every CI run by the `staleness` job in `refresh.yml` from `source-state` output, never by the refresh. Never close only on the run that saw new content: a run without a GitHub token (local, VPN, `make ingest`) moves state with nobody to close the issue.
+- Only the `staleness` job holds `issues: write`; the refresh jobs download untrusted files and get no token.
+- A source with no staleness reading fails the `staleness` job: it is the only alarm.
 
 ## GitHub Actions
 
+- No GitHub in `src/`: no `GITHUB_*` variable, API call, token, issue or step summary. A command prints its result as JSON on stdout, logs on stderr, and exits non-zero on failure; the workflow turns that into outputs, issues and summaries.
+  - Workflow logic that decides something (which issue opens or closes) goes in `.github/scripts/*.jq` with a test; inline jq only formats.
 - One deploy job, reached only by `workflow_call`. Never give it its own trigger, never add deploy steps to a caller.
 - Its concurrency group is a constant, queued at maximum, never cancelled.
   - Inside a called workflow `${{ github.workflow }}` resolves to the caller's name: an interpolated group files release and refresh deploys separately and can cancel the caller.
@@ -229,7 +232,9 @@ Key collapse on `icao_hex` where published and on `registration_key` where not; 
 
 ### Onboarding surfaces
 
-- A change to `make` targets, `.env.example`, or a required env var updates all three or none: `docs/getting-started.md` · `docs/getting-started-with-ai.md` · the setup skill.
+- Surfaces: `docs/getting-started.md` · `docs/getting-started-with-ai.md` · the setup skill.
+- A changed `make` target or `.env.example` entry updates every surface that mentions it. Never add a mention only to match the others.
+- A new or changed required setup step or env var goes in all three.
 - The setup skill's one real copy is under `.agents/` (what Codex scans). `.claude/skills/` holds a tracked relative symlink. Edit the `.agents/` copy; never replace the symlink with a second real file.
 - `.gitignore` keeps `.claude/*` + `!.claude/skills/`. Ignoring `.claude/` kills the negation — git cannot re-include under an excluded directory — and the symlink vanishes from every clone with nothing failing.
 

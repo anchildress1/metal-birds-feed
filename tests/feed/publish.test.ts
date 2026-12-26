@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
   realpathSync,
@@ -48,13 +47,8 @@ vi.mock('../../src/store/writer.js', () => ({
   },
 }));
 
-const {
-  publishFeed,
-  publishFeedForDeploy,
-  markFeedDeployed,
-  resolveFeedOutputPath,
-  writeDeployOutput,
-} = await import('../../src/feed/publish.js');
+const { publishFeed, publishFeedForDeploy, markFeedDeployed, resolveFeedOutputPath } =
+  await import('../../src/feed/publish.js');
 
 const ENV_SNAPSHOT = { ...process.env };
 
@@ -229,33 +223,5 @@ describe('feed publication', () => {
     await expect(markFeedDeployed('   ')).rejects.toThrow('64-character hex');
     await expect(markFeedDeployed(undefined)).rejects.toThrow('64-character hex');
     await expect(markFeedDeployed('not-a-hash')).rejects.toThrow('64-character hex');
-  });
-});
-
-describe('writeDeployOutput', () => {
-  it('appends the deploy status to $GITHUB_OUTPUT', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'mbf-out-'));
-    const file = join(dir, 'out');
-    process.env['GITHUB_OUTPUT'] = file;
-    try {
-      await writeDeployOutput({ changed: true, hash: HASH64 });
-      await writeDeployOutput({ changed: false, hash: null });
-      expect(readFileSync(file, 'utf8')).toBe(
-        `changed=true\nhash=${HASH64}\nchanged=false\nhash=\n`
-      );
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
-  it('prints to stdout without $GITHUB_OUTPUT', async () => {
-    delete process.env['GITHUB_OUTPUT'];
-    const write = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
-    try {
-      await writeDeployOutput({ changed: false, hash: null });
-      expect(write).toHaveBeenCalledWith('changed=false\nhash=\n');
-    } finally {
-      write.mockRestore();
-    }
   });
 });

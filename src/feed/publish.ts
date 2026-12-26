@@ -1,6 +1,6 @@
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { lstatSync, realpathSync } from 'node:fs';
-import { appendFile, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
 import { R2ArtifactWriter } from '../store/writer.js';
 import { mergeFeedRows, buildFeedDb, hashFeedRows, type FeedSlice } from './feed.js';
 import { log, errorMessage } from '../shared/logger.js';
@@ -98,12 +98,4 @@ export const markFeedDeployed = async (hash: string | undefined): Promise<void> 
   if (!value || !/^[0-9a-f]{64}$/.test(value))
     throw new Error('markFeedDeployed requires a 64-character hex feed hash');
   await new R2ArtifactWriter(r2ConfigFromEnv(), false).writeDeployedFeedHash(value);
-};
-
-// Falls back to stdout without $GITHUB_OUTPUT so a local run prints what CI would export.
-export const writeDeployOutput = async (status: FeedDeployStatus): Promise<void> => {
-  const line = `changed=${status.changed}\nhash=${status.hash ?? ''}\n`;
-  const githubOutput = process.env['GITHUB_OUTPUT'];
-  if (githubOutput) await appendFile(githubOutput, line);
-  else process.stdout.write(line);
 };

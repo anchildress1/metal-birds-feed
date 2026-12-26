@@ -305,10 +305,17 @@ export class R2ArtifactWriter {
     }
   }
 
-  async readState(source: string): Promise<SourceState | null> {
-    return this.readJson(`aircraft/_state/${source}.json`, SourceStateSchema, 'state', null, {
-      source,
-    });
+  // A refresh reads corrupt state as absent and rewrites it. A caller that only reports must pass
+  // `rethrowOnCorruption`: read as absent, the source looks healthy and its alarm is silenced.
+  async readState(source: string, rethrowOnCorruption = false): Promise<SourceState | null> {
+    return this.readJson(
+      `aircraft/_state/${source}.json`,
+      SourceStateSchema,
+      'state',
+      null,
+      { source },
+      rethrowOnCorruption
+    );
   }
 
   async writeState(source: string, state: SourceState): Promise<void> {

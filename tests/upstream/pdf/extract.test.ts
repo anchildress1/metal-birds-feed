@@ -420,7 +420,7 @@ describe('extractPdfRows page chunks', () => {
     requestTableRows
       .mockRejectedValueOnce(new Error('503'))
       .mockRejectedValueOnce(new Error('MAX_TOKENS'));
-    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       await expect(extractPdfRows(MV_PDF, MV)).rejects.toThrow(
         '2 of 2 sent PDF chunks failed; pages 1-5: 503'
@@ -608,7 +608,7 @@ describe('extractPdfRows extraction cache', () => {
     const stored = await storedForMv();
     expect(Object.keys(stored.entries)).toHaveLength(2);
     const { cache, write } = cacheOf(stored);
-    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       await extractPdfRows(MV_PDF, { ...options, cache });
       expect(logSpy.mock.calls.map((c) => String(c[0])).join('\n')).toContain(
@@ -673,7 +673,7 @@ describe('extractPdfRows extraction cache', () => {
     const stored = await storedFor();
     const { cache, write } = cacheOf(null);
     write.mockRejectedValueOnce(new Error('PUT 500'));
-    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       await expect(extractPdfRows(TAIL_PDF, { ...OPTIONS, cache })).resolves.toHaveLength(5);
     } finally {
@@ -686,7 +686,7 @@ describe('extractPdfRows extraction cache', () => {
     const stored = await storedForMv();
     const { cache, write } = cacheOf(null);
     write.mockRejectedValueOnce(new Error('PUT 500'));
-    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       await extractPdfRows(MV_PDF, { ...options, cache });
     } finally {
@@ -734,7 +734,7 @@ describe('extractPdfRows extraction cache', () => {
     const stored = await storedFor();
     const [key] = Object.keys(stored.entries);
     const { cache, write } = cacheOf({ entries: { [key]: (await tailRows()).slice(0, 4) } });
-    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       await expect(extractPdfRows(TAIL_PDF, { ...OPTIONS, cache })).resolves.toHaveLength(5);
       expect(logSpy.mock.calls.map((c) => String(c[0])).join('\n')).toContain(
@@ -762,7 +762,7 @@ describe('extractPdfRows extraction cache', () => {
     );
     const { cache, write } = cacheOf(null);
     write.mockRejectedValue(new Error('PUT 500'));
-    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       await expect(extractPdfRows(MV_PDF, { ...options, cache })).rejects.toThrow(
         '1 of 2 sent PDF chunks failed; pages 6-8: 503'

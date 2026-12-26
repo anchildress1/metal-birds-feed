@@ -259,7 +259,7 @@ describe('engine — negative and edge cases', () => {
     // 'valueOf' is an inherited Object.prototype member; without hasOwn the lookup returns that
     // function, owner.kind becomes a Function, and the row fails schema validation.
     const files = new Map([['primary', Buffer.from('ID,REG,KIND\n1,N1,valueOf\n', 'utf8')]]);
-    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       const { records: r, stats } = await mapRows(config, files);
       expect(stats.failed).toBe(0);
@@ -1716,7 +1716,7 @@ describe('unmatched lookup reporting', () => {
   // A value is a property of the register; only the row count varies, and repeating the line buried the errors.
   it('reports one line per distinct unmatched value, carrying the row count', async () => {
     const rows = ['ID,REG,KIND', '1,N1,Mystery', '2,N2,Mystery', '3,N3,Mystery', '4,N4,Other'];
-    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       await mapRows(config, new Map([['f', Buffer.from(rows.join('\n'))]]));
       const lines = logSpy.mock.calls
@@ -1734,7 +1734,7 @@ describe('unmatched lookup reporting', () => {
     const rows = ['ID,REG,KIND', '1,N1,Mystery'];
     const buf = new Map([['f', Buffer.from(rows.join('\n'))]]);
     await mapRows(config, buf);
-    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       await mapRows(config, buf);
       const line = logSpy.mock.calls
@@ -1756,7 +1756,7 @@ describe('unmatched lookup reporting', () => {
       record_count: { pattern: 'TOTAL=(\\d+)' },
     } as typeof config;
     const rows = ['ID,REG,KIND,NOTE', '1,N1,Mystery,TOTAL=99'];
-    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       await expect(
         mapRows(counted, new Map([['f', Buffer.from(rows.join('\n'))]]))
@@ -1874,7 +1874,7 @@ describe('date rejection ratio guard', () => {
   });
 
   it('nulls a minority of rejected cells, ignoring default, and warns once with counts', async () => {
-    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       const { records, stats } = await run([
         'junk',
@@ -1902,7 +1902,7 @@ describe('date rejection ratio guard', () => {
   });
 
   it('counts neither blank nor null_values cells', async () => {
-    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       // Counting the blanks would put the rejection under half and hide it as a warn.
       await expect(run(['junk', '', '  ', 'NONE', 'NONE'])).rejects.toThrow(/rejected 1 of 1/);
@@ -1916,7 +1916,7 @@ describe('date rejection ratio guard', () => {
   });
 
   it('leaves a non-date transform returning null alone', async () => {
-    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       const { records, stats } = await run(['03/09/2001'], 'unknown');
       expect(stats.failed).toBe(0);
@@ -1984,7 +1984,7 @@ describe('latest_snapshot_by', () => {
   });
 
   it('reports what it dropped', async () => {
-    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       await parse(['ID,REG,ST,PUB', '1,N1,A,2025-04-29', '2,N2,A,2026-03-09']);
       const line = logSpy.mock.calls

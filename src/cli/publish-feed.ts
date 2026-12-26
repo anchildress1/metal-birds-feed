@@ -1,4 +1,4 @@
-import { publishFeedForDeploy, writeDeployOutput } from '../feed/publish.js';
-import { resolveAllSources } from '../jobs/refresh.js';
+import { publishFeedForDeploy } from '../feed/publish.js';
+import { resolveAllSources } from '../config/sources.js';
 
-await writeDeployOutput(await publishFeedForDeploy(resolveAllSources()));
+process.stdout.write(`${JSON.stringify(await publishFeedForDeploy(resolveAllSources()))}\n`);

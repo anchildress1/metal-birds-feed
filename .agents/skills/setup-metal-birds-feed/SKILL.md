@@ -34,14 +34,15 @@ them. A step you cannot perform is a step you stop and hand over, never one you 
 Run each; report as one table, not one message per check.
 
 ```bash
-mise --version; node --version; pnpm --version; git --version; make --version; python3 --version; openssl version; command -v gitleaks || echo "gitleaks: absent"
+mise --version; node --version; pnpm --version; jq --version; git --version; make --version; python3 --version; openssl version; command -v gitleaks || echo "gitleaks: absent"
 ```
 
 | Tool       | Required for                                         | If absent                                                         |
 | ---------- | ---------------------------------------------------- | ----------------------------------------------------------------- |
-| `mise`     | installs the pinned `node` + `pnpm`                  | `curl https://mise.run \| sh`, activate it, then a new shell      |
+| `mise`     | installs the pinned `node`, `pnpm`, `jq`             | `curl https://mise.run \| sh`, activate it, then a new shell      |
 | `node`     | everything                                           | `mise trust && mise install`                                      |
 | `pnpm`     | install, lint, typecheck, tests                      | `mise trust && mise install`                                      |
+| `jq`       | the workflow-script tests in `make check`            | `mise trust && mise install`                                      |
 | `git`      | clone                                                | macOS `xcode-select --install` · Debian `apt-get install -y git`  |
 | `make`     | every command in this skill                          | macOS Xcode CLT · Debian `apt-get install -y make`                |
 | `python3`  | `scripts/check-sources-sorted.py` on a README commit | Debian `apt-get install -y python3`                               |
@@ -49,7 +50,7 @@ mise --version; node --version; pnpm --version; git --version; make --version; p
 | `gitleaks` | any `git commit` (unglobbed pre-commit hook)         | `brew install gitleaks`; defer if not committing                  |
 | `gcloud`   | Phase 7 only                                         | Skip unless the user asks to deploy                               |
 
-`.tool-versions` pins Node and pnpm. Require Node 26+. Without mise, asdf resolves the same file.
+`.tool-versions` pins Node, pnpm and jq. Require Node 26+. Without mise, asdf resolves the same file.
 
 Windows: require WSL before continuing. The Makefile assumes a Unix shell.
 
@@ -130,7 +131,7 @@ Success, all three:
 - `event=pipeline_complete` in `logs/pipeline.log`.
 - `aircraft/nl-ilt.sqlite` in the bucket (via the Cloudflare MCP server if configured, otherwise ask
   the user to look).
-- `make state SOURCE=nl-ilt` logs `event=source_state` with a non-null `last_run`.
+- `make state SOURCE=nl-ilt` prints JSON with a non-null `last_run`.
 
 **Full configured-source pull — confirm all of these before running:**
 

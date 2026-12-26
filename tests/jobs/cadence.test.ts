@@ -2,29 +2,16 @@ import { describe, it, expect } from 'vitest';
 import {
   shouldSkip,
   isOverdue,
-  buildStalenessEntry,
-  buildSummaryMarkdown,
+  daysSinceChange,
   stalenessThresholdDays,
   STALENESS_MULTIPLIER,
 } from '../../src/jobs/cadence.js';
-import type { StalenessEntry } from '../../src/jobs/cadence.js';
 import type { SourceState } from '../../src/store/source-state.js';
 
 const HASH64 = 'a'.repeat(64);
 const HASH_UP = 'b'.repeat(64);
 
 const DAY_MS = 86_400_000;
-
-const entryFor = (
-  source: string,
-  cadence: number,
-  state: SourceState | null,
-  now: Date
-): StalenessEntry => {
-  const entry = buildStalenessEntry(source, { cadence_days: cadence }, state, now);
-  if (entry === null) throw new Error('a cadence source must yield an entry');
-  return entry;
-};
 
 // Absolute, because a relative offset would make the UTC-day assertions depend on the wall clock.
 const stateAt = (lastRun: string, lastChange: string): SourceState => ({
@@ -266,158 +253,36 @@ describe('isOverdue', () => {
   });
 });
 
-describe('buildStalenessEntry', () => {
-  it('marks overdue when change is older than 1.5× cadence', () => {
-    const state = makeState(1, 50);
-    const entry = entryFor('faa', 30, state, new Date());
-    expect(entry.overdue).toBe(true);
-    expect(entry.source).toBe('faa');
-    expect(entry.cadence_days).toBe(30);
-    expect(entry.days_since_change).toBeGreaterThanOrEqual(50);
-  });
-
-  it('marks ok when change is within cadence', () => {
-    const state = makeState(5, 15);
-    const entry = entryFor('tc-ca', 30, state, new Date());
-    expect(entry.overdue).toBe(false);
-    expect(entry.days_since_change).toBeGreaterThanOrEqual(15);
-  });
-
-  it('returns last_content_change: null and days_since_change: null when state is null', () => {
-    const entry = entryFor('nl-ilt', 30, null, new Date());
-    expect(entry.last_content_change).toBeNull();
-    expect(entry.days_since_change).toBeNull();
-    expect(entry.overdue).toBe(false);
-  });
-
-  it('returns days_since_change: null and overdue when last_content_change is unparseable', () => {
-    const state: SourceState = {
-      last_run: new Date().toISOString(),
-      last_content_change: 'not-a-valid-date',
-      record_count: 1,
-      content_hash: HASH64,
-      upstream_hash: HASH_UP,
-    };
-    const entry = entryFor('faa', 30, state, new Date());
-    expect(entry.days_since_change).toBeNull();
-    expect(entry.last_content_change).toBe('not-a-valid-date');
-    expect(entry.overdue).toBe(true);
-  });
-
-  it('clamps skew within the tolerance to 0 days, not overdue', () => {
-    const now = new Date('2026-10-16T12:00:00.000Z');
-    const state: SourceState = {
-      ...makeState(1, 0),
-      last_content_change: new Date(now.getTime() + 5 * 60_000).toISOString(),
-    };
-    const entry = entryFor('faa', 30, state, now);
-    expect(entry.days_since_change).toBe(0);
-    expect(entry.overdue).toBe(false);
-  });
-
-  it('reports a last_content_change beyond the skew tolerance as unknown and overdue', () => {
-    const now = new Date('2026-10-16T12:00:00.000Z');
-    const state: SourceState = {
-      ...makeState(1, 0),
-      last_content_change: new Date(now.getTime() + 3 * DAY_MS).toISOString(),
-    };
-    const entry = entryFor('faa', 30, state, now);
-    expect(entry.days_since_change).toBeNull();
-    expect(entry.overdue).toBe(true);
-  });
+describe('daysSinceChange', () => {
+  const now = new Date('2026-10-16T12:00:00.000Z');
 
   it('floors whole days since the last change', () => {
-    const now = new Date('2026-10-16T12:00:00.000Z');
-    const state: SourceState = {
-      ...makeState(1, 0),
-      last_content_change: '2026-10-13T18:00:00.000Z',
-    };
-    expect(entryFor('faa', 30, state, now).days_since_change).toBe(2);
+    expect(daysSinceChange('2026-10-13T18:00:00.000Z', now)).toBe(2);
+  });
+
+  it.each([
+    ['no recorded change', null],
+    ['an unparseable change', 'not-a-valid-date'],
+    ['a change beyond the skew tolerance', new Date(now.getTime() + 3 * DAY_MS).toISOString()],
+  ])('is null for %s', (_, lastChange) => {
+    expect(daysSinceChange(lastChange, now)).toBeNull();
+  });
+
+  it('clamps skew within the tolerance to 0', () => {
+    expect(daysSinceChange(new Date(now.getTime() + 5 * 60_000).toISOString(), now)).toBe(0);
   });
 });
 
-describe('buildStalenessEntry alarm config', () => {
-  it('returns null for a source declaring no alarm', () => {
-    expect(buildStalenessEntry('x', {}, makeState(1, 500), new Date())).toBeNull();
+describe('isOverdue on an untrustworthy timestamp', () => {
+  const now = new Date('2026-10-16T12:00:00.000Z');
+  const changedAt = (last_content_change: string) => ({ ...makeState(1, 0), last_content_change });
+
+  it('fails open when it is unparseable or beyond the skew tolerance', () => {
+    expect(isOverdue(changedAt('not-a-valid-date'), 45, now)).toBe(true);
+    expect(isOverdue(changedAt('2026-10-19T12:00:00.000Z'), 45, now)).toBe(true);
   });
 
-  it('judges a source with both keys against stale_after_days, keeping its cadence', () => {
-    const entry = buildStalenessEntry(
-      'lt-tka',
-      { cadence_days: 7, stale_after_days: 30 },
-      makeState(1, 20),
-      new Date()
-    );
-    expect(entry).toMatchObject({ cadence_days: 7, threshold_days: 30, overdue: false });
-  });
-});
-
-describe('buildSummaryMarkdown', () => {
-  it('returns empty string for empty entries', () => {
-    expect(buildSummaryMarkdown([])).toBe('');
-  });
-
-  it('includes header row and separator', () => {
-    const state = makeState(5, 15);
-    const entries = [entryFor('faa', 30, state, new Date())];
-    const md = buildSummaryMarkdown(entries);
-    expect(md).toContain('## Source cadence status');
-    expect(md).toContain('| Source | Cadence (days)');
-    expect(md).toContain('| --- |');
-  });
-
-  it('marks overdue entries with ⚠️ and ok entries with ✅', () => {
-    const now = new Date();
-    const okState = makeState(1, 10);
-    const overdueState = makeState(1, 50);
-    const entries = [entryFor('faa', 30, okState, now), entryFor('tc-ca', 30, overdueState, now)];
-    const md = buildSummaryMarkdown(entries);
-    expect(md).toContain('✅ ok');
-    expect(md).toContain('⚠️ overdue');
-  });
-
-  it('sorts entries alphabetically by source', () => {
-    const state = makeState(1, 5);
-    const now = new Date();
-    const entries = [
-      entryFor('tw-caa', 30, state, now),
-      entryFor('faa', 30, state, now),
-      entryFor('nl-ilt', 30, state, now),
-    ];
-    const md = buildSummaryMarkdown(entries);
-    const faaIdx = md.indexOf('faa');
-    const nlIdx = md.indexOf('nl-ilt');
-    const twIdx = md.indexOf('tw-caa');
-    expect(faaIdx).toBeLessThan(nlIdx);
-    expect(nlIdx).toBeLessThan(twIdx);
-  });
-
-  it('shows "never" for entries with no prior state', () => {
-    const entries = [entryFor('faa', 30, null, new Date())];
-    const md = buildSummaryMarkdown(entries);
-    expect(md).toContain('never');
-    expect(md).toContain('unknown');
-  });
-
-  it('populates all six columns with correct values', () => {
-    const now = new Date('2026-06-01T00:00:00.000Z');
-    const state: SourceState = {
-      last_run: '2026-05-31T00:00:00.000Z',
-      last_content_change: '2026-05-16T00:00:00.000Z',
-      record_count: 1,
-      content_hash: HASH64,
-      upstream_hash: HASH_UP,
-    };
-    const entries = [entryFor('faa', 30, state, now)];
-    const md = buildSummaryMarkdown(entries);
-    expect(md).toContain('| faa | 30 | 45 | 2026-05-16T00:00:00.000Z | 16 | ✅ ok |');
-  });
-
-  it('shows "daily" as the cadence of a source with only stale_after_days', () => {
-    const now = new Date('2026-06-01T00:00:00.000Z');
-    const entry = buildStalenessEntry('nl-ilt', { stale_after_days: 11 }, null, now);
-    expect(buildSummaryMarkdown(entry === null ? [] : [entry])).toContain(
-      '| nl-ilt | daily | 11 |'
-    );
+  it('accepts skew within the tolerance', () => {
+    expect(isOverdue(changedAt('2026-10-16T12:05:00.000Z'), 45, now)).toBe(false);
   });
 });
