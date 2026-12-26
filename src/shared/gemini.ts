@@ -1,5 +1,5 @@
-// Shared by the translation client (localize/) and the PDF table extractor (pdf/): neither may import
-// the other.
+// Shared by the translation client (localize/) and the PDF table extractor (upstream/pdf/): neither
+// may import the other.
 
 export const DEFAULT_REQUESTS_PER_MINUTE = 10;
 
