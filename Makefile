@@ -1,4 +1,4 @@
-.PHONY: help install check format format-check lint typecheck test build refresh ingest record-extraction state secret-scan clean serve assemble-feed deploy-only deploy
+.PHONY: help install check format format-check lint typecheck test build refresh ingest record-extraction state list-sources mark-deployed secret-scan clean serve assemble-feed deploy-only deploy
 
 .DEFAULT_GOAL := help
 
@@ -10,6 +10,8 @@ help:
 
 # No fallback path: a stray global install would silently run a pnpm other than the .tool-versions pin.
 PNPM := $(or $(shell command -v pnpm 2>/dev/null),$(error pnpm not on PATH — run `mise install`))
+
+CLI := node dist/cli/main.js
 
 # Cloud Run feed service.
 SERVICE_NAME ?= metal-birds-feed
@@ -59,22 +61,28 @@ build:
 check: format-check lint typecheck test ## Everything CI gates on, in one command
 
 refresh: build ## Update R2: download, map, and write every source (REFRESH_SOURCE=<id> for one)
-	@$(LOAD_ENV); node dist/cli/refresh.js
+	@$(LOAD_ENV); $(CLI) refresh
 
 # A dry run stops after the mapping check: a chained refresh would read the previous stored drop.
 ingest: build ## Store a browser-downloaded register file (SOURCE=<id> FILE=drops/<file>) and refresh it
 	@$(LOAD_ENV); \
 		if [ -z "$${SOURCE:-}" ] || [ -z "$${FILE:-}" ]; then echo "usage: make ingest SOURCE=<id> FILE=drops/<file>"; exit 1; fi; \
-		INGEST_SOURCE="$$SOURCE" INGEST_FILE="$$FILE" node dist/cli/ingest.js || exit $$?; \
+		INGEST_SOURCE="$$SOURCE" INGEST_FILE="$$FILE" $(CLI) ingest ||exit $$?; \
 		if [ "$${DRY_RUN:-false}" = true ]; then echo "DRY_RUN=true: the file maps cleanly; nothing was stored."; exit 0; fi; \
-		REFRESH_SOURCE="$$SOURCE" FORCE_REFRESH=true node dist/cli/refresh.js
+		REFRESH_SOURCE="$$SOURCE" FORCE_REFRESH=true $(CLI) refresh
 
 # Billed: one Gemini call per marked chunk. Review `git diff fixtures/` against the PDFs.
 record-extraction: build ## Re-record Gemini's response for a PDF source's fixtures (SOURCE=<id>)
-	@$(LOAD_ENV); node dist/cli/record-extraction.js "$${SOURCE:-}"
+	@$(LOAD_ENV); $(CLI) record-extraction "$${SOURCE:-}"
 
 state: build ## Show stored refresh state against the staleness threshold (SOURCE=<id>, else .env REFRESH_SOURCE, else all)
-	@$(LOAD_ENV); node dist/cli/source-state.js "$${SOURCE:-$${REFRESH_SOURCE:-}}"
+	@$(LOAD_ENV); $(CLI) source-state "$${SOURCE:-$${REFRESH_SOURCE:-}}"
+
+list-sources: build
+	@$(LOAD_ENV); $(CLI) list-sources
+
+mark-deployed: build
+	@$(LOAD_ENV); $(CLI) mark-deployed "$${FEED_HASH:-}"
 
 secret-scan: ## Scan staged changes for accidentally committed secrets
 	@if command -v gitleaks > /dev/null; then \
@@ -94,7 +102,7 @@ serve: ## Run the feed service locally against feed.sqlite (MBF_FEED_DB_PATH)
 assemble-feed: build ## Build feed.sqlite from the R2 slices (does not refresh)
 	@set -eu; $(LOAD_ENV); \
 		rm -f feed.sqlite; \
-		MBF_FEED_DB_OUT=feed.sqlite node dist/cli/publish-feed.js; \
+		MBF_FEED_DB_OUT=feed.sqlite $(CLI) publish-feed; \
 		test -s feed.sqlite
 
 # Deploys the feed.sqlite on disk; CI calls it after its own assemble + change check.

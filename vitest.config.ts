@@ -9,7 +9,7 @@ export default defineConfig({
       provider: 'v8',
       include: ['src/**/*.ts'],
       reporter: ['text', 'lcov'],
-      // CLI shells and the server bootstrap: no test imports them.
+      // The CLI dispatcher and the server bootstrap: no test imports them.
       exclude: ['src/cli/**', 'src/service/server.ts'],
       // Per file, or a wholly untested new module hides behind the total.
       thresholds: { perFile: true, lines: 85, functions: 85, statements: 85, branches: 80 },
