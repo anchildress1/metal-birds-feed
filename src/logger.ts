@@ -9,7 +9,10 @@ export type LogLevel = 'info' | 'warn' | 'error';
 export const errorMessage = (err: unknown): string => {
   if (!(err instanceof Error)) return String(err);
   const own = err.message || ((err as NodeJS.ErrnoException).code ?? err.name);
-  return err.cause instanceof Error ? `${own}: ${errorMessage(err.cause)}` : own;
+  if (!(err.cause instanceof Error)) return own;
+  const cause = errorMessage(err.cause);
+  // Some callers already quote the cause in their own message.
+  return own.includes(cause) ? own : `${own}: ${cause}`;
 };
 
 // Tests write to their own log: a test run concurrent with a live refresh would interleave

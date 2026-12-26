@@ -31,7 +31,8 @@ class RetryableResponse extends Error {
   readonly response: Response;
 
   constructor(response: Response) {
-    super(`retryable status ${response.status}`);
+    // Worded as the final error words it, so errorMessage does not append it a second time.
+    super(`${response.status} ${response.statusText}`);
     this.response = response;
   }
 }

@@ -139,6 +139,14 @@ describe('errorMessage', () => {
     expect(errorMessage(err)).toBe('fetch failed: ECONNREFUSED');
   });
 
+  it('does not repeat a cause the message already quotes', () => {
+    const cause = new Error('read ECONNRESET');
+
+    expect(errorMessage(new Error('pages 1-5: read ECONNRESET', { cause }))).toBe(
+      'pages 1-5: read ECONNRESET'
+    );
+  });
+
   it('names an Error that has neither a message nor a code', () => {
     expect(errorMessage(new AggregateError([], ''))).toBe('AggregateError');
   });

@@ -403,38 +403,42 @@ describe('toNodeListener', () => {
 
   // A raw socket: http.request would hide whether the connection survived to the second response.
   it.each([
-    ['rejected before the body is read', 401],
-    ['rejected on its declared length', 413],
-  ])('answers the next request on a connection whose 2 MB body was %s', async (_label, status) => {
-    const server = createServer(
-      toNodeListener(async (request) => {
-        // Like the real handler, answer late enough that the adapter has already read a chunk.
-        await delay(20);
-        return new Response('ok', { status: request.method === 'POST' ? status : 200 });
-      })
-    );
-    await new Promise<void>((resolve) => server.listen(0, resolve));
-    const socket = connect((server.address() as AddressInfo).port);
-    try {
-      const size = 2 * 1024 * 1024;
-      let received = '';
-      const both = new Promise<void>((resolve, reject) => {
-        socket.on('error', reject);
-        socket.on('data', (chunk) => {
-          received += String(chunk);
-          if (received.includes('HTTP/1.1 200')) resolve();
+    ['rejected before the body is read', 'POST', 401],
+    ['rejected on its declared length', 'POST', 413],
+    ['refused for its method', 'TRACE', 501],
+  ])(
+    'answers the next request on a connection whose 2 MB body was %s',
+    async (_label, method, status) => {
+      const server = createServer(
+        toNodeListener(async (request) => {
+          // Like the real handler, answer late enough that the adapter has already read a chunk.
+          await delay(20);
+          return new Response('ok', { status: request.method === 'POST' ? status : 200 });
+        })
+      );
+      await new Promise<void>((resolve) => server.listen(0, resolve));
+      const socket = connect((server.address() as AddressInfo).port);
+      try {
+        const size = 2 * 1024 * 1024;
+        let received = '';
+        const both = new Promise<void>((resolve, reject) => {
+          socket.on('error', reject);
+          socket.on('data', (chunk) => {
+            received += String(chunk);
+            if (received.includes('HTTP/1.1 200')) resolve();
+          });
         });
-      });
-      socket.write(`POST / HTTP/1.1\r\nHost: x\r\nContent-Length: ${size}\r\n\r\n`);
-      socket.write('x'.repeat(size));
-      socket.write('GET / HTTP/1.1\r\nHost: x\r\n\r\n');
-      await both;
+        socket.write(`${method} / HTTP/1.1\r\nHost: x\r\nContent-Length: ${size}\r\n\r\n`);
+        socket.write('x'.repeat(size));
+        socket.write('GET / HTTP/1.1\r\nHost: x\r\n\r\n');
+        await both;
 
-      expect(received).toContain(`HTTP/1.1 ${status}`);
-    } finally {
-      socket.destroy();
-      server.closeAllConnections();
-      server.close();
+        expect(received).toContain(`HTTP/1.1 ${status}`);
+      } finally {
+        socket.destroy();
+        server.closeAllConnections();
+        server.close();
+      }
     }
-  });
+  );
 });

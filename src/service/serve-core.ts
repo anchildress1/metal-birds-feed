@@ -1,4 +1,4 @@
-import type { IncomingMessage, RequestListener } from 'node:http';
+import type { IncomingMessage, RequestListener, ServerResponse } from 'node:http';
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import {
   HttpError,
@@ -141,27 +141,33 @@ const toRequest = (req: IncomingMessage): Request => {
 export const toNodeListener =
   (handle: (request: Request) => Promise<Response>): RequestListener =>
   (req, res) => {
-    void (async () => {
-      let request: Request;
-      try {
-        request = toRequest(req);
-      } catch {
-        // TRACE and friends: the Request constructor refuses them.
-        res.writeHead(501).end();
-        return;
-      }
-      try {
-        const response = await handle(request);
-        res.writeHead(response.status, Object.fromEntries(response.headers));
-        res.end(Buffer.from(await response.arrayBuffer()));
-      } catch (error) {
-        console.error(error);
-        res.writeHead(500).end();
-      } finally {
-        // bodyOf has already started the body, so Node skips its own drain: a rejection that left it
-        // unread would stall the connection.
-        req.removeAllListeners('data');
-        req.resume();
-      }
-    })();
+    void respond(handle, req, res).finally(() => {
+      // bodyOf has already started the body, so Node skips its own drain: a response that left it
+      // unread would stall the connection.
+      req.removeAllListeners('data');
+      req.resume();
+    });
   };
+
+const respond = async (
+  handle: (request: Request) => Promise<Response>,
+  req: IncomingMessage,
+  res: ServerResponse
+): Promise<void> => {
+  let request: Request;
+  try {
+    request = toRequest(req);
+  } catch {
+    // TRACE and friends: the Request constructor refuses them.
+    res.writeHead(501).end();
+    return;
+  }
+  try {
+    const response = await handle(request);
+    res.writeHead(response.status, Object.fromEntries(response.headers));
+    res.end(Buffer.from(await response.arrayBuffer()));
+  } catch (error) {
+    console.error(error);
+    res.writeHead(500).end();
+  }
+};
