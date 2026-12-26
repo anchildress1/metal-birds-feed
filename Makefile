@@ -67,7 +67,7 @@ refresh: build ## Update R2: download, map, and write every source (REFRESH_SOUR
 ingest: build ## Store a browser-downloaded register file (SOURCE=<id> FILE=drops/<file>) and refresh it
 	@$(LOAD_ENV); \
 		if [ -z "$${SOURCE:-}" ] || [ -z "$${FILE:-}" ]; then echo "usage: make ingest SOURCE=<id> FILE=drops/<file>"; exit 1; fi; \
-		INGEST_SOURCE="$$SOURCE" INGEST_FILE="$$FILE" $(CLI) ingest ||exit $$?; \
+		INGEST_SOURCE="$$SOURCE" INGEST_FILE="$$FILE" $(CLI) ingest || exit $$?; \
 		if [ "$${DRY_RUN:-false}" = true ]; then echo "DRY_RUN=true: the file maps cleanly; nothing was stored."; exit 0; fi; \
 		REFRESH_SOURCE="$$SOURCE" FORCE_REFRESH=true $(CLI) refresh
 

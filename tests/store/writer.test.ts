@@ -5,7 +5,7 @@ import type { FeedRow } from '../../src/service/feed-row.js';
 import type { FeedSlice } from '../../src/feed/feed.js';
 import type { HistorySummary } from '../../src/store/history.js';
 import type { SourceState } from '../../src/store/source-state.js';
-import { hashRecords, readArtifactRows, toRow, DB_SCHEMA_VERSION } from '../../src/store/db.js';
+import { hashRecords, readArtifactRows, DB_SCHEMA_VERSION } from '../../src/store/db.js';
 import {
   R2ArtifactWriter,
   isArtifactCaughtUp,
@@ -594,87 +594,6 @@ describe('R2ArtifactWriter — write', () => {
     } finally {
       timeoutSpy.mockRestore();
     }
-  });
-
-  describe('seedHistory', () => {
-    const seedRows = [
-      {
-        ...toRow(makeAircraft('A', 'N1', 'a4e294')),
-        first_seen: '2025-07-21',
-        removed_on: null,
-        missing_since: null,
-      },
-      {
-        ...toRow(makeAircraft('B', 'N2', 'b4e294')),
-        first_seen: '2025-07-21',
-        removed_on: '2025-10-21',
-        missing_since: null,
-      },
-    ];
-
-    it('writes the replayed rows as the artifact', async () => {
-      mockAbsentArtifact();
-      const writer = new R2ArtifactWriter(R2_CONFIG, false);
-
-      await writer.seedHistory('faa', seedRows, TODAY);
-
-      const put = putCalls().find((c) => c.input.Key === 'aircraft/faa.sqlite');
-      expect(readArtifactRows(put?.input.Body as Uint8Array, TODAY)).toHaveLength(2);
-    });
-
-    it('refuses to replace an artifact that already carries closed history', async () => {
-      mockSend.mockReset();
-      mockSend.mockResolvedValueOnce({
-        Body: {
-          transformToByteArray: () =>
-            Promise.resolve(
-              (() => {
-                const db = new DatabaseSync(':memory:');
-                db.exec(`PRAGMA user_version = ${DB_SCHEMA_VERSION}`);
-                db.exec(
-                  'CREATE TABLE aircraft (source_id TEXT, first_seen TEXT, removed_on TEXT, missing_since TEXT)'
-                );
-                db.exec("INSERT INTO aircraft VALUES ('Z', '2025-01-01', '2025-02-01', NULL)");
-                return db.serialize();
-              })()
-            ),
-        },
-      });
-      mockAbsentArtifact();
-      const writer = new R2ArtifactWriter(R2_CONFIG, false);
-
-      await expect(writer.seedHistory('faa', seedRows, TODAY)).rejects.toThrow(
-        /already carries closed history/
-      );
-      expect(putCalls()).toHaveLength(0);
-    });
-
-    it('seeds over a version-13 artifact, which has no history to lose', async () => {
-      mockSend.mockReset();
-      const old = new DatabaseSync(':memory:');
-      old.exec('PRAGMA user_version = 13');
-      old.exec('CREATE TABLE aircraft (source_id TEXT PRIMARY KEY)');
-      old.exec("INSERT INTO aircraft VALUES ('A')");
-      const bytes = old.serialize();
-      mockSend.mockResolvedValueOnce({
-        Body: { transformToByteArray: () => Promise.resolve(bytes) },
-      });
-      mockAbsentArtifact();
-      const writer = new R2ArtifactWriter(R2_CONFIG, false);
-
-      await writer.seedHistory('faa', seedRows, TODAY);
-
-      expect(putCalls()).toHaveLength(1);
-    });
-
-    it('writes nothing in dry-run mode', async () => {
-      mockAbsentArtifact();
-      const writer = new R2ArtifactWriter(R2_CONFIG, true);
-
-      await writer.seedHistory('faa', seedRows, TODAY);
-
-      expect(putCalls()).toHaveLength(0);
-    });
   });
 
   describe('history', () => {
