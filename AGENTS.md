@@ -225,7 +225,7 @@ Key collapse on `icao_hex` where published and on `registration_key` where not; 
 Applies when `.git/hooks/commit-msg` contains `Entire CLI`.
 
 - Require `no_auto_install: true` in `lefthook-local.yml`, listed in `.git/info/exclude`.
-- Never run `lefthook install` or `make install`; use `pnpm install --frozen-lockfile`.
+- Never run `lefthook install`; `make install` skips it.
 - Never delete `.git/hooks/*.old`: the next `lefthook install` then silently drops Entire.
 - Wrapper missing → ask the user to run `entire enable`. Never run it.
 

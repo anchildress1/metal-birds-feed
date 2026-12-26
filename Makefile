@@ -30,8 +30,14 @@ CLI_VARS := $(foreach v,$(.VARIABLES),$(if $(filter command line,$(origin $v)),$
 LOAD_ENV = set -a; if [ -f "$(abspath $(ENV_FILE))" ]; then . "$(abspath $(ENV_FILE))"; fi; \
 	$(foreach v,$(CLI_VARS),$v='$(subst ','\'',$($v))';) set +a
 
+# Entire's hooks chain to lefthook's; `lefthook install` over them fails or silently drops Entire.
 install: ## Install dependencies and git hooks
-	$(PNPM) install --frozen-lockfile && $(PNPM) exec lefthook install
+	$(PNPM) install --frozen-lockfile
+	@if grep -qs 'Entire CLI' "$$(git rev-parse --git-path hooks)/commit-msg"; then \
+		echo "Entire manages the git hooks here: skipping lefthook install."; \
+	else \
+		$(PNPM) exec lefthook install; \
+	fi
 
 format:
 	$(PNPM) exec prettier --write .
