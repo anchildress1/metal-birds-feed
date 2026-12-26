@@ -181,7 +181,7 @@ describe('resolveDropPath', () => {
 
 describe('ingest', () => {
   it('stores the file bytes once they map cleanly', async () => {
-    expect(await ingest('th-caat', FILE, false)).toBe(1);
+    expect(await ingest('th-caat', FILE)).toBe(1);
 
     const files = mockMapRows.mock.calls[0]?.[1] as Map<string, Buffer>;
     expect(files.get('register')?.toString()).toBe('%PDF-test');
@@ -192,27 +192,16 @@ describe('ingest', () => {
 
   // The forced refresh that follows maps the same bytes; without the shared cache both bill Gemini.
   it("maps through the source's extraction cache", async () => {
-    await ingest('th-caat', FILE, false);
+    await ingest('th-caat', FILE);
     expect(mockPdfExtractionCache).toHaveBeenCalledWith('th-caat');
     expect(mockMapRows.mock.calls[0]?.[3]).toBe('cache');
   });
 
-  // A dry run writes nothing, so claiming the drop was stored would send the operator after a file
-  // that is not in R2.
-  it.each([
-    [true, 'drop_validated'],
-    [false, 'drop_stored'],
-  ])('logs a dry-run=%s ingest as %s', async (dryRun, event) => {
+  it('logs a stored drop', async () => {
     mockLog.mockClear();
-    await ingest('th-caat', FILE, dryRun);
+    await ingest('th-caat', FILE);
 
-    expect(mockLog.mock.calls.map(([, name]) => name)).toContain(event);
-  });
-
-  it('hands dry-run to the writer', async () => {
-    await ingest('th-caat', FILE, true);
-
-    expect(mockR2Constructor.mock.calls[0]?.[1]).toBe(true);
+    expect(mockLog.mock.calls.map(([, name]) => name)).toContain('drop_stored');
   });
 
   // Every later refresh reads the stored drop, so a bad file stored once fails the source daily.
@@ -222,21 +211,21 @@ describe('ingest', () => {
       stats: { total: 2, ok: 1, failed: 1 },
     });
 
-    await expect(ingest('th-caat', FILE, false)).rejects.toThrow(/1 failures.*not stored/);
+    await expect(ingest('th-caat', FILE)).rejects.toThrow(/1 failures.*not stored/);
     expect(mockWriteDrop).not.toHaveBeenCalled();
   });
 
   it('refuses to store a file that maps to nothing', async () => {
     mockMapRows.mockResolvedValue({ records: new Map(), stats: { total: 0, ok: 0, failed: 0 } });
 
-    await expect(ingest('th-caat', FILE, false)).rejects.toThrow(/mapped 0 records/);
+    await expect(ingest('th-caat', FILE)).rejects.toThrow(/mapped 0 records/);
     expect(mockWriteDrop).not.toHaveBeenCalled();
   });
 
   it('preserves the previous drop when refresh would reject the replacement count', async () => {
     mockReadState.mockResolvedValue(PRIOR);
 
-    await expect(ingest('th-caat', FILE, false)).rejects.toThrow(/drop from prior 1000/);
+    await expect(ingest('th-caat', FILE)).rejects.toThrow(/drop from prior 1000/);
     expect(mockWriteDrop).not.toHaveBeenCalled();
   });
 
@@ -245,7 +234,7 @@ describe('ingest', () => {
     async (count) => {
       mockReadState.mockResolvedValue({ ...PRIOR, record_count: count });
 
-      expect(await ingest('th-caat', FILE, false)).toBe(1);
+      expect(await ingest('th-caat', FILE)).toBe(1);
       expect(mockWriteDrop).toHaveBeenCalledTimes(1);
     }
   );
@@ -260,28 +249,21 @@ describe('ingest', () => {
       stats: { total: 2, ok: 2, failed: 0 },
     });
 
-    expect(await ingest('th-caat', FILE, false)).toBe(2);
+    expect(await ingest('th-caat', FILE)).toBe(2);
     expect(mockWriteDrop).toHaveBeenCalledTimes(1);
   });
 
   it('preserves the previous drop when prior state cannot be read', async () => {
     mockReadState.mockRejectedValue(new Error('state unavailable'));
 
-    await expect(ingest('th-caat', FILE, false)).rejects.toThrow('state unavailable');
-    expect(mockWriteDrop).not.toHaveBeenCalled();
-  });
-
-  it('applies the refresh acceptance guard in dry-run', async () => {
-    mockReadState.mockResolvedValue(PRIOR);
-
-    await expect(ingest('th-caat', FILE, true)).rejects.toThrow(/drop from prior 1000/);
+    await expect(ingest('th-caat', FILE)).rejects.toThrow('state unavailable');
     expect(mockWriteDrop).not.toHaveBeenCalled();
   });
 
   it('propagates parser failures without reading state or storing bytes', async () => {
     mockMapRows.mockRejectedValue(new Error('invalid PDF'));
 
-    await expect(ingest('th-caat', FILE, false)).rejects.toThrow('invalid PDF');
+    await expect(ingest('th-caat', FILE)).rejects.toThrow('invalid PDF');
     expect(mockReadState).not.toHaveBeenCalled();
     expect(mockWriteDrop).not.toHaveBeenCalled();
   });
@@ -289,7 +271,7 @@ describe('ingest', () => {
   it('propagates a drop upload failure', async () => {
     mockWriteDrop.mockRejectedValue(new Error('drop upload denied'));
 
-    await expect(ingest('th-caat', FILE, false)).rejects.toThrow('drop upload denied');
+    await expect(ingest('th-caat', FILE)).rejects.toThrow('drop upload denied');
     expect(mockReadState).toHaveBeenCalledWith('th-caat');
     expect(mockWriteDrop).toHaveBeenCalledTimes(1);
   });
@@ -298,7 +280,7 @@ describe('ingest', () => {
     const link = `${DROP_DIR}/_test-ingest-link.pdf`;
     symlinkSync(resolve('fixtures/th-caat/input/register.pdf'), link);
     try {
-      await expect(ingest('th-caat', link, false)).rejects.toThrow(/inside drops\//);
+      await expect(ingest('th-caat', link)).rejects.toThrow(/inside drops\//);
       expect(mockMapRows).not.toHaveBeenCalled();
       expect(mockWriteDrop).not.toHaveBeenCalled();
     } finally {
@@ -312,17 +294,17 @@ describe('ingest', () => {
       download: { ...MANUAL.download, manual: undefined },
     });
 
-    await expect(ingest('faa', FILE, false)).rejects.toThrow(/not a download\.manual source/);
+    await expect(ingest('faa', FILE)).rejects.toThrow(/not a download\.manual source/);
     expect(mockMapRows).not.toHaveBeenCalled();
   });
 
   it('rejects a malformed source id before loading anything', async () => {
-    await expect(ingest('../faa', FILE, false)).rejects.toThrow(/Invalid source id/);
+    await expect(ingest('../faa', FILE)).rejects.toThrow(/Invalid source id/);
     expect(mockLoadSourceConfig).not.toHaveBeenCalled();
   });
 
   it('rejects a file outside drops/ before reading it', async () => {
-    await expect(ingest('th-caat', 'sources/faa.yaml', false)).rejects.toThrow(/inside drops\//);
+    await expect(ingest('th-caat', 'sources/faa.yaml')).rejects.toThrow(/inside drops\//);
     expect(mockMapRows).not.toHaveBeenCalled();
   });
 });

@@ -347,7 +347,7 @@ describe('localizeRecords', () => {
       { [staleFailure]: 2 }
     );
 
-    await localizeRecords(records, { id: 'br-anac', language: 'pt' }, writer, false, true);
+    await localizeRecords(records, { id: 'br-anac', language: 'pt' }, writer, true);
 
     expect(translateBatch).not.toHaveBeenCalled();
     expect(writeTranslationCache).toHaveBeenCalledWith(
@@ -368,7 +368,7 @@ describe('localizeRecords', () => {
       [hashTranslatable('cancellation_reason', 'MOTIVO C')]: 'Reason C',
     });
 
-    await localizeRecords(records, { id: 'br-anac', language: 'pt' }, writer, false, true);
+    await localizeRecords(records, { id: 'br-anac', language: 'pt' }, writer, true);
 
     expect(writeTranslationCache).not.toHaveBeenCalled();
   });
@@ -385,16 +385,6 @@ describe('localizeRecords', () => {
     // allowPrune defaults false: a truncated upstream reaches here before writer.write can reject
     // it, and pruning against its short candidate set would discard paid translations for good.
     await localizeRecords(records, { id: 'br-anac', language: 'pt' }, writer);
-
-    expect(writeTranslationCache).not.toHaveBeenCalled();
-  });
-
-  it('does not write a pruned cache on a dry run', async () => {
-    const stale = hashTranslatable('cancellation_reason', 'MOTIVO ANTIGO');
-    const records = new Map([['1', make('1', { cancellation_reason: 'AERONAVE EXPORTADA' })]]);
-    const { writer, writeTranslationCache } = fakeWriter({ [stale]: 'Old reason' });
-
-    await localizeRecords(records, { id: 'br-anac', language: 'pt' }, writer, true, true);
 
     expect(writeTranslationCache).not.toHaveBeenCalled();
   });
@@ -660,23 +650,6 @@ describe('localizeRecords', () => {
     // The pre-flight write precedes the Gemini call, so it still happens — but carries no results.
     expect(writeTranslationCache).toHaveBeenCalledTimes(1);
     expect(writeTranslationCache).toHaveBeenCalledWith('br-anac', cacheEnvelope({}));
-  });
-
-  it('never calls Gemini or writes the cache in dry-run mode, and leaves the original text in place', async () => {
-    const records = new Map([['1', make('1', { cancellation_reason: 'AERONAVE EXPORTADA' })]]);
-    const { writer, writeTranslationCache } = fakeWriter();
-
-    const { records: result, stats } = await localizeRecords(
-      records,
-      { id: 'br-anac', language: 'pt' },
-      writer,
-      true
-    );
-
-    expect(translateBatch).not.toHaveBeenCalled();
-    expect(writeTranslationCache).not.toHaveBeenCalled();
-    expect(stats).toEqual({ candidates: 1, cache_hits: 0, translated: 0, failed: 0 });
-    expect(result.get('1')!.cancellation_reason).toBe('AERONAVE EXPORTADA');
   });
 
   it('passes null through for an unpopulated field even when others are translated', async () => {

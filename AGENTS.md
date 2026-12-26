@@ -110,7 +110,6 @@ Lint enforces only `no-var` and `prefer-const`.
   - The fingerprint omits the user prompt, thinking config, and schema shape: editing one serves stale answers. The next fingerprint change must also hash `USER_PART`, `THINKING_CONFIG`, and `responseSchema([''])` (TTD.md) — widening it alone re-bills every source for nothing.
   - A corrupt or empty cache fails the source: read as empty it re-bills everything and drifts cells the mark check never compares.
   - `make ingest` maps through the same cache, so its forced refresh bills nothing new.
-- A dry run reads the cache but suppresses the PUT, so it re-bills every uncached chunk on every run. Verify a PDF change with a real refresh, never repeated dry runs.
 - `fixtures/<id>/extraction/<pdf>.json`: recorded model response per chunk, in chunk order (null for an unsent mark-less chunk); engine tests map from it. On any model or prompt change: `make record-extraction SOURCE=<id>`, review the diff by hand against the PDF, commit it with that change.
 
 ### Values
@@ -187,7 +186,7 @@ Key collapse on `icao_hex` where published and on `registration_key` where not; 
 - Sources that call Gemini (`format: pdf` or a non-English `language:`) run one at a time against the project RPM. `planRefresh()` splits the CI matrix with the pipeline's own loader; never classify sources by grepping YAML.
 - Cadence compares whole UTC days, never an ms window: `last_run` is stamped at completion, so a window drifts a day later every cycle.
 - A cadence skip requires the source's slice to exist; a missing slice forces the run.
-- Exactly three things bypass the cadence gate: `DRY_RUN`, `FORCE_REFRESH`, and overdue escalation. No fourth.
+- Exactly two things bypass the cadence gate: `FORCE_REFRESH` and overdue escalation. No third.
   - Overdue escalation uses the staleness issue's own threshold — one threshold, never two. A source stuck escalated means `cadence_days` or `stale_after_days` is wrong.
   - `FORCE_REFRESH` without `REFRESH_SOURCE` throws in `resolveSources()`.
 - Every source declares an alarm: `cadence_days` (alarm at 1.5×) or `stale_after_days`.

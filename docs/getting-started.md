@@ -31,7 +31,6 @@ If the second rule is more than you signed up for, stop here.
 | GitHub             | Only for automation                                    | Free                                                                                                                                                   |
 
 - Rates: [R2 pricing](https://developers.cloudflare.com/r2/pricing/), [Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing). Check both before a full pull.
-- A dry run never saves what Gemini reads, so it re-bills every PDF chunk not already stored.
 - Translation sends only a few descriptive fields, for changed rows.
 
 ---
@@ -218,9 +217,6 @@ Blank `REFRESH_SOURCE` in `.env` and run `make refresh` again.
     the previous one intact.
   - Later refreshes reuse the stored copy. Until you ingest once, `make refresh` reports that source
     failed; delete its YAML if you don't want it.
-
-- **Dry run:** `DRY_RUN=true` in `.env` is a shape check only. It never translates, and PDF sources
-  still call Gemini.
 
 ---
 

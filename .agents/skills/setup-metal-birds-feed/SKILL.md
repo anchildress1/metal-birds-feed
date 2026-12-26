@@ -109,7 +109,7 @@ grep -c '^MBF_R2_[A-Z_]*=.\+' .env   # expect 4
 
 `GEMINI_API_KEY`:
 
-- Required by any source declaring `format: pdf` (dry runs included) or a non-English `language:`.
+- Required by any source declaring `format: pdf` or a non-English `language:`.
 - Read those declarations from `sources/*.yaml`; never copy a source list into this skill.
 - Defer it until such a source is requested: a missing key throws.
 - Before the first PDF source runs, tell the user each five-page chunk that prints a mark is sent to
@@ -140,9 +140,6 @@ Success, all three:
 - `GEMINI_API_KEY` is set if any remaining source is Gemini-calling (Phase 4).
 - The user has read `DATA_LICENSES.md` **and removed the `sources/<id>.yaml` of every source their own assessment does not cover.** Ashley's clearances do not transfer, and `make refresh` with no `REFRESH_SOURCE` pulls every config on disk. Do not decide coverage for them; let them choose per source.
 - Every `download.manual: true` source has a stored drop or its YAML is gone; otherwise the refresh fails that source and Phase 6 cannot assemble. The user opens `download.url` and saves the register file into `drops/`; then `make ingest SOURCE=<id> FILE=drops/<file>`. Ingest refuses a file that fails mapping or the record-count guard before replacing the stored drop.
-
-`DRY_RUN=true` in `.env` is a shape check, never a rehearsal of the paid run: it does not translate
-and never writes the extraction cache (AGENTS.md § PDF).
 
 ## Phase 6 — Assemble and serve
 

@@ -101,11 +101,9 @@ const artifactKey = (source: string): string => `aircraft/${source}.sqlite`;
 export class R2ArtifactWriter {
   private readonly client: S3Client;
   private readonly bucket: string;
-  private readonly dryRun: boolean;
 
-  constructor(config: R2Config, dryRun = false) {
+  constructor(config: R2Config) {
     this.bucket = config.bucketName;
-    this.dryRun = dryRun;
     this.client = new S3Client({
       region: 'auto',
       endpoint: `https://${config.accountId}.r2.cloudflarestorage.com`,
@@ -166,7 +164,6 @@ export class R2ArtifactWriter {
     const bytes = await this.putArtifact(source, rows);
     log('info', 'artifact_written', {
       source,
-      dry_run: this.dryRun,
       record_count: records.size,
       bytes,
     });
@@ -207,11 +204,10 @@ export class R2ArtifactWriter {
 
   // PRAGMA user_version sits at byte offset 60 (big-endian uint32) of every SQLite header, so a
   // 4-byte range GET reads it. A missing key or short response both mean "not current"; a 404 and
-  // an R2 outage are indistinguishable here. Dry-run trusts the artifact as current.
+  // an R2 outage are indistinguishable here.
   async readArtifactHeader(
     source: string
   ): Promise<{ schemaVersion: number; lastModified: Date } | null> {
-    if (this.dryRun) return { schemaVersion: DB_SCHEMA_VERSION, lastModified: new Date(0) };
     try {
       const res = await this.getObject(artifactKey(source), 'bytes=60-63');
       const bytes = await res.Body?.transformToByteArray();
@@ -228,7 +224,6 @@ export class R2ArtifactWriter {
   // Read and parse, not HEAD: a corrupt slice passes a HEAD, readFeedRows treats it as absent, and
   // publishFeed then fails closed every run until cadence expiry.
   async feedRowsExist(source: string): Promise<boolean> {
-    if (this.dryRun) return true;
     try {
       return (await this.readFeedRows(source)) !== null;
     } catch (err) {
@@ -429,10 +424,6 @@ export class R2ArtifactWriter {
   }
 
   private async put(key: string, body: Uint8Array | string, contentType: string): Promise<void> {
-    if (this.dryRun) {
-      log('info', 'dry_run_put', { key });
-      return;
-    }
     await retry(
       () =>
         this.client.send(

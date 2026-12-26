@@ -36,15 +36,12 @@ export async function run(sourceId: string): Promise<{ skipped: boolean }> {
   const configPath = resolve('sources', `${sourceId}.yaml`);
   const config = loadSourceConfig(configPath);
 
-  const dryRun = process.env['DRY_RUN'] === 'true';
-  // The only other bypass is DRY_RUN, which writes nothing.
   const force = process.env['FORCE_REFRESH'] === 'true';
-  const writer = new R2ArtifactWriter(r2ConfigFromEnv(), dryRun);
+  const writer = new R2ArtifactWriter(r2ConfigFromEnv());
 
   const priorState = await writer.readState(sourceId);
   if (
     priorState !== null &&
-    !dryRun &&
     !force &&
     shouldSkip(priorState, config, new Date()) &&
     (await writer.feedRowsExist(sourceId)) &&
@@ -77,10 +74,6 @@ export async function run(sourceId: string): Promise<{ skipped: boolean }> {
       `Row mapping failed for ${stats.failed} of ${stats.total} ${sourceId} rows; aborting write`
     );
 
-  if (dryRun) {
-    log('info', 'dry_run_mode', { source: sourceId, records: records.size });
-  }
-
   // Pruning the translation cache is destructive and precedes writer.write's retain-ratio guard, so
   // apply the threshold here first: a truncated-but-parseable download would otherwise prune the
   // cache and force the next healthy run to re-buy every dropped translation.
@@ -92,7 +85,6 @@ export async function run(sourceId: string): Promise<{ skipped: boolean }> {
     records,
     config,
     writer,
-    dryRun,
     allowPrune
   );
   log('info', 'localize_summary', { source: sourceId, ...localizeStats });
@@ -108,22 +100,20 @@ export async function run(sourceId: string): Promise<{ skipped: boolean }> {
     new Date().toISOString().slice(0, 10),
     // The slice lands before the artifact so history advances last, and only past every guard.
     async (history) => {
-      if (!dryRun) await writer.writeFeedRows(sourceId, toFeedRows(localized.values(), history));
+      await writer.writeFeedRows(sourceId, toFeedRows(localized.values(), history));
     }
   );
 
   // State advances only after both durable outputs exist. Otherwise cadence gating could suppress
   // recovery from a missing feed slice for the full source cadence.
-  if (!dryRun) {
-    const now = new Date().toISOString();
-    await writer.writeState(sourceId, {
-      last_run: now,
-      last_content_change: writeStats.changed ? now : (priorState?.last_content_change ?? now),
-      record_count: writeStats.record_count,
-      content_hash: writeStats.content_hash,
-      upstream_hash: writeStats.upstream_hash,
-    });
-  }
+  const now = new Date().toISOString();
+  await writer.writeState(sourceId, {
+    last_run: now,
+    last_content_change: writeStats.changed ? now : (priorState?.last_content_change ?? now),
+    record_count: writeStats.record_count,
+    content_hash: writeStats.content_hash,
+    upstream_hash: writeStats.upstream_hash,
+  });
 
   log('info', 'pipeline_complete', { source: sourceId, elapsed_ms: Date.now() - start });
   return { skipped: false };
@@ -152,5 +142,5 @@ export async function main(): Promise<void> {
     process.exit(1);
     return;
   }
-  await publishFeed(resolveAllSources(), process.env['DRY_RUN'] === 'true');
+  await publishFeed(resolveAllSources());
 }

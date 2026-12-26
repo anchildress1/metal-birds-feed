@@ -63,12 +63,10 @@ check: format-check lint typecheck test ## Everything CI gates on, in one comman
 refresh: build ## Update R2: download, map, and write every source (REFRESH_SOURCE=<id> for one)
 	@$(LOAD_ENV); $(CLI) refresh
 
-# A dry run stops after the mapping check: a chained refresh would read the previous stored drop.
 ingest: build ## Store a browser-downloaded register file (SOURCE=<id> FILE=drops/<file>) and refresh it
 	@$(LOAD_ENV); \
 		if [ -z "$${SOURCE:-}" ] || [ -z "$${FILE:-}" ]; then echo "usage: make ingest SOURCE=<id> FILE=drops/<file>"; exit 1; fi; \
 		INGEST_SOURCE="$$SOURCE" INGEST_FILE="$$FILE" $(CLI) ingest || exit $$?; \
-		if [ "$${DRY_RUN:-false}" = true ]; then echo "DRY_RUN=true: the file maps cleanly; nothing was stored."; exit 0; fi; \
 		REFRESH_SOURCE="$$SOURCE" FORCE_REFRESH=true $(CLI) refresh
 
 # Billed: one Gemini call per marked chunk. Review `git diff fixtures/` against the PDFs.
