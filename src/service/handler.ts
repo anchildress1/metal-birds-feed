@@ -1,4 +1,4 @@
-// Pure request logic for the feed service, kept out of the node:http runtime entry
+// Pure request logic for the feed service, kept out of the HTTP runtime entry
 // (src/service/server.ts) so it typechecks, lints, and is unit-tested in the main test suite. The
 // server injects a SQLite-backed RunQuery and the rate-limit CheckLimit; the decisions live here.
 

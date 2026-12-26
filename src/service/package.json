@@ -1,0 +1,9 @@
+{
+  "name": "metal-birds-feed-service",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@hono/node-server": "^2.1.13",
+    "hono": "^5.0.3"
+  }
+}

@@ -1,3 +1,9 @@
+packages:
+  - src/service
 allowBuilds:
   lefthook: true
   protobufjs: false
+blockExoticSubdeps: true
+minimumReleaseAge: 10080
+trustPolicy: no-downgrade
+injectWorkspacePackages: true

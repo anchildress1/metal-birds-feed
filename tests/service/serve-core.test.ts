@@ -1,14 +1,12 @@
-import { setTimeout as delay } from 'node:timers/promises';
 import { connect } from 'node:net';
 import { describe, it, expect, vi } from 'vitest';
-import { createServer, request, type RequestOptions } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { DatabaseSync } from 'node:sqlite';
 import {
   createRateLimiter,
   makeRunQuery,
   serveRequest,
-  toNodeListener,
+  createFeedServer,
 } from '../../src/service/serve-core.js';
 import { buildFeedDb, toFeedRows } from '../../src/feed.js';
 import type { Aircraft } from '../../src/schema.js';
@@ -275,170 +273,80 @@ describe('serveRequest', () => {
   });
 });
 
-describe('toNodeListener', () => {
-  // Reports what the adapter built, so each case asserts on the Request the handler really received.
-  const echo = async (request: Request): Promise<Response> =>
-    Response.json(
-      {
-        method: request.method,
-        pathname: new URL(request.url).pathname,
-        tag: request.headers.get('x-tag'),
-        hasBody: request.body !== null,
-        body: await request.text(),
-      },
-      { status: 201 }
-    );
-
-  const exchange = async (
-    handle: (request: Request) => Promise<Response>,
-    options: RequestOptions,
-    chunks: string[] = []
-  ): Promise<{ status: number; type: string | undefined; body: string }> => {
-    const server = createServer(toNodeListener(handle));
-    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
-    try {
-      const { port } = server.address() as AddressInfo;
-      return await new Promise((done, fail) => {
-        const req = request({ host: '127.0.0.1', port, agent: false, ...options }, (res) => {
-          let body = '';
-          res.setEncoding('utf8');
-          res.on('data', (chunk: string) => (body += chunk));
-          res.on('end', () =>
-            done({ status: res.statusCode ?? 0, type: res.headers['content-type'], body })
-          );
-          res.on('error', fail);
-        });
-        req.on('error', fail);
-        for (const chunk of chunks) req.write(chunk);
-        req.end();
-      });
-    } finally {
-      server.closeAllConnections();
-      await new Promise((done) => server.close(done));
-    }
-  };
-
-  it('serves a GET with no body, relaying status, headers and payload', async () => {
-    const res = await exchange(echo, { method: 'GET', path: '/feed?x=1' });
-
-    expect(res.status).toBe(201);
-    expect(res.type).toContain('application/json');
-    expect(JSON.parse(res.body)).toEqual({
-      method: 'GET',
-      pathname: '/feed',
-      tag: null,
-      hasBody: false,
-      body: '',
-    });
-  });
-
-  it('delivers a POST body written in several chunks', async () => {
-    const res = await exchange(echo, { method: 'POST', path: '/feed' }, ['{"hexes":', '[]}']);
-
-    expect(JSON.parse(res.body)).toMatchObject({
-      method: 'POST',
-      hasBody: true,
-      body: '{"hexes":[]}',
-    });
-  });
-
-  it('still answers 413 to a streamed body over the byte cap', async () => {
+// Through a real socket: the adapter builds the Request and owns the unread-body cleanup.
+describe('createFeedServer', () => {
+  const listen = async (checkLimit = () => Promise.resolve(true)) => {
     const db = testDb();
+    const server = createFeedServer('secret', checkLimit, makeRunQuery(db));
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address() as AddressInfo;
+    const close = () => {
+      server.close();
+      db.close();
+    };
+    return { port, url: `http://127.0.0.1:${port}`, close };
+  };
+  const auth = { authorization: 'Bearer secret' };
+
+  it('answers a lookup', async () => {
+    const { url, close } = await listen();
     try {
-      const res = await exchange(
-        (req) => serveRequest(req, 'secret', () => Promise.resolve(true), makeRunQuery(db)),
-        {
-          method: 'POST',
-          path: '/feed',
-          headers: { authorization: 'Bearer secret', 'transfer-encoding': 'chunked' },
-        },
-        Array.from({ length: 64 }, () => 'x'.repeat(4096))
-      );
+      const res = await fetch(`${url}/feed`, {
+        method: 'POST',
+        headers: auth,
+        body: JSON.stringify({ hexes: ['a1b2c3'] }),
+      });
+
+      expect(res.status).toBe(200);
+      expect(Object.keys((await res.json()) as object)).toContain('a1b2c3');
+    } finally {
+      close();
+    }
+  });
+
+  it('413s a streamed body over the cap that declares no length', async () => {
+    const { url, close } = await listen();
+    try {
+      const res = await fetch(`${url}/feed`, {
+        method: 'POST',
+        headers: auth,
+        body: new Blob(['x'.repeat(256 * 1024)]).stream(),
+        duplex: 'half',
+      });
 
       expect(res.status).toBe(413);
-      expect(JSON.parse(res.body)).toEqual({ error: 'request body too large' });
+      expect(await res.json()).toEqual({ error: 'request body too large' });
     } finally {
-      db.close();
+      close();
     }
   });
 
-  it('keeps a //host/path target as a path', async () => {
-    const res = await exchange(echo, { method: 'GET', path: '//evil.example/feed' });
-
-    expect(JSON.parse(res.body)).toMatchObject({ pathname: '//evil.example/feed' });
-  });
-
-  it('keeps every value of a repeated header', async () => {
-    const res = await exchange(echo, {
-      method: 'GET',
-      path: '/feed',
-      headers: { 'x-tag': ['one', 'two'] },
-    });
-
-    expect(JSON.parse(res.body)).toMatchObject({ tag: 'one, two' });
-  });
-
-  it('501s a method the Request constructor refuses, without reaching the handler', async () => {
-    const handle = vi.fn(echo);
-
-    const res = await exchange(handle, { method: 'TRACE', path: '/feed' });
-
-    expect(res.status).toBe(501);
-    expect(res.body).toBe('');
-    expect(handle).not.toHaveBeenCalled();
-  });
-
-  it('500s and logs a handler that throws', async () => {
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const failure = new Error('boom');
-    try {
-      const res = await exchange(() => Promise.reject(failure), { path: '/feed' });
-
-      expect(res.status).toBe(500);
-      expect(errorSpy).toHaveBeenCalledWith(failure);
-    } finally {
-      errorSpy.mockRestore();
-    }
-  });
-
-  // A raw socket: http.request would hide whether the connection survived to the second response.
+  // A raw socket: fetch would hide whether the connection survived to the second response.
   it.each([
-    ['rejected before the body is read', 'POST', 401],
-    ['rejected on its declared length', 'POST', 413],
-    ['refused for its method', 'TRACE', 501],
-  ])(
-    'answers the next request on a connection whose 2 MB body was %s',
-    async (_label, method, status) => {
-      const server = createServer(
-        toNodeListener(async (request) => {
-          // Like the real handler, answer late enough that the adapter has already read a chunk.
-          await delay(20);
-          return new Response('ok', { status: request.method === 'POST' ? status : 200 });
-        })
-      );
-      await new Promise<void>((resolve) => server.listen(0, resolve));
-      const socket = connect((server.address() as AddressInfo).port);
-      try {
-        const size = 2 * 1024 * 1024;
-        let received = '';
-        const both = new Promise<void>((resolve, reject) => {
-          socket.on('error', reject);
-          socket.on('data', (chunk) => {
-            received += String(chunk);
-            if (received.includes('HTTP/1.1 200')) resolve();
-          });
+    ['refused without a token', '', 401],
+    ['refused on its declared length', 'Authorization: Bearer secret\r\n', 413],
+  ])('answers the next request after a 2 MB body was %s', async (_label, header, status) => {
+    const { port, close } = await listen();
+    const socket = connect(port);
+    try {
+      const size = 2 * 1024 * 1024;
+      let received = '';
+      const both = new Promise<void>((resolve, reject) => {
+        socket.on('error', reject);
+        socket.on('data', (chunk) => {
+          received += String(chunk);
+          if (received.includes('HTTP/1.1 405')) resolve();
         });
-        socket.write(`${method} / HTTP/1.1\r\nHost: x\r\nContent-Length: ${size}\r\n\r\n`);
-        socket.write('x'.repeat(size));
-        socket.write('GET / HTTP/1.1\r\nHost: x\r\n\r\n');
-        await both;
+      });
+      socket.write(`POST /feed HTTP/1.1\r\nHost: x\r\n${header}Content-Length: ${size}\r\n\r\n`);
+      socket.write('x'.repeat(size));
+      socket.write('GET /feed HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer secret\r\n\r\n');
+      await both;
 
-        expect(received).toContain(`HTTP/1.1 ${status}`);
-      } finally {
-        socket.destroy();
-        server.closeAllConnections();
-        server.close();
-      }
+      expect(received).toContain(`HTTP/1.1 ${status}`);
+    } finally {
+      socket.destroy();
+      close();
     }
-  );
+  });
 });

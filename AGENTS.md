@@ -18,7 +18,7 @@
 Lint enforces only `no-var` and `prefer-const`.
 
 - pnpm only, never npm or yarn. A dependency build script needs an `allowBuilds` decision in `pnpm-workspace.yaml`.
-- The service graph (`src/service/`, `src/feed-row.ts`, `src/registration.ts`) runs unbuilt under Node type stripping: relative imports end `.ts`, and it takes no npm dependency. Elsewhere imports end `.js`.
+- The service graph (`src/service/`, `src/feed-row.ts`, `src/registration.ts`) runs unbuilt under Node type stripping: relative imports end `.ts`, and its npm dependencies go in `src/service/package.json`, the only ones the image installs. Elsewhere imports end `.js`.
 
 - A module-private helper called above its definition stays a `function` declaration: `engine.ts` relies on hoisting and `const` is a TDZ crash.
 - Never `await` inside `for`/`while`; use `Promise.all`/`allSettled` + `.map()`. Exception: inherently sequential consumption (stream pumps, backoff chains), with the WHY inline.
