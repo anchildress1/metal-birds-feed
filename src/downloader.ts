@@ -151,6 +151,9 @@ const readWithRetry = async <T>(
 
 export const CERTS_ROOT = resolve('sources', 'certs');
 
+// An Agent owns its connection pool and is never closed, so each PEM gets exactly one.
+const caDispatchers = new Map<string, Agent>();
+
 // `connect.ca` replaces the default roots, so the intermediate is appended to them explicitly.
 // Containment is checked on the realpath: a checked-in symlink must not load a PEM from outside.
 const tlsInit = (config: Pick<DownloadConfig, 'ca_file'>): Pick<FetchInit, 'dispatcher'> => {
@@ -158,8 +161,13 @@ const tlsInit = (config: Pick<DownloadConfig, 'ca_file'>): Pick<FetchInit, 'disp
   const root = realpathSync(CERTS_ROOT);
   const path = realpathSync(resolve(root, config.ca_file));
   if (!path.startsWith(root + sep)) throw new Error(`ca_file escapes ${CERTS_ROOT}: ${path}`);
-  const ca = [...rootCertificates, readFileSync(path, 'utf8')];
-  return { dispatcher: new Agent({ connect: { ca } }) };
+  let dispatcher = caDispatchers.get(path);
+  if (dispatcher === undefined) {
+    const ca = [...rootCertificates, readFileSync(path, 'utf8')];
+    dispatcher = new Agent({ connect: { ca } });
+    caDispatchers.set(path, dispatcher);
+  }
+  return { dispatcher };
 };
 
 // Fetches a register's self-published record total (`record_count.url`). Kept out of `download`

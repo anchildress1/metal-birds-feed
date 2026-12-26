@@ -208,24 +208,20 @@ export const buildSqlite = (rows: ArtifactRow[]): Uint8Array => {
     const insert = db.prepare(
       `INSERT INTO aircraft (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`
     );
-    const insertAll = (rs: ArtifactRow[]): void => {
-      for (const r of rs) {
-        // A column the table lacks would be dropped silently; a column the row lacks is a carried
-        // row from before that column existed, and stores NULL.
-        const stray = Object.keys(r).filter((k) => !known.has(k));
-        if (stray.length > 0)
-          throw new Error(`Row carries columns the artifact lacks: ${stray.join(', ')}`);
-        insert.run(...columns.map((c) => r[c] ?? null));
-      }
-    };
-    db.exec('BEGIN');
-    insertAll(
-      [...rows].sort(
-        (a, b) =>
-          String(a['source_id']).localeCompare(String(b['source_id'])) ||
-          String(a['first_seen']).localeCompare(String(b['first_seen']))
-      )
+    const sorted = [...rows].sort(
+      (a, b) =>
+        String(a['source_id']).localeCompare(String(b['source_id'])) ||
+        String(a['first_seen']).localeCompare(String(b['first_seen']))
     );
+    db.exec('BEGIN');
+    for (const r of sorted) {
+      // A column the table lacks would be dropped silently; a column the row lacks is a carried
+      // row from before that column existed, and stores NULL.
+      const stray = Object.keys(r).filter((k) => !known.has(k));
+      if (stray.length > 0)
+        throw new Error(`Row carries columns the artifact lacks: ${stray.join(', ')}`);
+      insert.run(...columns.map((c) => r[c] ?? null));
+    }
     db.exec('COMMIT');
     return db.serialize();
   } finally {

@@ -1172,6 +1172,19 @@ describe('ca_file', () => {
     expect(ca).toEqual([...rootCertificates, PEM]);
   });
 
+  it('reuses one dispatcher, and so one connection pool, across requests', async () => {
+    mockFetch(Buffer.from('%PDF'));
+    const fn = globalThis.fetch as unknown as Mock;
+    await download(CA_CONFIG, FAST_RETRY);
+    mockFetch(Buffer.from('%PDF'));
+    await download(CA_CONFIG, FAST_RETRY);
+
+    const first = (fn.mock.calls[0]?.[1] as TlsInit).dispatcher;
+    const second = (globalThis.fetch as unknown as Mock).mock.calls.at(-1)?.[1] as TlsInit;
+    expect(first).toBeDefined();
+    expect(second.dispatcher).toBe(first);
+  });
+
   it('applies to the discovery request as well as the download', async () => {
     const fn = vi.fn();
     fn.mockResolvedValueOnce({
