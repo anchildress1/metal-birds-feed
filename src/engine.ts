@@ -1,5 +1,4 @@
-import { isDeepStrictEqual } from 'node:util';
-import { TextDecoder } from 'node:util';
+import { isDeepStrictEqual, TextDecoder } from 'node:util';
 import type {
   SourceConfig,
   FieldMapping,

@@ -130,8 +130,11 @@ const toRequest = (req: IncomingMessage): Request => {
   for (let i = 0; i < req.rawHeaders.length; i += 2)
     headers.append(req.rawHeaders[i] ?? '', req.rawHeaders[i + 1] ?? '');
   const hasBody = method !== 'GET' && method !== 'HEAD';
-  // Concatenated, not resolved: a `//host/path` target must stay a path.
-  return new Request(`http://localhost${req.url ?? '/'}`, {
+  // Only the path is routed on. Assigned, not resolved: a `//host/path` target must stay a path, and
+  // nothing in the target can change the host.
+  const url = new URL('http://localhost');
+  url.pathname = (req.url ?? '/').split('?')[0];
+  return new Request(url, {
     method,
     headers,
     ...(hasBody ? { body: bodyOf(req), duplex: 'half' } : {}),
