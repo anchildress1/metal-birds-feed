@@ -132,6 +132,17 @@ describe('errorMessage', () => {
     expect(errorMessage(new Error('boom'))).toBe('boom');
   });
 
+  it('appends every cause, using the code where a cause has no message', () => {
+    const refused = Object.assign(new AggregateError([], ''), { code: 'ECONNREFUSED' });
+    const err = new TypeError('fetch failed', { cause: refused });
+
+    expect(errorMessage(err)).toBe('fetch failed: ECONNREFUSED');
+  });
+
+  it('names an Error that has neither a message nor a code', () => {
+    expect(errorMessage(new AggregateError([], ''))).toBe('AggregateError');
+  });
+
   it.each([
     ['a thrown string', 'denied', 'denied'],
     ['a thrown number', 42, '42'],

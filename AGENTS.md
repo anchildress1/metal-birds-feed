@@ -27,7 +27,7 @@ Lint enforces only `no-var` and `prefer-const`.
 
 - `tests/` mirrors `src/`; never colocate — Vitest collects `tests/**` only, so a `src/*.test.ts` never runs.
 - Keep Vitest's per-file isolation on: `vi.mock` registrations must not leak across files.
-- Run tests with `make test`. The gate thresholds lines, functions, statements and branches (`vitest.config.ts`).
+- Run tests with `make test`. The gate thresholds lines, functions, statements and branches per file (`vitest.config.ts`); a new CLI shell joins its `exclude` list.
 - A CLI entry point is a one-line shell over an exported function (`mark-deployed.ts`) and carries no test; logic in the shell is untested logic.
 - `fixtures/<source>/` is CI ground truth: real upstream rows, changed only with a schema or config change. `extraction/` also changes with the PDF model or prompt.
   - Keep organization names and every technical value verbatim.

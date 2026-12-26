@@ -142,13 +142,26 @@ export const toNodeListener =
   (handle: (request: Request) => Promise<Response>): RequestListener =>
   (req, res) => {
     void (async () => {
+      let request: Request;
       try {
-        const response = await handle(toRequest(req));
+        request = toRequest(req);
+      } catch {
+        // TRACE and friends: the Request constructor refuses them.
+        res.writeHead(501).end();
+        return;
+      }
+      try {
+        const response = await handle(request);
         res.writeHead(response.status, Object.fromEntries(response.headers));
         res.end(Buffer.from(await response.arrayBuffer()));
       } catch (error) {
         console.error(error);
         res.writeHead(500).end();
+      } finally {
+        // bodyOf has already started the body, so Node skips its own drain: a rejection that left it
+        // unread would stall the connection.
+        req.removeAllListeners('data');
+        req.resume();
       }
     })();
   };

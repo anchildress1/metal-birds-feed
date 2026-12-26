@@ -1,3 +1,4 @@
+import { connect } from 'node:net';
 import { describe, it, expect, vi } from 'vitest';
 import { createServer, request, type RequestOptions } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -229,6 +230,27 @@ describe('serveRequest', () => {
     expect(await res.json()).toEqual({ error: 'request body too large' });
   });
 
+  it.each([
+    ['a chunk that is not bytes', (c: ReadableStreamDefaultController) => c.enqueue('text')],
+    ['a stream that errors', (c: ReadableStreamDefaultController) => c.error(new Error('reset'))],
+  ])('500s %s', async (_label, start) => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const res = await withDb(
+        new Request('https://feed.local/feed', {
+          method: 'POST',
+          headers: { authorization: 'Bearer secret' },
+          body: new ReadableStream({ start }),
+          duplex: 'half',
+        })
+      );
+
+      expect(res.status).toBe(500);
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
   it('413s a streamed body that exceeds the byte cap without a content-length header', async () => {
     const req = new Request('https://feed.local/feed', {
       method: 'POST',
@@ -355,18 +377,61 @@ describe('toNodeListener', () => {
     expect(JSON.parse(res.body)).toMatchObject({ tag: 'one, two' });
   });
 
-  it('500s a method the Request constructor refuses, without reaching the handler', async () => {
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+  it('501s a method the Request constructor refuses, without reaching the handler', async () => {
     const handle = vi.fn(echo);
+
+    const res = await exchange(handle, { method: 'TRACE', path: '/feed' });
+
+    expect(res.status).toBe(501);
+    expect(res.body).toBe('');
+    expect(handle).not.toHaveBeenCalled();
+  });
+
+  it('500s and logs a handler that throws', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const failure = new Error('boom');
     try {
-      const res = await exchange(handle, { method: 'TRACE', path: '/feed' });
+      const res = await exchange(() => Promise.reject(failure), { path: '/feed' });
 
       expect(res.status).toBe(500);
-      expect(res.body).toBe('');
-      expect(handle).not.toHaveBeenCalled();
-      expect(errorSpy).toHaveBeenCalledWith(expect.any(TypeError));
+      expect(errorSpy).toHaveBeenCalledWith(failure);
     } finally {
       errorSpy.mockRestore();
+    }
+  });
+
+  // A raw socket: http.request would hide whether the connection survived to the second response.
+  it.each([
+    ['rejected before the body is read', 401],
+    ['rejected on its declared length', 413],
+  ])('answers the next request on a connection whose 2 MB body was %s', async (_label, status) => {
+    const server = createServer(
+      toNodeListener((request) =>
+        Promise.resolve(new Response('ok', { status: request.method === 'POST' ? status : 200 }))
+      )
+    );
+    await new Promise<void>((resolve) => server.listen(0, resolve));
+    const socket = connect((server.address() as AddressInfo).port);
+    try {
+      const size = 2 * 1024 * 1024;
+      let received = '';
+      const both = new Promise<void>((resolve, reject) => {
+        socket.on('error', reject);
+        socket.on('data', (chunk) => {
+          received += String(chunk);
+          if (received.includes('HTTP/1.1 200')) resolve();
+        });
+      });
+      socket.write(`POST / HTTP/1.1\r\nHost: x\r\nContent-Length: ${size}\r\n\r\n`);
+      socket.write('x'.repeat(size));
+      socket.write('GET / HTTP/1.1\r\nHost: x\r\n\r\n');
+      await both;
+
+      expect(received).toContain(`HTTP/1.1 ${status}`);
+    } finally {
+      socket.destroy();
+      server.closeAllConnections();
+      server.close();
     }
   });
 });

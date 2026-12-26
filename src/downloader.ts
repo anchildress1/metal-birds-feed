@@ -7,7 +7,7 @@ import { crc32 } from 'node:zlib';
 import { Agent } from 'undici';
 import { Open, Parse, type Entry } from 'unzipper';
 import type { DownloadConfig } from './types/config.js';
-import { log } from './logger.js';
+import { errorMessage, log } from './logger.js';
 import { retry, type RetryOptions } from './retry.js';
 
 // At or above this size (or with no Content-Length) the ZIP streams from the response instead of
@@ -135,10 +135,7 @@ const readWithRetry = async <T>(
         isRetryable: (err) => !(err instanceof TerminalError),
         onRetry: (attempt, err) => {
           opts.onRetry?.(attempt, err);
-          // Node's fetch reports every network failure as "fetch failed"; the reason is the cause.
-          const cause =
-            err instanceof Error && err.cause instanceof Error ? ` (${err.cause.message})` : '';
-          log('warn', 'download_retry', { url, attempt, reason: `${String(err)}${cause}` });
+          log('warn', 'download_retry', { url, attempt, reason: errorMessage(err) });
         },
       }
     );

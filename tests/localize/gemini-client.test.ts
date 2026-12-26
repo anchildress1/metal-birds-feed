@@ -283,6 +283,20 @@ describe('translateBatch', () => {
       }
     );
 
+    it('paces requests on a real timer when no sleep is injected', async () => {
+      gemini.respond.mockImplementation(echo);
+
+      const started = performance.now();
+      const { translated } = await translateBatch(manyItems(201), {
+        apiKey: 'k',
+        requestsPerMinute: 600,
+      });
+
+      expect(translated.size).toBe(201);
+      // 600 requests a minute is one every 100 ms; timers may fire a millisecond early.
+      expect(performance.now() - started).toBeGreaterThanOrEqual(99);
+    });
+
     it('does not fire for a chunk that failed', async () => {
       gemini.respond.mockImplementation((req: SentRequest) => {
         const items = sentItems(req);

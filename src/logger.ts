@@ -4,8 +4,13 @@ import { dirname, join } from 'node:path';
 export type LogLevel = 'info' | 'warn' | 'error';
 
 // `unknown` catch values aren't always Error instances (a rejected fetch, a thrown string/object).
-export const errorMessage = (err: unknown): string =>
-  err instanceof Error ? err.message : String(err);
+// Node's fetch says only "fetch failed" and keeps the reason in `cause`, whose own message is empty
+// for a dual-stack connect failure (an AggregateError carrying just a `code`).
+export const errorMessage = (err: unknown): string => {
+  if (!(err instanceof Error)) return String(err);
+  const own = err.message || ((err as NodeJS.ErrnoException).code ?? err.name);
+  return err.cause instanceof Error ? `${own}: ${errorMessage(err.cause)}` : own;
+};
 
 // Tests write to their own log: a test run concurrent with a live refresh would interleave
 // fixture lines into the real log. `make test` sets NODE_ENV=test.
