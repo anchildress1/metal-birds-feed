@@ -186,6 +186,9 @@ export interface DownloadConfig {
   allowed_origins?: string[];
   discover_url?: string;
   discover_pattern?: string;
+  // Download URL with `{}` standing for the discovered capture, for an index naming a file's id but
+  // not the URL that serves it.
+  discover_template?: string;
 }
 
 export interface AllowedMissingSourceIdRowsConfig {

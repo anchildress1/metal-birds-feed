@@ -69,6 +69,7 @@ Lint enforces only `no-var` and `prefer-const`.
 ### Fetching
 
 - `download.prime_url`: for an edge that answers a cold request with 200 + a challenge page and clears it on a cookie. Primed cookies stay origin-locked — a replayed `Cookie` header has no jar enforcing `Domain`.
+- `download.discover_template`: for an index naming a file's id but not the URL that serves it; `{}` takes the `discover_pattern` capture.
 - `download.ca_file`: for a host serving an incomplete TLS chain. Ship only the missing public intermediate under `sources/certs/`. Never ship a root, never disable verification.
 - `download.allowed_origins`: HTTPS origins beyond `url` and `discover_url` that a request or redirect may reach. Never with `download.manual`.
 - A content-encoded body is counted, never sized by Content-Length. Over the cap fails without retry.

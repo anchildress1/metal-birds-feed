@@ -860,6 +860,27 @@ describe('loadSourceConfig', () => {
     }
   });
 
+  it.each([
+    ['without a placeholder', 'https://example.com/dump', true, /exactly one \{\} placeholder/],
+    ['with two placeholders', 'https://example.com/{}/{}', true, /exactly one \{\} placeholder/],
+    ['that is not a URL', 'dump/{}', true, /exactly one \{\} placeholder/],
+    ['without discover_pattern', 'https://example.com/{}', false, /requires .*discover_pattern/],
+  ])('rejects a discover_template %s', (_label, template, discovers, error) => {
+    const tmp = tmpConfig('_test_dl_discover_template.yaml');
+    const discovery = discovers
+      ? "  discover_url: https://example.com/index\n  discover_pattern: '(x)'\n"
+      : '';
+    writeFileSync(
+      tmp,
+      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.csv\n  format: file\n  entries: { register: '.' }\n${discovery}  discover_template: '${template}'\nprimary: register\ndelimiter: ','\nsource_id: ID\nmapping:\n  registration: { field: ID }\n`
+    );
+    try {
+      expect(() => loadSourceConfig(tmp)).toThrow(error);
+    } finally {
+      unlinkSync(tmp);
+    }
+  });
+
   it('rejects discover_pattern that is not a valid regex', () => {
     const tmp = tmpConfig('_test_dl_discover_badre.yaml');
     writeFileSync(
