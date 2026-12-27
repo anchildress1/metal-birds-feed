@@ -47,7 +47,7 @@ Lint enforces only `no-var` and `prefer-const`.
 - Restrictive (PRD §CC.5): exclude and record the reason. Do not email absent a new material fact.
 - CC.2 fallback: no reply in 30 days + no terms prohibiting private caching → proceed for private operator use. Never follow up inside the window. Record residual exposure where terms are narrower than the intended use.
 - Research before the first email: open-data portals, register pages, ToS/disclaimer, robots policy, license declarations.
-- Keep an agency email in `DATA_LICENSES.md` only if that agency replied. `Email` is `n/a` wherever `Reply` is `pending`. Gmail is the record of who was written to.
+- Never record an agency email address in the repo; Gmail holds the correspondence. `DATA_LICENSES.md` records only the sent date (it starts the CC.2 window) and the dated reply state.
 - After recon on an already-emailed agency: update docs, move on; re-contact only on a materially new fact.
 - A new source is complete only with all six surfaces:
 
@@ -251,9 +251,9 @@ Sole record of correspondence and posture; update on every source addition or po
 
 | Section                    | Holds                                                                          | Never holds                                                                        |
 | -------------------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
-| `## Agency Correspondence` | who was written to, when, reply state; bare table                              | reply text                                                                         |
+| `## Agency Correspondence` | who was written to, when, reply state; bare table                              | reply text, email addresses                                                        |
 | `## Required Notices`      | one `<source-id>: "<text>"` line per agency-mandated wording or credit content | rationale, clearance basis, coverage cost, credit line; any source with no mandate |
-| `## Source Posture`        | clearance basis, conditions, residual exposure, coverage cost                  | the served credit line (that is `src/service/attributions.ts`)                     |
+| `## Source Posture`        | CC.1 class, clearance basis, conditions, residual exposure, coverage cost      | the served credit line (that is `src/service/attributions.ts`); fetch mechanics    |
 | `## Update cadence`        | declared vs observed rhythm per source                                         | `cadence_days` values (those live in the YAML)                                     |
 
-- `docs/source-onboarding-checklist.md` is a triage worklist. Its tables stay bare: contact provenance, names, phones, prefixes belong in `DATA_LICENSES.md`.
+- `docs/source-onboarding-checklist.md` is a triage worklist. Its tables stay bare: no contact provenance, names, phones, or prefixes.
