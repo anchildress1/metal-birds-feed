@@ -108,7 +108,7 @@ const datedAtStart = (records: Aircraft[]) => ({
   firstSeen: new Map(records.map((r): [string, string] => [r.source_id, '2026-01-01'])),
   start: '2026-01-01',
 });
-const feedRows = (records: Aircraft[]) => toFeedRows(records, datedAtStart(records)).rows;
+const feedRows = (records: Aircraft[]) => toFeedRows(records, datedAtStart(records), null).rows;
 
 const testDb = (): DatabaseSync => open(buildFeedDb(feedRows([make('1', 'a1b2c3')])));
 

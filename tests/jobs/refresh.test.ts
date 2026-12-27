@@ -286,6 +286,41 @@ describe('run', () => {
     expect(mockWriteFeedRows).toHaveBeenCalledTimes(1);
   });
 
+  describe('a register whose licence requires its printed update date', () => {
+    const pdf = readFileSync('fixtures/es-aesa/input/register.pdf');
+    const withEdition = (edition_pattern: string): SourceConfig => ({
+      ...CONFIG,
+      pdf: { mark_field: 'mark', mark_pattern: 'EC-[A-Z]{3}', edition_pattern },
+    });
+    beforeEach(() => {
+      const record = aircraft();
+      mockDownload.mockResolvedValue(new Map([['master', pdf]]));
+      mockMapRows.mockResolvedValue({
+        records: new Map([['1', record]]),
+        stats: { total: 1, ok: 1, failed: 0 },
+      });
+    });
+
+    it('stamps the date on the slice rows', async () => {
+      mockLoadSourceConfig.mockReturnValue(withEdition('Matrículas Activas a .+'));
+
+      await run('faa');
+
+      const slice = mockWriteFeedRows.mock.calls[0]?.[1] as { rows: { source_edition: string }[] };
+      expect(slice.rows.map((r) => r.source_edition)).toEqual([
+        'Matrículas Activas a 1 de julio de 2026',
+      ]);
+    });
+
+    it('writes nothing when the register stops printing it', async () => {
+      mockLoadSourceConfig.mockReturnValue(withEdition('Edition \\d'));
+
+      await expect(run('faa')).rejects.toThrow(/edition_pattern must match one text on every page/);
+      expect(mockR2Write).not.toHaveBeenCalled();
+      expect(mockWriteState).not.toHaveBeenCalled();
+    });
+  });
+
   it('fetches the published total and hands it to the engine when a source declares one', async () => {
     mockLoadSourceConfig.mockReturnValue({
       ...CONFIG,

@@ -2,6 +2,7 @@ import { resolve } from 'node:path';
 import { loadSourceConfig } from '../config/loader.js';
 import { geminiSources, resolveAllSources, resolveSources } from '../config/sources.js';
 import { download, fetchPublishedTotal } from '../upstream/downloader.js';
+import { printedEdition } from '../upstream/pdf/extract.js';
 import { mapRows } from '../mapping/engine.js';
 import { localizeRecords } from '../localize/localize.js';
 import { MIN_RETAIN_RATIO, R2ArtifactWriter, isArtifactCaughtUp } from '../store/writer.js';
@@ -74,6 +75,13 @@ export async function run(sourceId: string): Promise<{ skipped: boolean }> {
       `Row mapping failed for ${stats.failed} of ${stats.total} ${sourceId} rows; aborting write`
     );
 
+  const register = files.get(config.primary);
+  const editionPattern = config.pdf?.edition_pattern;
+  const edition =
+    register === undefined || editionPattern === undefined
+      ? null
+      : await printedEdition(register, editionPattern);
+
   // Pruning the translation cache is destructive and precedes writer.write's retain-ratio guard, so
   // apply the threshold here first: a truncated-but-parseable download would otherwise prune the
   // cache and force the next healthy run to re-buy every dropped translation.
@@ -100,7 +108,7 @@ export async function run(sourceId: string): Promise<{ skipped: boolean }> {
     new Date().toISOString().slice(0, 10),
     // The slice lands before the artifact so history advances last, and only past every guard.
     async (history) => {
-      await writer.writeFeedRows(sourceId, toFeedRows(localized.values(), history));
+      await writer.writeFeedRows(sourceId, toFeedRows(localized.values(), history, edition));
     }
   );
 

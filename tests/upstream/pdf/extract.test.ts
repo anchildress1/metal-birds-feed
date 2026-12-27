@@ -11,6 +11,7 @@ import {
   chunkKey,
   extractPdfRows,
   pdfExtractOptions,
+  printedEdition,
   type PdfExtraction,
 } from '../../../src/upstream/pdf/extract.js';
 import { recordedTableRows } from './recorded-extraction.js';
@@ -799,6 +800,41 @@ describe('pdfExtractOptions', () => {
   it('refuses a PDF source mapped without an extraction cache', () => {
     expect(() => pdfExtractOptions(hr, undefined)).toThrow(
       'Source "hr-ccaa" needs a pdf block, primary columns, and an extraction cache'
+    );
+  });
+});
+
+describe('printedEdition', () => {
+  const ES_PDF = readFileSync(resolve(HR, '..', '..', 'es-aesa', 'input', 'register.pdf'));
+  const pattern = loadSourceConfig('sources/es-aesa.yaml').pdf?.edition_pattern ?? '';
+  const layer = (pages: string[][]): void => {
+    vi.mocked(extractTextItems).mockResolvedValueOnce({
+      totalPages: pages.length,
+      items: pages.map((page) => page.map((str) => ({ str }))),
+    } as never);
+  };
+
+  it('reads the update date AESA prints on every page', async () =>
+    expect(await printedEdition(ES_PDF, pattern)).toBe('Matrículas Activas a 1 de julio de 2026'));
+
+  it('rejects a page that prints no edition', async () => {
+    layer([['Edition 1', 'EC-AAA'], ['EC-AAB']]);
+    await expect(printedEdition(ES_PDF, 'Edition \\d')).rejects.toThrow(
+      /1 of 2 pages without it, 1 distinct/
+    );
+  });
+
+  it('rejects pages that disagree', async () => {
+    layer([['Edition 1'], ['Edition 2']]);
+    await expect(printedEdition(ES_PDF, 'Edition \\d')).rejects.toThrow(
+      /0 of 2 pages without it, 2 distinct/
+    );
+  });
+
+  it('rejects a register that stopped printing it', async () => {
+    layer([['EC-AAA']]);
+    await expect(printedEdition(ES_PDF, 'Edition \\d')).rejects.toThrow(
+      /1 of 1 pages without it, 0 distinct/
     );
   });
 });

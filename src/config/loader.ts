@@ -242,6 +242,13 @@ const SourceConfigSchema = z
           .min(1)
           .optional(),
         markless_pages: z.number().int().min(1).optional(),
+        edition_pattern: z
+          .string()
+          .min(1)
+          .refine(isValidRegex, {
+            message: 'pdf.edition_pattern must be a valid regular expression',
+          })
+          .optional(),
       })
       .optional(),
     record_count: z

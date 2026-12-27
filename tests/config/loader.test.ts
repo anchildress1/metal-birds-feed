@@ -649,13 +649,14 @@ describe('loadSourceConfig', () => {
   it('accepts a pdf block naming the mark column, its pattern, exclusions, and a markless budget', () => {
     withPdfYaml(
       '_test_pdf_ok.yaml',
-      "  mark_field: mark\n  mark_pattern: '8Q-[A-Z]{3}'\n  mark_pattern_exclusions: [PZO]\n  markless_pages: 1\n",
+      "  mark_field: mark\n  mark_pattern: '8Q-[A-Z]{3}'\n  mark_pattern_exclusions: [PZO]\n  markless_pages: 1\n  edition_pattern: 'Edition \\d'\n",
       (path) => {
         expect(loadSourceConfig(path).pdf).toEqual({
           mark_field: 'mark',
           mark_pattern: '8Q-[A-Z]{3}',
           mark_pattern_exclusions: ['PZO'],
           markless_pages: 1,
+          edition_pattern: 'Edition \\d',
         });
       }
     );
@@ -671,6 +672,11 @@ describe('loadSourceConfig', () => {
       'a mark_pattern that is not a valid regex',
       "  mark_field: mark\n  mark_pattern: '('\n",
       /pdf\.mark_pattern must be a valid regular expression/,
+    ],
+    [
+      'an edition_pattern that is not a valid regex',
+      "  mark_field: mark\n  mark_pattern: '8Q-[A-Z]{3}'\n  edition_pattern: '('\n",
+      /pdf\.edition_pattern must be a valid regular expression/,
     ],
     ['a missing mark_pattern', '  mark_field: mark\n', /invalid source config/i],
     [

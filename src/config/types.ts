@@ -225,6 +225,9 @@ export interface PdfConfig {
   mark_pattern_exclusions?: string[];
   // Trailing mark-less pages allowed; a mark-less chunk is never sent, so its rows drop unseen.
   markless_pages?: number;
+  // The update date the register prints on every page, matched to a whole text item and served
+  // verbatim in the credit. For a licence that requires mentioning it.
+  edition_pattern?: string;
 }
 
 export interface SourceConfig {

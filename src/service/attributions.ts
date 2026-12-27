@@ -69,4 +69,7 @@ const fallback = (source: string): string =>
   `Source: ${source} aviation registry, normalized into this project schema without implying endorsement.`;
 
 // The ready-to-display attribution line for a source. Returned verbatim to the consumer.
-export const attributionFor = (source: string): string => NOTICES[source] ?? fallback(source);
+export const attributionFor = (source: string, edition: string | null = null): string => {
+  const notice = NOTICES[source] ?? fallback(source);
+  return edition === null ? notice : `${notice} Last update stated by the source: ${edition}.`;
+};

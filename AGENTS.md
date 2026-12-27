@@ -99,6 +99,7 @@ Lint enforces only `no-var` and `prefer-const`.
 ### PDF
 
 - A source declares `pdf.mark_field` + `pdf.mark_pattern`, plus `mark_pattern_exclusions` / `markless_pages` where needed. `mark_pattern` matches whole text items; write it unanchored.
+- `pdf.edition_pattern`: only where a licence requires mentioning the update date the register prints. The matched text reaches the served credit verbatim; a page without it, or two different texts, fails the run.
 - Extraction runs per 5-page chunk (`src/upstream/pdf/chunks.ts`): one response cannot hold a large register before `MAX_TOKENS`.
 - The text-layer mark check is the row guard, per chunk: every text item matching `mark_pattern` must be an extracted mark and vice versa, counted one for one. A model can stop early or merge rows and still report STOP.
   - A row printed across a chunk boundary fails the run or loses its continuation lines unchecked. Never relax the check or overlap chunks to pass it; re-chunking is a design change.

@@ -48,6 +48,7 @@ const FEED_ROW: FeedRow = {
   cancellation_reason: null,
   airworthiness_class: null,
   source: 'faa',
+  source_edition: null,
 };
 
 const TODAY = '2026-10-12';
