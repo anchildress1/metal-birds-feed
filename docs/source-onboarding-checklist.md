@@ -23,6 +23,7 @@ Triage worklist for national aircraft registers, derived from the [avcodes.co.uk
 | `jm-jcaa`  | Jamaica       |                                        |
 | `lk-caasl` | Sri Lanka     |                                        |
 | `lt-tka`   | Lithuania     | Paused: upstream geoblocks CI          |
+| `lu-dac`   | Luxembourg    |                                        |
 | `lv-caa`   | Latvia        |                                        |
 | `mv-caa`   | Maldives      |                                        |
 | `nl-ilt`   | Netherlands   |                                        |
@@ -44,7 +45,7 @@ Triage worklist for national aircraft registers, derived from the [avcodes.co.uk
 
 - All sent agencies, send dates, and reply state: [`DATA_LICENSES.md`](../DATA_LICENSES.md) `## Agency Correspondence`.
 - Georgia (GCAA): no denial, no terms found restricting extraction; CC.2 fallback elapsed. Ready to onboard as Private-use.
-- Affirmative reply required (the 30-day fallback does not apply): Algeria, France, Luxembourg.
+- Affirmative reply required (the 30-day fallback does not apply): Algeria, France.
 
 ## ❌ Excluded
 

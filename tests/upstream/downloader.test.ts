@@ -71,7 +71,12 @@ const streamZipResponse = (contentLength?: number | string) => {
   };
 };
 
-const httpErrResponse = (status: number) => ({ ok: false, status, statusText: 'err' });
+const httpErrResponse = (status: number) => ({
+  ok: false,
+  status,
+  statusText: 'err',
+  headers: new Headers(),
+});
 
 const FAA_DOWNLOAD_CONFIG: DownloadConfig = {
   url: 'https://registry.faa.gov/database/ReleasableAircraft.zip',
@@ -785,6 +790,44 @@ describe('download — discover_url + discover_pattern', () => {
     await download(cfg);
 
     expect(fetchFn.mock.calls[1]?.[0]).toBe('https://cdn.example.org/abs.ods');
+  });
+
+  it('builds the download URL from discover_template and the encoded capture', async () => {
+    const fetchFn = mockFetchSequence([
+      { ok: true, status: 200, statusText: 'OK', body: '{"id": "a$&/b"}' },
+      { ok: true, status: 200, statusText: 'OK', body: Buffer.from('csv-bytes') },
+    ]);
+
+    await download({
+      ...DISCOVER_CONFIG,
+      discover_pattern: '"id": "([^"]+)"',
+      discover_template: 'https://www.example.test/dump/{}?bom=true',
+    });
+
+    expect(fetchFn.mock.calls[1]?.[0]).toBe('https://www.example.test/dump/a%24%26%2Fb?bom=true');
+  });
+
+  it('names an AWS WAF challenge instead of accepting its empty 202 as the file', async () => {
+    const fn = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>();
+    fn.mockResolvedValue(
+      new Response('', { status: 202, headers: { 'x-amzn-waf-action': 'challenge' } })
+    );
+    setFetch(fn);
+
+    await expect(
+      download({ url: DISCOVER_CONFIG.url, format: 'file', entries: { register: '.' } }, FAST_RETRY)
+    ).rejects.toThrow('Download failed: 202 blocked by an AWS WAF challenge');
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects any other success status that is not a 200', async () => {
+    const fn = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>();
+    fn.mockResolvedValue(new Response('half', { status: 206, statusText: 'Partial Content' }));
+    setFetch(fn);
+
+    await expect(
+      download({ url: DISCOVER_CONFIG.url, format: 'file', entries: { register: '.' } }, FAST_RETRY)
+    ).rejects.toThrow('Download failed: 206 Partial Content');
   });
 
   it('rejects an unapproved discovery origin before downloading', async () => {

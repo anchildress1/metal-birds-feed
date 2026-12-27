@@ -47,7 +47,7 @@ Lint enforces only `no-var` and `prefer-const`.
 - Restrictive (PRD §CC.5): exclude and record the reason. Do not email absent a new material fact.
 - CC.2 fallback: no reply in 30 days + no terms prohibiting private caching → proceed for private operator use. Never follow up inside the window. Record residual exposure where terms are narrower than the intended use.
 - Research before the first email: open-data portals, register pages, ToS/disclaimer, robots policy, license declarations.
-- Keep an agency email in `DATA_LICENSES.md` only if that agency replied. `Email` is `n/a` wherever `Reply` is `pending`. Gmail is the record of who was written to.
+- Never record an agency email address in the repo; Gmail holds the correspondence. `DATA_LICENSES.md` records only the sent date (it starts the CC.2 window) and the dated reply state.
 - After recon on an already-emailed agency: update docs, move on; re-contact only on a materially new fact.
 - A new source is complete only with all six surfaces:
 
@@ -69,6 +69,7 @@ Lint enforces only `no-var` and `prefer-const`.
 ### Fetching
 
 - `download.prime_url`: for an edge that answers a cold request with 200 + a challenge page and clears it on a cookie. Primed cookies stay origin-locked — a replayed `Cookie` header has no jar enforcing `Domain`.
+- `download.discover_template`: for an index naming a file's id but not the URL that serves it; `{}` takes the `discover_pattern` capture.
 - `download.ca_file`: for a host serving an incomplete TLS chain. Ship only the missing public intermediate under `sources/certs/`. Never ship a root, never disable verification.
 - `download.allowed_origins`: HTTPS origins beyond `url` and `discover_url` that a request or redirect may reach. Never with `download.manual`.
 - A content-encoded body is counted, never sized by Content-Length. Over the cap fails without retry.
@@ -83,6 +84,7 @@ Lint enforces only `no-var` and `prefer-const`.
 - `header_text`: required on a `columns` + `skip_rows` source with a discarded header row, so a column swap or rename fails the run. Copy it verbatim from the live file, annotations included.
 - `record_count`: catches a dropped row writing a short artifact.
   - Use the separate-endpoint form for any paged API that cannot self-report truncation. A publication landing between the two responses fails the run — rerun, never relax.
+  - `max_difference`: only where the register's own numbering skips or repeats an entry. Set it to the largest gap seen across intact publications, never to admit a short file.
   - Count against parsed rows where the published total covers history `latest_snapshot_by` filters.
   - `count_matches: true` is for a register stating no total but listing one entry per row elsewhere (a sitemap). Verify the listing equals the rows, and pattern only per-row entries.
 - Merge blocks (`merge_duplicates`, `joins[].merge_duplicates`) are for registers emitting one row per co-registered party; never drop the extra rows.
@@ -98,6 +100,7 @@ Lint enforces only `no-var` and `prefer-const`.
 ### PDF
 
 - A source declares `pdf.mark_field` + `pdf.mark_pattern`, plus `mark_pattern_exclusions` / `markless_pages` where needed. `mark_pattern` matches whole text items; write it unanchored.
+- `pdf.edition_pattern`: only where a licence requires mentioning the update date the register prints. The matched text reaches the served credit verbatim; a page without it, or two different texts, fails the run.
 - Extraction runs per 5-page chunk (`src/upstream/pdf/chunks.ts`): one response cannot hold a large register before `MAX_TOKENS`.
 - The text-layer mark check is the row guard, per chunk: every text item matching `mark_pattern` must be an extracted mark and vice versa, counted one for one. A model can stop early or merge rows and still report STOP.
   - A row printed across a chunk boundary fails the run or loses its continuation lines unchecked. Never relax the check or overlap chunks to pass it; re-chunking is a design change.
@@ -248,11 +251,11 @@ Key collapse on `icao_hex` where published and on `registration_key` where not; 
 
 Sole record of correspondence and posture; update on every source addition or posture change.
 
-| Section                    | Holds                                                                          | Never holds                                                                        |
-| -------------------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
-| `## Agency Correspondence` | who was written to, when, reply state; bare table                              | reply text                                                                         |
-| `## Required Notices`      | one `<source-id>: "<text>"` line per agency-mandated wording or credit content | rationale, clearance basis, coverage cost, credit line; any source with no mandate |
-| `## Source Posture`        | clearance basis, conditions, residual exposure, coverage cost                  | the served credit line (that is `src/service/attributions.ts`)                     |
-| `## Update cadence`        | declared vs observed rhythm per source                                         | `cadence_days` values (those live in the YAML)                                     |
+| Section                    | Holds                                                                         | Never holds                                                                        |
+| -------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `## Agency Correspondence` | who was written to, when, reply state; bare table                             | reply text, email addresses                                                        |
+| `## Required Notices`      | one `<source-id>: "<text>"` line per mandated source, holding all its wording | rationale, clearance basis, coverage cost, credit line; any source with no mandate |
+| `## Source Posture`        | CC.1 class, clearance basis, conditions, residual exposure, coverage cost     | the served credit line (that is `src/service/attributions.ts`); fetch mechanics    |
+| `## Update cadence`        | declared vs observed rhythm per source                                        | `cadence_days` values (those live in the YAML)                                     |
 
-- `docs/source-onboarding-checklist.md` is a triage worklist. Its tables stay bare: contact provenance, names, phones, prefixes belong in `DATA_LICENSES.md`.
+- `docs/source-onboarding-checklist.md` is a triage worklist. Its tables stay bare: no contact provenance, names, phones, or prefixes.

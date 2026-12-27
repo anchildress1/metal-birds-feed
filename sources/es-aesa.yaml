@@ -24,6 +24,8 @@ format: pdf
 pdf:
   mark_field: mark
   mark_pattern: 'EC-[A-Z0-9]{3}'
+  # Real Decreto 1495/2011 art. 7(c): a reuser mentions the update date the original prints.
+  edition_pattern: 'Matrículas Activas a \d{1,2} de [a-z]+ de \d{4}'
 
 columns:
   register:

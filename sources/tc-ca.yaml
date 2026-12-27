@@ -192,7 +192,7 @@ mapping:
     transform: trim_or_null
 
   # TC publishes DATE_MANUFACTURE_ASSEMBLY as a full YYYY/MM/DD; v2 does not
-  # extract the year. Field-coverage gap documented in DATA_LICENSES.md.
+  # extract the year.
   year_manufactured:
     constant: ~
 

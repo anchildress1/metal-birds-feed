@@ -124,10 +124,14 @@ const readWithRetry = async <T>(
     return await retry(
       async () => {
         const res = await fetchApproved(url, init, origins);
-        if (!res.ok) {
+        // Only a 200 carries the file: AWS WAF answers a challenged request with an empty 202, which
+        // `res.ok` accepts and the parser then reports as a corrupt register.
+        if (res.status !== 200) {
           await res.body?.cancel();
           if (RETRYABLE_STATUS.has(res.status)) throw new RetryableResponse(res);
-          throw new TerminalError(`${label}: ${res.status} ${res.statusText}`);
+          const waf = res.headers.get('x-amzn-waf-action');
+          const reason = waf === null ? res.statusText : `blocked by an AWS WAF ${waf}`;
+          throw new TerminalError(`${label}: ${res.status} ${reason}`);
         }
         return await read(res);
       },
@@ -367,6 +371,7 @@ const resolveDownloadUrl = async (
 ): Promise<string> => {
   const discoverUrl = config.discover_url;
   const discoverPattern = config.discover_pattern;
+  const template = config.discover_template;
   if (!discoverUrl || !discoverPattern) return config.url;
   log('info', 'discover_start', { discover_url: discoverUrl });
   // Matching happens inside the retry: a 200 bot-challenge page, a stale CDN variant, or an
@@ -393,6 +398,8 @@ const resolveDownloadUrl = async (
           `Discovery pattern matched on ${discoverUrl} but captured no URL (pattern needs a capture group)`
         );
       }
+      // Split, not replace(): a `$` in the capture would be read as a replacement pattern.
+      if (template !== undefined) return template.split('{}').join(encodeURIComponent(captured));
       return new URL(captured, res.url || discoverUrl).toString();
     },
     opts,

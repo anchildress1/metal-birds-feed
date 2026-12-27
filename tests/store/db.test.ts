@@ -92,6 +92,7 @@ const make = (id: string, hex: string | null, reg: string): Aircraft => ({
   idera_authorised_party: null,
   idera_authorised_party_detail: null,
   fractional_ownership: null,
+  filing_reference: null,
   certification_date: null,
   airworthiness_date: null,
   expiration_date: null,
@@ -179,6 +180,7 @@ const populated: Aircraft = {
   idera_authorised_party: 'IDERA Bank AG',
   idera_authorised_party_detail: 'idera detail',
   fractional_ownership: 'Y',
+  filing_reference: '30, 218',
   certification_date: '2025-08-15',
   airworthiness_date: '2024-01-02',
   expiration_date: '2030-06-30',
@@ -305,6 +307,7 @@ describe('buildSqlite', () => {
       idera_authorised_party: 'IDERA Bank AG',
       idera_authorised_party_detail: 'idera detail',
       fractional_ownership: 'Y',
+      filing_reference: '30, 218',
       certification_date: '2025-08-15',
       airworthiness_date: '2024-01-02',
       expiration_date: '2030-06-30',
@@ -441,6 +444,7 @@ describe('buildSqlite', () => {
       'idera_authorised_party',
       'idera_authorised_party_detail',
       'fractional_ownership',
+      'filing_reference',
       'certification_date',
       'airworthiness_date',
       'expiration_date',
@@ -518,6 +522,7 @@ describe('hashRecords', () => {
     delete predating['home_base_address'];
     delete predating['idera_authorised_party_detail'];
     delete predating['fractional_ownership'];
+    delete predating['filing_reference'];
     expect(hashOne(bare)).toBe(hashOne(predating as unknown as Aircraft));
   });
 
@@ -533,6 +538,7 @@ describe('hashRecords', () => {
     ['owner county', { owner: { ...bare.owner, county: '173' } }],
     ['owner region', { owner: { ...bare.owner, region: '3' } }],
     ['fractional ownership', { fractional_ownership: 'Y' }],
+    ['filing reference', { filing_reference: '30, 218' }],
     ['IDERA detail', { idera_authorised_party_detail: 'letter' }],
   ])('counts a published %s as a change', (_field, change) => {
     expect(hashOne({ ...bare, ...change })).not.toBe(hashOne(bare));
@@ -553,8 +559,8 @@ describe('artifact history columns', () => {
     missing_since: null,
   });
 
-  it('pins the schema version at 18', () => {
-    expect(DB_SCHEMA_VERSION).toBe(18);
+  it('pins the schema version at 19', () => {
+    expect(DB_SCHEMA_VERSION).toBe(19);
   });
 
   it('keeps a closed and a live row for the same source_id', () => {
@@ -721,7 +727,7 @@ describe('readArtifactRows', () => {
     expect(readArtifactRows(db.serialize(), '2026-10-12')[0]['status']).toBe('unknown');
   });
 
-  it.each([16, 17])('carries a version-%i row forward unchanged', (version) => {
+  it.each([16, 17, 18])('carries a version-%i row forward unchanged', (version) => {
     const db = new DatabaseSync(':memory:');
     db.exec(`PRAGMA user_version = ${version}`);
     db.exec('CREATE TABLE aircraft (source_id TEXT, removed_on TEXT)');
@@ -732,7 +738,7 @@ describe('readArtifactRows', () => {
     ]);
   });
 
-  it.each([12, 19])('has no path from version %i, so it fails closed', (version) => {
+  it.each([12, 20])('has no path from version %i, so it fails closed', (version) => {
     const db = new DatabaseSync(':memory:');
     db.exec(`PRAGMA user_version = ${version}`);
     db.exec('CREATE TABLE aircraft (source_id TEXT)');
@@ -774,13 +780,26 @@ describe('readArtifactRows', () => {
         hops.push(17);
         return rows.map((r) => ({ ...r, at17: 'u' }));
       },
+      18: (rows: ArtifactRow[]): ArtifactRow[] => {
+        hops.push(18);
+        return rows.map((r) => ({ ...r, at18: 't' }));
+      },
     };
 
     const rows = readArtifactRows(db.serialize(), '2026-10-12', migrations);
 
-    expect(hops).toEqual([12, 13, 14, 15, 16, 17]);
+    expect(hops).toEqual([12, 13, 14, 15, 16, 17, 18]);
     expect(rows).toEqual([
-      { source_id: '1', at12: 'x', at13: 'y', at14: 'z', at15: 'w', at16: 'v', at17: 'u' },
+      {
+        source_id: '1',
+        at12: 'x',
+        at13: 'y',
+        at14: 'z',
+        at15: 'w',
+        at16: 'v',
+        at17: 'u',
+        at18: 't',
+      },
     ]);
   });
 

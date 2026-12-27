@@ -152,6 +152,12 @@ const SourceConfigSchema = z
           .min(1)
           .refine(isValidRegex, { message: 'discover_pattern must be a valid regular expression' })
           .optional(),
+        discover_template: z
+          .string()
+          .refine((t) => t.split('{}').length === 2 && URL.canParse(t), {
+            message: 'discover_template must be a URL with exactly one {} placeholder',
+          })
+          .optional(),
       })
       .refine((d) => Object.keys(d.entries).length >= 1, {
         message: 'download.entries must have at least one alias',
@@ -166,6 +172,9 @@ const SourceConfigSchema = z
       })
       .refine((d) => (d.discover_url === undefined) === (d.discover_pattern === undefined), {
         message: 'download.discover_url and download.discover_pattern must be set together',
+      })
+      .refine((d) => d.discover_template === undefined || d.discover_pattern !== undefined, {
+        message: 'download.discover_template requires download.discover_pattern',
       })
       // A manually replayed Cookie header has no browser jar enforcing Domain scope. Keep every
       // request that receives primed cookies on the origin that issued them.
@@ -233,6 +242,13 @@ const SourceConfigSchema = z
           .min(1)
           .optional(),
         markless_pages: z.number().int().min(1).optional(),
+        edition_pattern: z
+          .string()
+          .min(1)
+          .refine(isValidRegex, {
+            message: 'pdf.edition_pattern must be a valid regular expression',
+          })
+          .optional(),
       })
       .optional(),
     record_count: z
@@ -243,6 +259,7 @@ const SourceConfigSchema = z
         url: z.url().optional(),
         against: z.enum(['parsed', 'mapped']).optional(),
         count_matches: z.boolean().optional(),
+        max_difference: z.number().int().min(1).optional(),
       })
       .refine((rc) => rc.count_matches === true || hasOneCaptureGroup(rc.pattern), {
         message: 'record_count.pattern must have exactly one capture group',

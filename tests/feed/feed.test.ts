@@ -26,13 +26,17 @@ const open = (bytes: Uint8Array): DatabaseSync => {
 // Every row predates history, so first_seen ranks nothing unless a test sets it.
 const NO_HISTORY: HistorySummary = { firstSeen: new Map(), start: '2026-01-01' };
 const sliceRows = (records: Aircraft[], history: HistorySummary = NO_HISTORY): SliceRow[] =>
-  toFeedRows(records, {
-    start: history.start,
-    firstSeen: new Map([
-      ...records.map((r): [string, string] => [r.source_id, history.start]),
-      ...history.firstSeen,
-    ]),
-  }).rows;
+  toFeedRows(
+    records,
+    {
+      start: history.start,
+      firstSeen: new Map([
+        ...records.map((r): [string, string] => [r.source_id, history.start]),
+        ...history.firstSeen,
+      ]),
+    },
+    null
+  ).rows;
 const asSlice = (rows: SliceRow[], history_start = NO_HISTORY.start): FeedSlice => ({
   history_start,
   rows,
@@ -104,6 +108,7 @@ const make = (id: string, hex: string | null, overrides: Partial<Aircraft> = {})
   idera_authorised_party: null,
   idera_authorised_party_detail: null,
   fractional_ownership: null,
+  filing_reference: null,
   certification_date: null,
   airworthiness_date: null,
   expiration_date: null,
@@ -351,13 +356,17 @@ describe('toFeedRows', () => {
   });
 
   it('stamps each slice row with its first_seen', () => {
-    const slice = toFeedRows([make('1', 'a1b2c3'), make('2', '4d5e6f', { registration: 'N2' })], {
-      firstSeen: new Map([
-        ['1', '2026-06-01'],
-        ['2', '2026-01-01'],
-      ]),
-      start: '2026-01-01',
-    });
+    const slice = toFeedRows(
+      [make('1', 'a1b2c3'), make('2', '4d5e6f', { registration: 'N2' })],
+      {
+        firstSeen: new Map([
+          ['1', '2026-06-01'],
+          ['2', '2026-01-01'],
+        ]),
+        start: '2026-01-01',
+      },
+      null
+    );
     expect(slice.history_start).toBe('2026-01-01');
     expect(Object.fromEntries(slice.rows.map((r) => [r.icao_hex, r.first_seen]))).toEqual({
       a1b2c3: '2026-06-01',
@@ -365,10 +374,29 @@ describe('toFeedRows', () => {
     });
   });
 
+  it('carries the register edition onto every slice row and into the served database', () => {
+    const { rows } = toFeedRows(
+      [make('1', 'a1b2c3'), make('2', null)],
+      {
+        firstSeen: new Map([
+          ['1', '2026-01-01'],
+          ['2', '2026-01-01'],
+        ]),
+        start: '2026-01-01',
+      },
+      'Matrículas Activas a 1 de julio de 2026'
+    );
+    const db = open(buildFeedDb(merge([rows])));
+    expect(db.prepare('SELECT source_edition FROM feed').all()).toEqual([
+      { source_edition: 'Matrículas Activas a 1 de julio de 2026' },
+      { source_edition: 'Matrículas Activas a 1 de julio de 2026' },
+    ]);
+  });
+
   // A defaulted date would rank the row against history it never had.
   it('throws on a live row its history does not date', () =>
     expect(() =>
-      toFeedRows([make('1', 'a1b2c3')], { firstSeen: new Map(), start: '2026-01-01' })
+      toFeedRows([make('1', 'a1b2c3')], { firstSeen: new Map(), start: '2026-01-01' }, null)
     ).toThrow(/no first_seen for live row 1/));
 
   it('reports a dropped key rather than absorbing it', () => {
@@ -720,9 +748,9 @@ describe('buildFeedDb', () => {
     // enum once gained values while only db.ts was bumped.
     const db = open(buildFeedDb([]));
     try {
-      expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 11 });
-      expect(FEED_DB_VERSION).toBe(11);
-      expect(FEED_SLICE_VERSION).toBe(4);
+      expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: 12 });
+      expect(FEED_DB_VERSION).toBe(12);
+      expect(FEED_SLICE_VERSION).toBe(5);
     } finally {
       db.close();
     }
@@ -769,6 +797,14 @@ describe('hashFeedRows', () => {
     const [a, b] = rows();
     const mutated: FeedRow = { ...b, model: 'CHANGED', seats: 99 };
     expect(hashFeedRows([a, mutated])).not.toBe(hashFeedRows([a, b]));
+  });
+
+  // The only signal that redeploys a register reprinted with a new date and the same rows.
+  it('changes when only the register edition changes', () => {
+    const [a] = rows();
+    expect(hashFeedRows([{ ...a, source_edition: 'Edition 2' }])).not.toBe(
+      hashFeedRows([{ ...a, source_edition: 'Edition 1' }])
+    );
   });
 
   it('is independent of the key order within a row', () => {
@@ -877,6 +913,7 @@ describe('toFeedRows never serves the stored party fields', () => {
         home_base_address: 'PRIVATE-base',
         idera_authorised_party_detail: 'PRIVATE-idera',
         fractional_ownership: 'PRIVATE-fractional',
+        filing_reference: 'PRIVATE-filing',
         lien_status_source_text: 'PRIVATE-lien',
       }),
     ]);

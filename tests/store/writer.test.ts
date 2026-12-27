@@ -48,6 +48,7 @@ const FEED_ROW: FeedRow = {
   cancellation_reason: null,
   airworthiness_class: null,
   source: 'faa',
+  source_edition: null,
 };
 
 const TODAY = '2026-10-12';
@@ -211,6 +212,7 @@ function makeAircraft(id: string, reg: string, hex: string | null = null): Aircr
     idera_authorised_party: null,
     idera_authorised_party_detail: null,
     fractional_ownership: null,
+    filing_reference: null,
     certification_date: null,
     airworthiness_date: null,
     expiration_date: null,

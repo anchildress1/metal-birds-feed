@@ -73,6 +73,10 @@ export async function parseCSV(buf: Buffer, options: ParseOptions): Promise<Row[
     );
   }
   const allowedRagged = options.allowed_ragged_rows ?? 0;
+  // CKAN's datastore export ends its header with CRLF and every row with LF. Auto-detection takes the
+  // header's ending for the whole file and reads all the rows as one.
+  const firstCrlf = text.indexOf('\r\n');
+  const headerOnlyCrlf = firstCrlf !== -1 && firstCrlf === text.lastIndexOf('\r\n');
   return new Promise((resolve, reject) => {
     parse(
       text,
@@ -84,6 +88,7 @@ export async function parseCSV(buf: Buffer, options: ParseOptions): Promise<Row[
         relax_column_count: true,
         relax_quotes: true,
         cast,
+        ...(headerOnlyCrlf && { record_delimiter: ['\r\n', '\n'] }),
       },
       (err, records: Row[], info?: { invalid_field_length: number }) => {
         const ragged = info?.invalid_field_length ?? 0;

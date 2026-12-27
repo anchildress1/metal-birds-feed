@@ -48,6 +48,7 @@ const rec = (hex: string, reg: string): FeedRow => ({
   cancellation_reason: null,
   airworthiness_class: null,
   source: 'faa',
+  source_edition: null,
 });
 
 // Test-only convenience over routeRequest for the many cases that already hold a parsed body.
@@ -194,6 +195,21 @@ describe('toResponseMap', () => {
   it("attaches the source's exact attribution line to each row", () => {
     const map = toResponseMap([rec('a1b2c3', 'N1')]); // rec() is source 'faa'
     expect(map['a1b2c3'].attribution).toContain('Federal Aviation Administration (FAA)');
+  });
+
+  it('states the register edition inside the attribution, never as its own field', () => {
+    const map = toResponseMap([
+      { ...rec('a1b2c3', 'EC-AAP'), source: 'es-aesa', source_edition: 'Activas a 1 de julio' },
+    ]);
+    expect(map['a1b2c3'].attribution).toMatch(
+      /^Data source: Agencia Estatal de Seguridad Aérea .* Last update stated by the source: Activas a 1 de julio\.$/
+    );
+    expect(map['a1b2c3']).not.toHaveProperty('source_edition');
+  });
+
+  it('leaves the attribution unchanged for a register printing no edition', () => {
+    const map = toResponseMap([rec('a1b2c3', 'N1')]);
+    expect(map['a1b2c3'].attribution).not.toContain('Last update');
   });
 
   it('composes display-ready type and engine so the consumer never joins columns itself', () => {

@@ -6,7 +6,7 @@ import type { ArtifactRow, Bind } from './history.js';
 // Written into PRAGMA user_version and salted into the artifact's content_hash (writer.ts): a
 // DDL-only change that alters no serialized row would otherwise never bust the write-skip gate.
 // Salting the hash, not the state envelope, keeps record_count/upstream_hash valid through the migration.
-export const DB_SCHEMA_VERSION = 18;
+export const DB_SCHEMA_VERSION = 19;
 
 const bySourceId = (a: Aircraft, b: Aircraft): number => {
   if (a.source_id < b.source_id) return -1;
@@ -27,6 +27,7 @@ const HASHED_WHEN_SET = new Set([
   'county',
   'region',
   'fractional_ownership',
+  'filing_reference',
 ]);
 
 export const hashRecords = (records: Map<string, Aircraft>): string => {
@@ -122,6 +123,7 @@ const toColumns = (r: Aircraft): Record<FlatColumn, Bind> => ({
   idera_authorised_party: r.idera_authorised_party,
   idera_authorised_party_detail: r.idera_authorised_party_detail,
   fractional_ownership: r.fractional_ownership,
+  filing_reference: r.filing_reference,
   certification_date: r.certification_date,
   airworthiness_date: r.airworthiness_date,
   expiration_date: r.expiration_date,
@@ -203,6 +205,7 @@ const DDL = `CREATE TABLE aircraft (
   idera_authorised_party TEXT,
   idera_authorised_party_detail TEXT,
   fractional_ownership TEXT,
+  filing_reference TEXT,
   certification_date TEXT,
   airworthiness_date TEXT,
   expiration_date TEXT,
@@ -311,6 +314,8 @@ const MIGRATIONS: Record<number, Migration> = {
   16: (rows) => rows,
   // Adds the party county and region and the fractional ownership columns, on the same terms.
   17: (rows) => rows,
+  // Adds the filing reference column, on the same terms.
+  18: (rows) => rows,
 };
 
 /**

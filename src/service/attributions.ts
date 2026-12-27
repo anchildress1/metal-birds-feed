@@ -53,6 +53,9 @@ const NOTICES: Record<string, string> = {
     'Source data from the Jamaica Civil Aviation Authority (JCAA) — https://www.jcaa.gov.jm/aircraft-registry-page/; publicly accessible with no specified license and treated as Private-use, normalized into this project schema without implying endorsement.',
   'lk-caasl':
     'Source data from the Civil Aviation Authority of Sri Lanka (CAASL) — https://www.caa.lk/en/downloads/sl-aircraft-register; publicly accessible with no specified license and treated as Private-use, normalized into this project schema without implying endorsement.',
+  // ODC-BY 1.0 §4.3 supplies the opening wording; the dataset and licence links are part of it.
+  'lu-dac':
+    "Contains information from Relevé luxembourgeois des immatriculations (https://data.public.lu/en/datasets/releve-luxembourgeois-des-immatriculations/), which is made available under the ODC Attribution License (https://opendatacommons.org/licenses/by/1-0/). Published by the Direction de l'Aviation Civile, Luxembourg; normalized into this project schema without implying endorsement.",
   // CAAT's 2026-05-21 reply conditions use on crediting CAAT and referencing its official website.
   'th-caat':
     'Source data from the Civil Aviation Authority of Thailand (CAAT) — https://www.caat.or.th; used and shared with permission for non-commercial use, normalized into this project schema without implying endorsement.',
@@ -66,4 +69,7 @@ const fallback = (source: string): string =>
   `Source: ${source} aviation registry, normalized into this project schema without implying endorsement.`;
 
 // The ready-to-display attribution line for a source. Returned verbatim to the consumer.
-export const attributionFor = (source: string): string => NOTICES[source] ?? fallback(source);
+export const attributionFor = (source: string, edition: string | null): string => {
+  const notice = NOTICES[source] ?? fallback(source);
+  return edition === null ? notice : `${notice} Last update stated by the source: ${edition}.`;
+};

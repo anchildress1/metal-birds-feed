@@ -40,4 +40,6 @@ export interface FeedRow {
   cancellation_reason: string | null;
   airworthiness_class: string | null;
   source: string;
+  // The update date the register prints, verbatim. Served inside `attribution`, never as a field.
+  source_edition: string | null;
 }

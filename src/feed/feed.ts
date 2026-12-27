@@ -64,13 +64,17 @@ const resolveCandidates = (candidates: Aircraft[], history: HistorySummary): Air
   if (current.length === 1 || head === null) return head;
   // Both sides are projected by the same function, so key order is fixed and JSON.stringify is a
   // sound identity test here — unlike hashFeedRows, which compares across code paths.
-  const reference = JSON.stringify(toFeedRow(head, null));
-  return current.every((r) => JSON.stringify(toFeedRow(r, null)) === reference) ? head : null;
+  const reference = JSON.stringify(toFeedRow(head, null, null));
+  return current.every((r) => JSON.stringify(toFeedRow(r, null, null)) === reference) ? head : null;
 };
 
 // Collapsed on icao_hex where published, else on the normalized mark: hex-only keying would exclude
 // every hex-less register.
-export const toFeedRows = (records: Iterable<Aircraft>, history: HistorySummary): FeedSlice => {
+export const toFeedRows = (
+  records: Iterable<Aircraft>,
+  history: HistorySummary,
+  edition: string | null
+): FeedSlice => {
   const byHex = new Map<string, Aircraft[]>();
   const byMark = new Map<string, Aircraft[]>();
   for (const r of records) {
@@ -119,7 +123,7 @@ export const toFeedRows = (records: Iterable<Aircraft>, history: HistorySummary)
   reportWithinSourceAmbiguity(ambiguousHex, [...ambiguousMarks]);
 
   const toSliceRow = (r: Aircraft, hex: string | null): SliceRow => ({
-    ...toFeedRow(r, hex),
+    ...toFeedRow(r, hex, edition),
     first_seen: firstSeenOf(r, history),
   });
   return {
@@ -170,7 +174,11 @@ const reportWithinSourceAmbiguity = (hexes: string[], marks: string[]): void => 
 // toFeedRows filters a null status out before any row reaches byHex/byMark, so reaching this
 // function with one is a producer bug, not upstream data — the same class of guarantee
 // assertUniqueKeys enforces below, and it lets FeedRow keep status as a plain non-nullable string.
-const toFeedRow = (r: Aircraft, icao_hex: string | null): FeedRow => {
+const toFeedRow = (
+  r: Aircraft,
+  icao_hex: string | null,
+  source_edition: string | null
+): FeedRow => {
   if (r.status === null) throw new Error('toFeedRow received a null-status record');
   return {
     icao_hex,
@@ -209,6 +217,7 @@ const toFeedRow = (r: Aircraft, icao_hex: string | null): FeedRow => {
     cancellation_reason: r.cancellation_reason,
     airworthiness_class: r.airworthiness_class,
     source: r.source,
+    source_edition,
   } satisfies FeedRow;
 };
 
@@ -337,6 +346,7 @@ const COLUMN_TYPES: Record<keyof FeedRow, string> = {
   cancellation_reason: 'TEXT',
   airworthiness_class: 'TEXT',
   source: 'TEXT NOT NULL',
+  source_edition: 'TEXT',
 };
 
 // Single source of column truth: the DDL, the INSERT, and FeedSliceSchema all derive from this,
@@ -360,8 +370,8 @@ const FeedRowObjectSchema = z.strictObject(
     COLUMNS.map((column) => [column, columnSchema(COLUMN_TYPES[column])])
   ) as FeedRowShape
 );
-export const FEED_SLICE_VERSION = 4;
-export const FEED_DB_VERSION = 11;
+export const FEED_SLICE_VERSION = 5;
+export const FEED_DB_VERSION = 12;
 
 // Only the current version is accepted: an older slice lacks fields or rows the current producer
 // keeps, so migrating it would publish that gap. A rejected slice regenerates from the register.

@@ -74,6 +74,7 @@ const make = (id: string, hex: string): Aircraft =>
     idera_authorised_party: null,
     idera_authorised_party_detail: null,
     fractional_ownership: null,
+    filing_reference: null,
     certification_date: null,
     airworthiness_date: null,
     expiration_date: null,
@@ -108,7 +109,7 @@ const datedAtStart = (records: Aircraft[]) => ({
   firstSeen: new Map(records.map((r): [string, string] => [r.source_id, '2026-01-01'])),
   start: '2026-01-01',
 });
-const feedRows = (records: Aircraft[]) => toFeedRows(records, datedAtStart(records)).rows;
+const feedRows = (records: Aircraft[]) => toFeedRows(records, datedAtStart(records), null).rows;
 
 const testDb = (): DatabaseSync => open(buildFeedDb(feedRows([make('1', 'a1b2c3')])));
 

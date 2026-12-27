@@ -1,0 +1,2450 @@
+[
+  [
+    {
+      "mark": "LX-ABC",
+      "manufacturer": "BOMBARDIER INC.",
+      "type": "BD-700-1A10 GLOBAL\nEXPRESS XRS",
+      "serial": "9213",
+      "owner": "DMH AVIATION LTD.",
+      "operator": "GLOBAL JET LUXEMBOURG S.A."
+    },
+    {
+      "mark": "LX-AFA",
+      "manufacturer": "AIR TRACTOR INC.",
+      "type": "AT-802",
+      "serial": "802-1043",
+      "owner": "CARGOLUX AIRLINES\nINTERNATIONAL S.A.",
+      "operator": "AQUARIUS AERIAL FIREFIGHTER S.À R.L."
+    },
+    {
+      "mark": "LX-AFB",
+      "manufacturer": "AIR TRACTOR INC.",
+      "type": "AT-802A",
+      "serial": "802A-1047",
+      "owner": "CARGOLUX AIRLINES\nINTERNATIONAL S.A.",
+      "operator": "AQUARIUS AERIAL FIREFIGHTER S.À R.L."
+    },
+    {
+      "mark": "LX-AFC",
+      "manufacturer": "AIR TRACTOR INC.",
+      "type": "AT-802A",
+      "serial": "802A-1039",
+      "owner": "CARGOLUX AIRLINES\nINTERNATIONAL S.A.",
+      "operator": "AQUARIUS AERIAL FIREFIGHTER S.À R.L."
+    },
+    {
+      "mark": "LX-AFF",
+      "manufacturer": "AIR TRACTOR INC.",
+      "type": "AT-802A",
+      "serial": "802A-1108",
+      "owner": "CARGOLUX AIRLINES\nINTERNATIONAL S.A.",
+      "operator": "AQUARIUS AERIAL FIREFIGHTER S.À R.L."
+    },
+    {
+      "mark": "LX-AFG",
+      "manufacturer": "AIR TRACTOR INC.",
+      "type": "AT-802",
+      "serial": "802-1143",
+      "owner": "CARGOLUX AIRLINES\nINTERNATIONAL S.A.",
+      "operator": "AQUARIUS AERIAL FIREFIGHTER S.À R.L."
+    },
+    {
+      "mark": "LX-AFH",
+      "manufacturer": "AIR TRACTOR INC.",
+      "type": "AT-802A",
+      "serial": "802A-1139",
+      "owner": "CARGOLUX AIRLINES\nINTERNATIONAL S.A.",
+      "operator": "AQUARIUS AERIAL FIREFIGHTER S.À R.L."
+    },
+    {
+      "mark": "LX-AFI",
+      "manufacturer": "AIR TRACTOR INC.",
+      "type": "AT-802",
+      "serial": "802-1151",
+      "owner": "CARGOLUX AIRLINES\nINTERNATIONAL S.A.",
+      "operator": "AQUARIUS AERIAL FIREFIGHTER S.À R.L."
+    },
+    {
+      "mark": "LX-AFJ",
+      "manufacturer": "AIR TRACTOR INC.",
+      "type": "AT-802",
+      "serial": "802-1184",
+      "owner": "CARGOLUX AIRLINES\nINTERNATIONAL S.A.",
+      "operator": "AQUARIUS AERIAL FIREFIGHTER S.À R.L."
+    },
+    {
+      "mark": "LX-AFK",
+      "manufacturer": "AIR TRACTOR INC.",
+      "type": "AT-802A",
+      "serial": "802A-1207",
+      "owner": "CARGOLUX AIRLINES\nINTERNATIONAL S.A.",
+      "operator": "AQUARIUS AERIAL FIREFIGHTER S.À R.L."
+    },
+    {
+      "mark": "LX-AFL",
+      "manufacturer": "AIR TRACTOR INC.",
+      "type": "AT-802",
+      "serial": "802-1230",
+      "owner": "CARGOLUX AIRLINES\nINTERNATIONAL S.A.",
+      "operator": "AQUARIUS AERIAL FIREFIGHTER S.À R.L."
+    },
+    {
+      "mark": "LX-AGD",
+      "manufacturer": "GULFSTREAM AEROSPACE\nCORPORATION",
+      "type": "GVIII-G700 (G700)",
+      "serial": "87056",
+      "owner": "BLUE SKY S.À R.L.",
+      "operator": "GLOBAL JET LUXEMBOURG S.A."
+    },
+    {
+      "mark": "LX-AIA",
+      "manufacturer": "THE NEW PIPER AIRCRAFT, INC",
+      "type": "PA18C",
+      "serial": "18-1011",
+      "owner": "PIPER CLUB ASBL",
+      "operator": "PIPER CLUB ASBL"
+    },
+    {
+      "mark": "LX-AIB",
+      "manufacturer": "THE NEW PIPER AIRCRAFT, INC",
+      "type": "PA28-161 Cadet",
+      "serial": "28-41086",
+      "owner": "AÉRO-SPORT DU GRAND-DUCHÉ\nDE LUXEMBOURG A.S.B.L.",
+      "operator": "AÉRO-SPORT DU GRAND-DUCHÉ DE\nLUXEMBOURG A.S.B.L."
+    },
+    {
+      "mark": "LX-AIC",
+      "manufacturer": "REIMS AVIATION, CESSNA",
+      "type": "F172L",
+      "serial": "0852",
+      "owner": "AÉRO-SPORT DU GRAND-DUCHÉ\nDE LUXEMBOURG A.S.B.L.",
+      "operator": "AÉRO-SPORT DU GRAND-DUCHÉ DE\nLUXEMBOURG A.S.B.L."
+    },
+    {
+      "mark": "LX-AID",
+      "manufacturer": "REIMS AVIATION, CESSNA",
+      "type": "F172N",
+      "serial": "1972",
+      "owner": "AÉRO-SPORT DU GRAND-DUCHÉ\nDE LUXEMBOURG A.S.B.L.",
+      "operator": "AÉRO-SPORT DU GRAND-DUCHÉ DE\nLUXEMBOURG A.S.B.L."
+    },
+    {
+      "mark": "LX-AIE",
+      "manufacturer": "CESSNA AIRCRAFT COMPANY",
+      "type": "172S Skyhawk SP",
+      "serial": "172S10739",
+      "owner": "AÉRO-SPORT DU GRAND-DUCHÉ\nDE LUXEMBOURG A.S.B.L.",
+      "operator": "AÉRO-SPORT DU GRAND-DUCHÉ DE\nLUXEMBOURG A.S.B.L."
+    },
+    {
+      "mark": "LX-AIF",
+      "manufacturer": "THE NEW PIPER AIRCRAFT, INC",
+      "type": "PA28-161 Cadet",
+      "serial": "28-41173",
+      "owner": "AÉRO-SPORT DU GRAND-DUCHÉ\nDE LUXEMBOURG A.S.B.L.",
+      "operator": "AÉRO-SPORT DU GRAND-DUCHÉ DE\nLUXEMBOURG A.S.B.L."
+    },
+    {
+      "mark": "LX-AIG",
+      "manufacturer": "THE NEW PIPER AIRCRAFT, INC",
+      "type": "PA28-161 Cadet",
+      "serial": "28-41315",
+      "owner": "AÉRO-SPORT DU GRAND-DUCHÉ\nDE LUXEMBOURG A.S.B.L.",
+      "operator": "AÉRO-SPORT DU GRAND-DUCHÉ DE\nLUXEMBOURG A.S.B.L."
+    },
+    {
+      "mark": "LX-AIL",
+      "manufacturer": "BELLANCA AIRCRAFT CORP.",
+      "type": "CITABRIA 7 ECA",
+      "serial": "1055-74",
+      "owner": "KNUEWELEK.S.C.",
+      "operator": "KNUEWELEK.S.C."
+    },
+    {
+      "mark": "LX-AIM",
+      "manufacturer": "PIPER AIRCRAFT, INC.",
+      "type": "PA 44-180 (SEMINOLE)",
+      "serial": "44-7995207",
+      "owner": "AÉRO-SPORT DU GRAND-DUCHÉ\nDE LUXEMBOURG A.S.B.L.",
+      "operator": "AÉRO-SPORT DU GRAND-DUCHÉ DE\nLUXEMBOURG A.S.B.L."
+    },
+    {
+      "mark": "LX-AIN",
+      "manufacturer": "TEXTRON AVIATION INC.",
+      "type": "525A CJ2+",
+      "serial": "525A-0387",
+      "owner": "ARDENT INVEST S.A.",
+      "operator": "FLYING GROUP LUX S.A."
+    },
+    {
+      "mark": "LX-AIO",
+      "manufacturer": "CESSNA AIRCRAFT COMPANY",
+      "type": "172S Skyhawk SP",
+      "serial": "172S10722",
+      "owner": "AÉRO-SPORT DU GRAND-DUCHÉ\nDE LUXEMBOURG A.S.B.L.",
+      "operator": "AÉRO-SPORT DU GRAND-DUCHÉ DE\nLUXEMBOURG A.S.B.L."
+    },
+    {
+      "mark": "LX-AIR",
+      "manufacturer": "THE NEW PIPER AIRCRAFT, INC",
+      "type": "PA28-235",
+      "serial": "28-10586",
+      "owner": "COPROPRIÉTÉ",
+      "operator": "COPROPRIÉTÉ"
+    },
+    {
+      "mark": "LX-AIT",
+      "manufacturer": "CESSNA AIRCRAFT COMPANY",
+      "type": "TR182",
+      "serial": "R182-01415",
+      "owner": "PROPRIÉTAIRE PRIVÉ",
+      "operator": "EXPLOITANT PRIVÉ"
+    },
+    {
+      "mark": "LX-AIW",
+      "manufacturer": "THE NEW PIPER AIRCRAFT, INC",
+      "type": "PA28-161 WARRIOR 3",
+      "serial": "28-42153",
+      "owner": "AÉRO-SPORT DU GRAND-DUCHÉ\nDE LUXEMBOURG A.S.B.L.",
+      "operator": "AÉRO-SPORT DU GRAND-DUCHÉ DE\nLUXEMBOURG A.S.B.L."
+    },
+    {
+      "mark": "LX-AIX",
+      "manufacturer": "CESSNA AIRCRAFT COMPANY",
+      "type": "182Q",
+      "serial": "182-66403",
+      "owner": "AÉRO-SPORT DU GRAND-DUCHÉ\nDE LUXEMBOURG A.S.B.L.",
+      "operator": "AÉRO-SPORT DU GRAND-DUCHÉ DE\nLUXEMBOURG A.S.B.L."
+    },
+    {
+      "mark": "LX-AIY",
+      "manufacturer": "CIRRUS DESIGN CORP.",
+      "type": "SR20",
+      "serial": "1359",
+      "owner": "CHARLIE DELTA S.C.",
+      "operator": "CHARLIE DELTA S.C."
+    },
+    {
+      "mark": "LX-AIZ",
+      "manufacturer": "REIMS AVIATION, CESSNA",
+      "type": "F172N",
+      "serial": "1968",
+      "owner": "AÉRO-SPORT DU GRAND-DUCHÉ\nDE LUXEMBOURG A.S.B.L.",
+      "operator": "AÉRO-SPORT DU GRAND-DUCHÉ DE\nLUXEMBOURG A.S.B.L."
+    },
+    {
+      "mark": "LX-AMB",
+      "manufacturer": "BOMBARDIER INC.",
+      "type": "CL-600-2B16 (604 VARIANT)",
+      "serial": "5818",
+      "owner": "LUXEMBOURG AIR SERVICES S.A.",
+      "operator": "LUXEMBOURG AIR SERVICES S.A."
+    },
+    {
+      "mark": "LX-AND",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-24",
+      "serial": "155",
+      "owner": "LIMA X-RAY-AND SLU",
+      "operator": "GLOBAL JET LUXEMBOURG S.A."
+    },
+    {
+      "mark": "LX-AOA",
+      "manufacturer": "TEXTRON AVIATION INC.",
+      "type": "Cessna 510 (Mustang)",
+      "serial": "510-0306",
+      "owner": "IKADO GMBH",
+      "operator": "LUXAVIATION S.A."
+    },
+    {
+      "mark": "LX-ART",
+      "manufacturer": "MOONEY AIRCRAFT CORP",
+      "type": "M20M TLS",
+      "serial": "27-0098",
+      "owner": "PAMA BRAVO S.C.",
+      "operator": "PAMA BRAVO S.C."
+    },
+    {
+      "mark": "LX-ARY",
+      "manufacturer": "BOMBARDIER INC.",
+      "type": "BD-700-2A12 GLOBAL 7500",
+      "serial": "70238",
+      "owner": "BANK OF UTAH",
+      "operator": "GLOBAL JET LUXEMBOURG S.A."
+    },
+    {
+      "mark": "LX-ATT",
+      "manufacturer": "THE NEW PIPER AIRCRAFT, INC",
+      "type": "PA28-181 ARCHER II",
+      "serial": "28-8090096",
+      "owner": "PROPRIÉTAIRE PRIVÉ",
+      "operator": "EXPLOITANT PRIVÉ"
+    },
+    {
+      "mark": "LX-AVA",
+      "manufacturer": "THE NEW PIPER AIRCRAFT, INC",
+      "type": "PA28-181 Archer II",
+      "serial": "28-90157",
+      "owner": "AVIA SPORT II",
+      "operator": "AVIA SPORT II"
+    },
+    {
+      "mark": "LX-AVD",
+      "manufacturer": "DIAMOND AIRCRAFT INDUSTRIES\nGmbH",
+      "type": "DA 40",
+      "serial": "40.338",
+      "owner": "AVIA SPORT II",
+      "operator": "AVIA SPORT II"
+    },
+    {
+      "mark": "LX-AVG",
+      "manufacturer": "THE NEW PIPER AIRCRAFT, INC",
+      "type": "PA28-236",
+      "serial": "28-8611006",
+      "owner": "AVIA SPORT II",
+      "operator": "AVIA SPORT II"
+    },
+    {
+      "mark": "LX-AVO",
+      "manufacturer": "THE NEW PIPER AIRCRAFT, INC",
+      "type": "PA28-161 Cadet",
+      "serial": "28-41346",
+      "owner": "AVIA SPORT II",
+      "operator": "AVIA SPORT II"
+    },
+    {
+      "mark": "LX-AVS",
+      "manufacturer": "THE NEW PIPER AIRCRAFT, INC",
+      "type": "PA32R-301T SARATOGA",
+      "serial": "32R8129087",
+      "owner": "SOCIETE CIVILE SARATOGA",
+      "operator": "SOCIETE CIVILE SARATOGA"
+    },
+    {
+      "mark": "LX-BAL",
+      "manufacturer": "ULTRAMAGIC, S.A.",
+      "type": "B-60",
+      "serial": "60/02",
+      "owner": "PROPRIÉTAIRE PRIVÉ",
+      "operator": "EXPLOITANT PRIVÉ"
+    },
+    {
+      "mark": "LX-BAM",
+      "manufacturer": "KUBICEK FACTORY S.R.O.",
+      "type": "BB26Z",
+      "serial": "2156",
+      "owner": "NEW SPIRIT SÀRL",
+      "operator": "NEW SPIRIT BALLOONING ASBL"
+    },
+    {
+      "mark": "LX-BAR",
+      "manufacturer": "SCHROEDER FIRE BALLOONS GmbH",
+      "type": "G34/24",
+      "serial": "1376",
+      "owner": "PROPRIÉTAIRE PRIVÉ",
+      "operator": "EXPLOITANT PRIVÉ"
+    },
+    {
+      "mark": "LX-BAT",
+      "manufacturer": "THEO SCHROEDER FIRE BALLOONS\nGmbH",
+      "type": "Fire Balloons G34/24",
+      "serial": "1814",
+      "owner": "BALLOONING 50° NORD SÀRL",
+      "operator": "BALLOONING 50° NORD SÀRL"
+    },
+    {
+      "mark": "LX-BBN",
+      "manufacturer": "SCHROEDER FIRE BALLOONS GmbH",
+      "type": "fire balloons G (G45/24)",
+      "serial": "1498",
+      "owner": "BALLOONING 50° NORD SÀRL",
+      "operator": "BALLOONING 50° NORD SÀRL"
+    },
+    {
+      "mark": "LX-BCB",
+      "manufacturer": "SCHROEDER FIRE BALLOONS GmbH",
+      "type": "G20/24",
+      "serial": "1665",
+      "owner": "BALLOONING 50° NORD SÀRL",
+      "operator": "BALLOONING 50° NORD SÀRL"
+    },
+    {
+      "mark": "LX-BCT",
+      "manufacturer": "THEO SCHROEDER FIRE BALLOONS\nGMBH",
+      "type": "FIRE BALLOONS G40/24",
+      "serial": "1974",
+      "owner": "C.T.A. S.A.",
+      "operator": "C.T.A. S.A."
+    },
+    {
+      "mark": "LX-BDF",
+      "manufacturer": "SCHROEDER FIRE BALLOONS GmbH",
+      "type": "G34/24",
+      "serial": "1255",
+      "owner": "DANIEL FRÈRES IMMOBILIÈRE\nS.ÀR.L.",
+      "operator": "DANIEL FRÈRES IMMOBILIÈRE S.ÀR.L."
+    },
+    {
+      "mark": "LX-BEA",
+      "manufacturer": "SCHROEDER FIRE BALLOONS GmbH",
+      "type": "G26/24",
+      "serial": "1743",
+      "owner": "CERCLE LUXEMBOURGEOIS DE\nL`AÉROSTATION A.S.B.L.",
+      "operator": "CERCLE LUXEMBOURGEOIS DE\nL`AÉROSTATION A.S.B.L."
+    },
+    {
+      "mark": "LX-BGK",
+      "manufacturer": "THEO SCHROEDER FIRE BALLOONS\nGMBH",
+      "type": "FIRE BALLOONS G22/16",
+      "serial": "1992",
+      "owner": "PROPRIÉTAIRE PRIVÉ",
+      "operator": "EXPLOITANT PRIVÉ"
+    },
+    {
+      "mark": "LX-BIL",
+      "manufacturer": "CAMERON BALLOONS LTD.",
+      "type": "Z-90",
+      "serial": "12525",
+      "owner": "COMMUNE AÉROSTATIQUE DU\nGRAND-DUCHÉ DE LUXEMBOURG",
+      "operator": "COMMUNE AÉROSTATIQUE DU GRAND-\nDUCHÉ DE LUXEMBOURG A.S.B.L."
+    },
+    {
+      "mark": "LX-BIP",
+      "manufacturer": "SCHROEDER FIRE BALLOONS GmbH",
+      "type": "fire balloons G",
+      "serial": "1296",
+      "owner": "LETZEBUERGER BALLONS CLUB\nA.S.B.L.",
+      "operator": "LETZEBUERGER BALLONS CLUB A.S.B.L."
+    },
+    {
+      "mark": "LX-BKU",
+      "manufacturer": "CAMERON BALLOONS",
+      "type": "Z-120",
+      "serial": "11495",
+      "owner": "KUHN S.A.",
+      "operator": "CAMERON BALLOONS LUXEMBOURG SARL"
+    },
+    {
+      "mark": "LX-BLF",
+      "manufacturer": "CAMERON BALLOONS LTD.",
+      "type": "Z-105",
+      "serial": "11418",
+      "owner": "COMMUNE AÉROSTATIQUE DU\nGRAND-DUCHÉ DE LUXEMBOURG\nA.S.B.L.",
+      "operator": "COMMUNE AÉROSTATIQUE DU GRAND-\nDUCHÉ DE LUXEMBOURG A.S.B.L."
+    },
+    {
+      "mark": "LX-BLN",
+      "manufacturer": "SCHROEDER FIRE BALLOONS GmbH",
+      "type": "G20/24",
+      "serial": "1530",
+      "owner": "CERCLE LUXEMBOURGEOIS DE\nL`AÉROSTATION A.S.B.L.",
+      "operator": "CERCLE LUXEMBOURGEOIS DE\nL`AÉROSTATION A.S.B.L."
+    },
+    {
+      "mark": "LX-BLO",
+      "manufacturer": "BALÓNY KUBÍCEK spol. s ro.",
+      "type": "BB34Z",
+      "serial": "1348",
+      "owner": "NEW SPIRIT SÀRL",
+      "operator": "NEW SPIRIT BALLOONING ASBL"
+    },
+    {
+      "mark": "LX-BLU",
+      "manufacturer": "SCHROEDER FIRE BALLOONS GmbH",
+      "type": "G34/24",
+      "serial": "1407",
+      "owner": "CERCLE LUXEMBOURGEOIS DE\nL`AÉROSTATION A.S.B.L.",
+      "operator": "CERCLE LUXEMBOURGEOIS DE\nL`AÉROSTATION A.S.B.L."
+    },
+    {
+      "mark": "LX-BLX",
+      "manufacturer": "SCHROEDER FIRE BALLOONS GmbH",
+      "type": "G20/24",
+      "serial": "1742",
+      "owner": "CERCLE LUXEMBOURGEOIS DE\nL`AÉROSTATION A.S.B.L.",
+      "operator": "CERCLE LUXEMBOURGEOIS DE\nL`AÉROSTATION A.S.B.L."
+    },
+    {
+      "mark": "LX-BMC",
+      "manufacturer": "ULTRAMAGIC, S.A.",
+      "type": "M77C",
+      "serial": "77-364",
+      "owner": "RCM BALLOON TEAM A.S.B.L.",
+      "operator": "RCM BALLON TEAM ASBL"
+    },
+    {
+      "mark": "LX-BNB",
+      "manufacturer": "CAMERON BALLOONS",
+      "type": "TR-70",
+      "serial": "11295",
+      "owner": "BIL-LEASE S.A.",
+      "operator": "BALLOONING 50° Nord sàrl"
+    },
+    {
+      "mark": "LX-BOL",
+      "manufacturer": "SCHROEDER FIRE BALLOONS GmbH",
+      "type": "FIRE BALLOONS G26/24",
+      "serial": "1833",
+      "owner": "CERCLE LUXEMBOURGEOIS DE\nL`AÉROSTATION A.S.B.L.",
+      "operator": "CERCLE LUXEMBOURGEOIS DE\nL`AÉROSTATION A.S.B.L."
+    },
+    {
+      "mark": "LX-BOS",
+      "manufacturer": "SCHROEDER FIRE BALLOONS GmbH",
+      "type": "G26/24",
+      "serial": "1382",
+      "owner": "CERCLE LUXEMBOURGEOIS DE\nL`AÉROSTATION A.S.B.L.",
+      "operator": "CERCLE LUXEMBOURGEOIS DE\nL`AÉROSTATION A.S.B.L."
+    },
+    {
+      "mark": "LX-BOT",
+      "manufacturer": "CAMERON BALLOONS LTD.",
+      "type": "O-77",
+      "serial": "12397",
+      "owner": "COMMUNE AÉROSTATIQUE DU\nGRAND-DUCHÉ DE LUXEMBOURG\nA.S.B.L.",
+      "operator": "COMMUNE AÉROSTATIQUE DU GRAND-\nDUCHÉ DE LUXEMBOURG A.S.B.L."
+    },
+    {
+      "mark": "LX-BOU",
+      "manufacturer": "THEO SCHROEDER FIRE BALLOONS\nGmbH",
+      "type": "FIRE BALLOONS G26/24",
+      "serial": "1902",
+      "owner": "LETZEBUERGER BALLONS CLUB\nA.S.B.L.",
+      "operator": "LETZEBUERGER BALLONS CLUB A.S.B.L."
+    },
+    {
+      "mark": "LX-BOZ",
+      "manufacturer": "CAMERON BALLOONS LTD.",
+      "type": "GB1000",
+      "serial": "11387",
+      "owner": "CAMERON BALLOONS\nLUXEMBOURG SARL",
+      "operator": "CAMERON BALLOONS LUXEMBOURG SARL"
+    },
+    {
+      "mark": "LX-BPC",
+      "manufacturer": "CAMERON BALLOONS",
+      "type": "TR-70",
+      "serial": "11901",
+      "owner": "CAMERON BALLOONS\nLUXEMBOURG SARL",
+      "operator": "CAMERON BALLOONS LUXEMBOURG SARL"
+    },
+    {
+      "mark": "LX-BPL",
+      "manufacturer": "SCHROEDER FIRE BALLOONS GmbH",
+      "type": "G26/24",
+      "serial": "1591",
+      "owner": "CERCLE LUXEMBOURGEOIS DE\nL`AÉROSTATION A.S.B.L.",
+      "operator": "CERCLE LUXEMBOURGEOIS DE\nL`AÉROSTATION A.S.B.L."
+    },
+    {
+      "mark": "LX-BPN",
+      "manufacturer": "SCHROEDER FIRE BALLOONS GmbH",
+      "type": "G30/24",
+      "serial": "1483",
+      "owner": "LETZEBUERGER BALLONS CLUB\na.s.b.l.",
+      "operator": "LETZEBUERGER BALLONS CLUB a.s.b.l."
+    },
+    {
+      "mark": "LX-BRB",
+      "manufacturer": "THEO SCHROEDER FIRE BALLOONS\nGMBH",
+      "type": "FIRE BALLOONS G30/24",
+      "serial": "1985",
+      "owner": "CERCLE LUXEMBOURGEOIS DE\nL`AÉROSTATION A.S.B.L.",
+      "operator": "CERCLE LUXEMBOURGEOIS DE\nL`AÉROSTATION A.S.B.L."
+    },
+    {
+      "mark": "LX-BSG",
+      "manufacturer": "SCHROEDER FIRE BALLOONS GmbH",
+      "type": "G 30/24",
+      "serial": "1684",
+      "owner": "SUNGAS SÀRL",
+      "operator": "SUNGAS SÀRL"
+    },
+    {
+      "mark": "LX-BSH",
+      "manufacturer": "THEO SCHROEDER FIRE BALLOONS\nGMBH",
+      "type": "FIRE BALLOONS G34/24",
+      "serial": "1925",
+      "owner": "CTA S.A.",
+      "operator": "CTA S.A."
+    },
+    {
+      "mark": "LX-BSM",
+      "manufacturer": "CONSTRUCTION AMATEUR",
+      "type": "MC15 (CRICRI (COLOMBAN))",
+      "serial": "421",
+      "owner": "PROPRIÉTAIRE PRIVÉ",
+      "operator": "EXPLOITANT PRIVÉ"
+    },
+    {
+      "mark": "LX-BSU",
+      "manufacturer": "THEO SCHROEDER FIRE BALLOONS\nGMBH",
+      "type": "FIRE BALLOONS G20/24",
+      "serial": "1879",
+      "owner": "BALLOONING 50° NORD SÀRL",
+      "operator": "BALLOONING 50° NORD SÀRL"
+    },
+    {
+      "mark": "LX-BTL",
+      "manufacturer": "SCHROEDER FIRE BALLOONS GmbH",
+      "type": "G45/24",
+      "serial": "1822",
+      "owner": "BALLOONING 50° NORD SÀRL",
+      "operator": "BALLOONING 50° NORD SÀRL"
+    },
+    {
+      "mark": "LX-CLS",
+      "manufacturer": "ROLLADEN-SCHNEIDER",
+      "type": "LS4B",
+      "serial": "4879",
+      "owner": "CERCLE LUX DE VOL À VOILE",
+      "operator": "CERCLE LUX DE VOL À VOILE"
+    }
+  ],
+  [
+    {
+      "mark": "LX-CLV",
+      "manufacturer": "SCHLEICHER",
+      "type": "ASK21",
+      "serial": "21379",
+      "owner": "CERCLE LUX DE VOL À VOILE",
+      "operator": "CERCLE LUX DE VOL À VOILE"
+    },
+    {
+      "mark": "LX-CMB",
+      "manufacturer": "SCHEMPP HIRTH",
+      "type": "NIMBUS 2B",
+      "serial": "165",
+      "owner": "COPROPRIÉTÉ",
+      "operator": "COPROPRIÉTÉ"
+    },
+    {
+      "mark": "LX-CMM",
+      "manufacturer": "M&D FLUGZEUGBAU GMBH & CO.KG",
+      "type": "JS-MD 3",
+      "serial": "3.MD060",
+      "owner": "BLUE ROCK SÀRL",
+      "operator": "BLUE ROCK SÀRL"
+    },
+    {
+      "mark": "LX-CMN",
+      "manufacturer": "ROLLADEN-SCHNEIDER",
+      "type": "LS4",
+      "serial": "4330",
+      "owner": "CERCLE LUX DE VOL À VOILE",
+      "operator": "CERCLE LUX DE VOL À VOILE"
+    },
+    {
+      "mark": "LX-CPB",
+      "manufacturer": "ALEXANDER SCHLEICHER GMBH &\nCO KG",
+      "type": "ASW20",
+      "serial": "20257",
+      "owner": "CERCLE LUX DE VOL À VOILE",
+      "operator": "CERCLE LUX DE VOL À VOILE"
+    },
+    {
+      "mark": "LX-CWT",
+      "manufacturer": "EUROPA",
+      "type": "XS-MG",
+      "serial": "434-01",
+      "owner": "PROPRIÉTAIRE PRIVÉ",
+      "operator": "EXPLOITANT PRIVÉ"
+    },
+    {
+      "mark": "LX-DAC",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-24",
+      "serial": "308",
+      "owner": "MOVE EXPLOITATIE B.V.",
+      "operator": "FLYING GROUP LUX S.A."
+    },
+    {
+      "mark": "LX-DCC",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-24",
+      "serial": "195",
+      "owner": "STANFLY S.A.",
+      "operator": "JETFLY AVIATION S.A."
+    },
+    {
+      "mark": "LX-DIN",
+      "manufacturer": "LANCAIR",
+      "type": "LEGACY 2000",
+      "serial": "L2K-137",
+      "owner": "S.C. AEROSERV",
+      "operator": "S.C. AEROSERV"
+    },
+    {
+      "mark": "LX-DIO",
+      "manufacturer": "BOEING COMPANY, THE",
+      "type": "737-97YER",
+      "serial": "62515",
+      "owner": "ANSAKL AVIATION LIMITED",
+      "operator": "GLOBAL JET LUXEMBOURG S.A."
+    },
+    {
+      "mark": "LX-EAA",
+      "manufacturer": "BOMBARDIER INC.",
+      "type": "LEARJET 45",
+      "serial": "45-321",
+      "owner": "LUXEMBOURG AIR SERVICES S.A.",
+      "operator": "LUXEMBOURG AIR SERVICES S.A."
+    },
+    {
+      "mark": "LX-EBO",
+      "manufacturer": "DASSAULT AVIATION",
+      "type": "FALCON 7X",
+      "serial": "403",
+      "owner": "ALTI MANAGEMENT LTD.",
+      "operator": "GLOBAL JET LUXEMBOURG S.A."
+    },
+    {
+      "mark": "LX-EBV",
+      "manufacturer": "STODDARD HAMILTON",
+      "type": "Glastar GS1",
+      "serial": "5628",
+      "owner": "EVERTAIR S.ÀR.L.",
+      "operator": "EVERTAIR S.ÀR.L."
+    },
+    {
+      "mark": "LX-ECO",
+      "manufacturer": "CONSTRUCTION AMATEUR",
+      "type": "ALPI AVIATION P400T",
+      "serial": "031",
+      "owner": "AVL S.À R.L.",
+      "operator": "AVL S.Â R.L."
+    },
+    {
+      "mark": "LX-ECV",
+      "manufacturer": "BOEING COMPANY, THE",
+      "type": "B747-4HQF",
+      "serial": "37303",
+      "owner": "JPA NO. 293 CO., LTD.",
+      "operator": "CARGOLUX AIRLINES INTERNATIONAL S.A."
+    },
+    {
+      "mark": "LX-EOS",
+      "manufacturer": "DASSAULT AVIATION",
+      "type": "FALCON 900EX",
+      "serial": "318",
+      "owner": "OUTFLY S.A.",
+      "operator": "GLOBAL JET LUXEMBOURG S.A."
+    },
+    {
+      "mark": "LX-ESO",
+      "manufacturer": "GULFSTREAM AEROSPACE\nCORPORATION",
+      "type": "GVI (G650ER)",
+      "serial": "6394",
+      "owner": "UBS SWITZERLAND A.G.",
+      "operator": "GLOBAL JET LUXEMBOURG S.A."
+    },
+    {
+      "mark": "LX-EVM",
+      "manufacturer": "DASSAULT AVIATION",
+      "type": "FALCON 2000EX",
+      "serial": "181",
+      "owner": "BIRCHWOOD DEVELOPMENT SCS",
+      "operator": "GLOBAL JET LUXEMBOURG S.A."
+    },
+    {
+      "mark": "LX-FAA",
+      "manufacturer": "AIRBUS HELICOPTERS\nDEUTSCHLAND GMBH",
+      "type": "MBB-BK117 D-2m",
+      "serial": "20270",
+      "owner": "ÉTAT DU GRAND-DUCHÉ DE\nLUXEMBOURG MAEE - DIRECTION\nDE LA DÉFENSE",
+      "operator": "LUXEMBOURG AIR SERVICES S.A."
+    },
+    {
+      "mark": "LX-FAB",
+      "manufacturer": "AIRBUS HELICOPTERS\nDEUTSCHLAND GMBH",
+      "type": "MBB-BK117 D-2m",
+      "serial": "20294",
+      "owner": "ÉTAT DU GRAND-DUCHÉ DE\nLUXEMBOURG MAEE - DIRECTION\nDE LA DÉFENSE",
+      "operator": "LUXEMBOURG AIR SERVICES S.A."
+    },
+    {
+      "mark": "LX-FAC",
+      "manufacturer": "THE NEW PIPER AIRCRAFT, INC",
+      "type": "PA-18",
+      "serial": "18-2132",
+      "owner": "PIPER CLUB ASBL",
+      "operator": "PIPER CLUB ASBL"
+    },
+    {
+      "mark": "LX-FBC",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-24",
+      "serial": "517",
+      "owner": "OO-CFW BVBA",
+      "operator": "FLYING GROUP LUX S.A."
+    },
+    {
+      "mark": "LX-FDA",
+      "manufacturer": "DASSAULT AVIATION",
+      "type": "Falcon 7X",
+      "serial": "182",
+      "owner": "KAL`AIR S.N.C.",
+      "operator": "GLOBAL JET LUXEMBOURG S.A."
+    },
+    {
+      "mark": "LX-FLG",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-12/47E",
+      "serial": "1912",
+      "owner": "MULTIPROPRIÉTÉ",
+      "operator": "JETFLY AVIATION S.A."
+    },
+    {
+      "mark": "LX-FLH",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-12/47E",
+      "serial": "2011",
+      "owner": "MULTIPROPRIÉTÉ",
+      "operator": "JETFLY AVIATION S.A."
+    },
+    {
+      "mark": "LX-FLI",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-12/47E",
+      "serial": "2060",
+      "owner": "MULTIPROPRIÉTÉ",
+      "operator": "JETFLY AVIATION S.A."
+    },
+    {
+      "mark": "LX-FLJ",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-12/47E",
+      "serial": "2098",
+      "owner": "MULTIPROPRIÉTÉ",
+      "operator": "JETFLY AVIATION S.A."
+    },
+    {
+      "mark": "LX-FLK",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-12/47E",
+      "serial": "2194",
+      "owner": "MULTIPROPRIÉTÉ",
+      "operator": "JETFLY AVIATION S.A."
+    },
+    {
+      "mark": "LX-FLL",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-12/47E",
+      "serial": "2232",
+      "owner": "MULTIPROPRIÉTÉ",
+      "operator": "JETFLY AVIATION S.A."
+    },
+    {
+      "mark": "LX-FLM",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-12/47E",
+      "serial": "2240",
+      "owner": "MULTIPROPRIÉTÉ",
+      "operator": "JETFLY AVIATION S.A."
+    },
+    {
+      "mark": "LX-FLN",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-12/47E",
+      "serial": "2280",
+      "owner": "MULTIPROPRIÉTÉ",
+      "operator": "JETFLY AVIATION S.A."
+    },
+    {
+      "mark": "LX-FLP",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-12/47E",
+      "serial": "2341",
+      "owner": "MULTIPROPRIÉTÉ",
+      "operator": "JETFLY AVIATION S.A."
+    },
+    {
+      "mark": "LX-FLQ",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-12/47E",
+      "serial": "2372",
+      "owner": "MULTIPROPRIÉTÉ",
+      "operator": "JETFLY AVIATION S.A."
+    },
+    {
+      "mark": "LX-FLR",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-12/47E",
+      "serial": "2397",
+      "owner": "MULTIPROPRIÉTÉ",
+      "operator": "JETFLY AVIATION S.A."
+    },
+    {
+      "mark": "LX-FLS",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-12/47E",
+      "serial": "2444",
+      "owner": "MULTIPROPRIÉTÉ",
+      "operator": "JETFLY AVIATION S.A."
+    },
+    {
+      "mark": "LX-FLY",
+      "manufacturer": "BOMBARDIER INC.",
+      "type": "BD700-1A10 Global 6500",
+      "serial": "60019",
+      "owner": "BROOKER HOLDINGS LIMITED",
+      "operator": "GLOBAL JET LUXEMBOURG S.A."
+    },
+    {
+      "mark": "LX-FMA",
+      "manufacturer": "DASSAULT AVIATION",
+      "type": "FALCON 900EX",
+      "serial": "329",
+      "owner": "MA BUSINESS AVIATION S.À R.L.",
+      "operator": "FLYING GROUP LUX S.A."
+    },
+    {
+      "mark": "LX-FUN",
+      "manufacturer": "AMERICAN CHAMPION AIRCRAFT\nCORP.",
+      "type": "8KCAB (Super Decathlon)",
+      "serial": "1041-2007",
+      "owner": "PROPRIÉTAIRE PRIVÉ",
+      "operator": "EXPLOITANT PRIVÉ"
+    },
+    {
+      "mark": "LX-FVI",
+      "manufacturer": "TEXTRON AVIATION INC.",
+      "type": "680A (CITATION LATITUDE)",
+      "serial": "680A-0173",
+      "owner": "ELYAR S.A.",
+      "operator": "GLOBAL JET LUXEMBOURG S.A."
+    },
+    {
+      "mark": "LX-FYG",
+      "manufacturer": "TEXTRON AVIATION INC.",
+      "type": "525B CITATION CJ3+",
+      "serial": "525B-0701",
+      "owner": "FLYING GROUP LUX S.A.",
+      "operator": "FLYING GROUP LUX S.A."
+    },
+    {
+      "mark": "LX-GBH",
+      "manufacturer": "DASSAULT AVIATION",
+      "type": "FALCON 7X",
+      "serial": "453",
+      "owner": "MODERN WINGS AVIATION FOR\nGENERAL TRADING LTD.",
+      "operator": "LUXAVIATION S.A."
+    },
+    {
+      "mark": "LX-GCA",
+      "manufacturer": "TEXTRON AVIATION INC.",
+      "type": "525B CITATION CJ3+",
+      "serial": "525B-0496",
+      "owner": "SERLUX S.A.",
+      "operator": "SERLUX S.A."
+    },
+    {
+      "mark": "LX-GCL",
+      "manufacturer": "BOEING COMPANY, THE",
+      "type": "B747-467F",
+      "serial": "34150",
+      "owner": "CARGOLUX AIRLINES\nINTERNATIONAL S.A.",
+      "operator": "CARGOLUX AIRLINES INTERNATIONAL S.A."
+    },
+    {
+      "mark": "LX-GJM",
+      "manufacturer": "BOMBARDIER INC.",
+      "type": "BD-100-1A10 CHALLENGER\n350",
+      "serial": "20830",
+      "owner": "LIXXBAIL S.A.",
+      "operator": "GLOBAL JET LUXEMBOURG S.A."
+    },
+    {
+      "mark": "LX-GOD",
+      "manufacturer": "THE NEW PIPER AIRCRAFT, INC",
+      "type": "PA28 R-200",
+      "serial": "7435170",
+      "owner": "PROPRIÉTAIRE PRIVÉ",
+      "operator": "EXPLOITANT PRIVÉ"
+    },
+    {
+      "mark": "LX-GOL",
+      "manufacturer": "BOMBARDIER INC.",
+      "type": "BD-700-1A10 GLOBAL\nEXPRESS XRS",
+      "serial": "9365",
+      "owner": "CELESTIALAXIS UNIPESSOAL LDA.",
+      "operator": "GLOBAL JET LUXEMBOURG S.A."
+    },
+    {
+      "mark": "LX-GON",
+      "manufacturer": "CIRRUS DESIGN CORPORATION",
+      "type": "SR22T",
+      "serial": "8723",
+      "owner": "LXA M2 S.A.",
+      "operator": "LXA M2 S.A."
+    },
+    {
+      "mark": "LX-HAR",
+      "manufacturer": "MD HELICOPTERS INC.",
+      "type": "MD900 (902 CONFIGURATION)",
+      "serial": "900-00105",
+      "owner": "LUXEMBOURG AIR SERVICES S.A.",
+      "operator": "LUXEMBOURG AIR SERVICES S.A."
+    },
+    {
+      "mark": "LX-HDP",
+      "manufacturer": "AIRBUS HELICOPTERS",
+      "type": "EC 155 B1",
+      "serial": "7020",
+      "owner": "QUERCUS INVEST S.À R.L.",
+      "operator": "QUERCUS INVEST S.À R.L."
+    },
+    {
+      "mark": "LX-HEY",
+      "manufacturer": "AIRBUS HELICOPTERS\nDEUTSCHLAND GMBH",
+      "type": "MBB-BK117 D-2",
+      "serial": "20026",
+      "owner": "LUXEMBOURG AIR SERVICES S.A.",
+      "operator": "LUXEMBOURG AIR SERVICES S.A."
+    },
+    {
+      "mark": "LX-HGB",
+      "manufacturer": "AIRBUS HELICOPTERS",
+      "type": "H160-B",
+      "serial": "1047",
+      "owner": "WORLDWIDE SMART\nDESTINATIONS DEVELOPMENT S.A.",
+      "operator": "LUX COPTER SERVICES S.A."
+    },
+    {
+      "mark": "LX-HGC",
+      "manufacturer": "AIRBUS HELICOPTERS",
+      "type": "AS 350 B3",
+      "serial": "9214",
+      "owner": "SERLUX S.A.",
+      "operator": "SERLUX S.A."
+    },
+    {
+      "mark": "LX-HHO",
+      "manufacturer": "AIRBUS HELICOPTERS\nDEUTSCHLAND GMBH",
+      "type": "MBB-BK117 D-2",
+      "serial": "20030",
+      "owner": "LUXEMBOURG AIR RESCUE A.S.B.L.",
+      "operator": "LUXEMBOURG AIR SERVICES S.A."
+    },
+    {
+      "mark": "LX-HIT",
+      "manufacturer": "CAMERON BALLOONS",
+      "type": "V-65",
+      "serial": "542",
+      "owner": "PROPRIÉTAIRE PRIVÉ",
+      "operator": "EXPLOITANT PRIVÉ"
+    },
+    {
+      "mark": "LX-HLP",
+      "manufacturer": "AIRBUS HELICOPTERS\nDEUTSCHLAND GMBH",
+      "type": "MBB-BK117 D-3",
+      "serial": "20187",
+      "owner": "LUXEMBOURG AIR RESCUE A.S.B.L.",
+      "operator": "LUXEMBOURG AIR SERVICES S.A."
+    },
+    {
+      "mark": "LX-HMC",
+      "manufacturer": "AIRBUS HELICOPTERS\nDEUTSCHLAND GMBH",
+      "type": "MBB-BK117 D-3",
+      "serial": "21020",
+      "owner": "HELIMOBRA S.R.L.",
+      "operator": "LUXEMBOURG AIR SERVICES S.A."
+    },
+    {
+      "mark": "LX-HMD",
+      "manufacturer": "MD HELICOPTERS INC.",
+      "type": "MD900 (902 Configuration)",
+      "serial": "900-00033",
+      "owner": "LUXEMBOURG AIR SERVICES S.A.",
+      "operator": "LUXEMBOURG AIR SERVICES S.A."
+    },
+    {
+      "mark": "LX-HMS",
+      "manufacturer": "MD HELICOPTERS INC.",
+      "type": "MD900 (902 Configuration)",
+      "serial": "900-00037",
+      "owner": "LUXEMBOURG AIR SERVICES S.A.",
+      "operator": "LUXEMBOURG AIR SERVICES S.A."
+    },
+    {
+      "mark": "LX-HNK",
+      "manufacturer": "BELL TEXTRON CANADA LTD.",
+      "type": "505",
+      "serial": "65063",
+      "owner": "WHITE WHALE SERVICES S.À R.L.",
+      "operator": "WHITE WHALE SERVICES S.À R.L."
+    },
+    {
+      "mark": "LX-HPG",
+      "manufacturer": "MD HELICOPTERS INC.",
+      "type": "MD900 (902 Configuration)",
+      "serial": "900-00013",
+      "owner": "LUXEMBOURG AIR SERVICES S.A.",
+      "operator": "LUXEMBOURG AIR SERVICES S.A."
+    },
+    {
+      "mark": "LX-HRC",
+      "manufacturer": "MD HELICOPTERS INC.",
+      "type": "MD900 (902 Configuration)",
+      "serial": "900-00071",
+      "owner": "LUXEMBOURG AIR SERVICES S.A.",
+      "operator": "LUXEMBOURG AIR SERVICES S.A."
+    },
+    {
+      "mark": "LX-HRU",
+      "manufacturer": "EUROCOPTER",
+      "type": "AS365N3",
+      "serial": "6648",
+      "owner": "PROMARK HOLDING S.A.",
+      "operator": "PROMARK HOLDING S.A."
+    },
+    {
+      "mark": "LX-HSL",
+      "manufacturer": "AIRBUS HELICOPTERS\nDEUTSCHLAND GMBH",
+      "type": "MBB-BK117 D-3",
+      "serial": "20169",
+      "owner": "LUXEMBOURG AIR RESCUE A.S.B.L.",
+      "operator": "LUXEMBOURG AIR SERVICES S.A."
+    },
+    {
+      "mark": "LX-HSR",
+      "manufacturer": "MD HELICOPTERS INC.",
+      "type": "MD900 (902 CONFIGURATION)",
+      "serial": "900-00053",
+      "owner": "LUXEMBOURG AIR SERVICES S.A.",
+      "operator": "LUXEMBOURG AIR SERVICES S.A."
+    },
+    {
+      "mark": "LX-IAM",
+      "manufacturer": "DASSAULT AVIATION",
+      "type": "FALCON 7X",
+      "serial": "226",
+      "owner": "AH INCOME HOLDING PC 1 LIMITED",
+      "operator": "GLOBAL JET LUXEMBOURG S.A."
+    },
+    {
+      "mark": "LX-ICE",
+      "manufacturer": "GULFSTREAM AEROSPACE\nCORPORATION",
+      "type": "GVI (G650)",
+      "serial": "6452",
+      "owner": "ICE VULCAN AIR LIMITED",
+      "operator": "GLOBAL JET LUXEMBOURG S.A."
+    },
+    {
+      "mark": "LX-ICL",
+      "manufacturer": "BOEING COMPANY, THE",
+      "type": "B747-467F",
+      "serial": "30805",
+      "owner": "CARGOLUX AIRLINES\nINTERNATIONAL S.A.",
+      "operator": "CARGOLUX AIRLINES INTERNATIONAL S.A."
+    },
+    {
+      "mark": "LX-INB",
+      "manufacturer": "DASSAULT AVIATION",
+      "type": "FALCON 900EX",
+      "serial": "176",
+      "owner": "MODERN WINGS AVIATION FOR\nGENERAL TRADING LTD.",
+      "operator": "LUXAVIATION S.A."
+    },
+    {
+      "mark": "LX-INT",
+      "manufacturer": "WINANDY JOS",
+      "type": "COZY III Canard",
+      "serial": "E-711",
+      "owner": "PROPRIÉTAIRE PRIVÉ",
+      "operator": "EXPLOITANT PRIVÉ"
+    },
+    {
+      "mark": "LX-IOI",
+      "manufacturer": "LANCAIR",
+      "type": "LANCAIR IV-P",
+      "serial": "LIV347FB-P",
+      "owner": "LANSAIRE Sàrl",
+      "operator": "LANSAIRE Sàrl"
+    },
+    {
+      "mark": "LX-IRR",
+      "manufacturer": "DIAMOND AIRCRAFT INDUSTRIES\nGMBH",
+      "type": "DA 42 NG",
+      "serial": "42.N531",
+      "owner": "FERDINAND S.À R.L",
+      "operator": "FERDINAND S.À R.L"
+    },
+    {
+      "mark": "LX-JCO",
+      "manufacturer": "MOONEY AIRCRAFT CORP",
+      "type": "M20R",
+      "serial": "29-0071",
+      "owner": "PROPRIÉTAIRE PRIVÉ",
+      "operator": "EXPLOITANT PRIVÉ"
+    },
+    {
+      "mark": "LX-JCV",
+      "manufacturer": "BOEING COMPANY, THE",
+      "type": "B747-4EVF",
+      "serial": "35171",
+      "owner": "JPA NO. 291 CO., LTD.",
+      "operator": "CARGOLUX AIRLINES INTERNATIONAL S.A."
+    },
+    {
+      "mark": "LX-JET",
+      "manufacturer": "BOMBARDIER INC.",
+      "type": "BD-700-2A12 GLOBAL 7500",
+      "serial": "70166",
+      "owner": "INVICTA FINANCE III LTD.",
+      "operator": "GLOBAL JET LUXEMBOURG S.A."
+    },
+    {
+      "mark": "LX-JFA",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-12/47E",
+      "serial": "1633",
+      "owner": "MULTIPROPRIÉTÉ",
+      "operator": "JETFLY AVIATION S.A."
+    },
+    {
+      "mark": "LX-JFB",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-12/47E",
+      "serial": "1676",
+      "owner": "MULTIPROPRIÉTÉ",
+      "operator": "JETFLY AVIATION S.A."
+    }
+  ],
+  [
+    {
+      "mark": "LX-JFC",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-12/47E",
+      "serial": "1759",
+      "owner": "MULTIPROPRIÉTÉ",
+      "operator": "JETFLY AVIATION S.A."
+    },
+    {
+      "mark": "LX-JFD",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-12/47E",
+      "serial": "1787",
+      "owner": "MULTIPROPRIÉTÉ",
+      "operator": "JETFLY AVIATION S.A."
+    },
+    {
+      "mark": "LX-JFE",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-12/47E",
+      "serial": "1789",
+      "owner": "MULTIPROPRIÉTÉ",
+      "operator": "JETFLY AVIATION S.A."
+    },
+    {
+      "mark": "LX-JFF",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-12/47E",
+      "serial": "1857",
+      "owner": "MULTIPROPRIÉTÉ",
+      "operator": "JETFLY AVIATION S.A."
+    },
+    {
+      "mark": "LX-JFZ",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-12/47E",
+      "serial": "1572",
+      "owner": "JETFLY AVIATION S.A.",
+      "operator": "JETFLY AVIATION S.A."
+    },
+    {
+      "mark": "LX-JLK",
+      "manufacturer": "GULFSTREAM AEROSPACE\nCORPORATION",
+      "type": "GVI (G650ER)",
+      "serial": "6484",
+      "owner": "RADIAL CREST LTD.",
+      "operator": "GLOBAL JET LUXEMBOURG S.A."
+    },
+    {
+      "mark": "LX-JNC",
+      "manufacturer": "BOMBARDIER INC.",
+      "type": "BD-700-1A10 GLOBAL\nEXPRESS XRS",
+      "serial": "9237",
+      "owner": "PONENTE SÀRL",
+      "operator": "GLOBAL JET LUXEMBOURG S.A."
+    },
+    {
+      "mark": "LX-JNE",
+      "manufacturer": "GULFSTREAM AEROSPACE\nCORPORATION",
+      "type": "GV-SP",
+      "serial": "5431",
+      "owner": "OREFA S.ÀR.L.",
+      "operator": "GLOBAL JET LUXEMBOURG S.A."
+    },
+    {
+      "mark": "LX-JOB",
+      "manufacturer": "CONSTRUCTION AMATEUR",
+      "type": "BRAENDLI BX2",
+      "serial": "13",
+      "owner": "CHERRY-FLYERS A.S.B.L.",
+      "operator": "CHERRY-FLYERS A.S.B.L."
+    },
+    {
+      "mark": "LX-JPA",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-12/47G",
+      "serial": "3021",
+      "owner": "MULTIPROPRIÉTÉ",
+      "operator": "JETFLY AVIATION S.A."
+    },
+    {
+      "mark": "LX-JPB",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-12/47G",
+      "serial": "3064",
+      "owner": "MULTIPROPRIÉTÉ",
+      "operator": "JETFLY AVIATION S.A."
+    },
+    {
+      "mark": "LX-JPC",
+      "manufacturer": "PILATUS AIRCRAFT LTD.",
+      "type": "PC-12/47G",
+      "serial": "3120",
+      "owner": "JETFLY AVIATION S.A.",
+      "operator": "JETFLY AVIATION S.A."
+    },
+    {
+      "mark": "LX-JTB",
+      "manufacturer": "COMMANDER AIRCRAFT COMPANY",
+      "type": "COMMANDER 114B",
+      "serial": "14577",
+      "owner": "PROPRIÉTAIRE PRIVÉ",
+      "operator": "EXPLOITANT PRIVÉ"
+    },
+    {
+      "mark": "LX-JVC",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-24",
+      "serial": "142",
+      "owner": "PILAIR S.À R.L.",
+      "operator": "EUROPEAN AIRCRAFT PRIVATE CLUB S.C."
+    },
+    {
+      "mark": "LX-JWB",
+      "manufacturer": "DIAMOND AIRCRAFT INDUSTRIES\nGMBH",
+      "type": "DA 50 C",
+      "serial": "50.C.A.A.088",
+      "owner": "TS GROUP LUX S.À R.L.",
+      "operator": "TS GROUP LUX S.À R.L."
+    },
+    {
+      "mark": "LX-KCL",
+      "manufacturer": "BOEING COMPANY, THE",
+      "type": "B747-4HAF",
+      "serial": "35236",
+      "owner": "CARGOLUX AIRLINES\nINTERNATIONAL S.A.",
+      "operator": "CARGOLUX AIRLINES INTERNATIONAL S.A."
+    },
+    {
+      "mark": "LX-KHH",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-24",
+      "serial": "310",
+      "owner": "NESTAAN HOLLAND B.V.",
+      "operator": "FLYING GROUP LUX S.A."
+    },
+    {
+      "mark": "LX-LBA",
+      "manufacturer": "BOEING COMPANY, THE",
+      "type": "737-8C9",
+      "serial": "43537",
+      "owner": "SNOWY SUMMER S.A.",
+      "operator": "LUXAIR, SOCIÉTÉ LUXEMBOURGEOISE DE\nNAVIGATION AÉRIENNE S.A."
+    },
+    {
+      "mark": "LX-LBB",
+      "manufacturer": "BOEING COMPANY, THE",
+      "type": "737-800",
+      "serial": "36875",
+      "owner": "ELLEBEBE S.A.",
+      "operator": "LUXAIR, SOCIÉTÉ LUXEMBOURGEOISE DE\nNAVIGATION AÉRIENNE S.A."
+    },
+    {
+      "mark": "LX-LBC",
+      "manufacturer": "BOEING COMPANY, THE",
+      "type": "737-8",
+      "serial": "68935",
+      "owner": "LX-LBC S.A.",
+      "operator": "LUXAIR, SOCIÉTÉ LUXEMBOURGEOISE DE\nNAVIGATION AÉRIENNE S.A."
+    },
+    {
+      "mark": "LX-LBD",
+      "manufacturer": "BOEING COMPANY, THE",
+      "type": "737-8",
+      "serial": "68936",
+      "owner": "LX-LBD S.A.",
+      "operator": "LUXAIR, SOCIÉTÉ LUXEMBOURGEOISE DE\nNAVIGATION AÉRIENNE S.A."
+    },
+    {
+      "mark": "LX-LBK",
+      "manufacturer": "BOEING COMPANY, THE",
+      "type": "737-8",
+      "serial": "64605",
+      "owner": "BOEING AIRCRAFT HOLDING\nCOMPANY",
+      "operator": "LUXAIR, SOCIÉTÉ LUXEMBOURGEOISE DE\nNAVIGATION AÉRIENNE S.A."
+    },
+    {
+      "mark": "LX-LBL",
+      "manufacturer": "BOEING COMPANY, THE",
+      "type": "737-8",
+      "serial": "64607",
+      "owner": "BOEING AIRCRAFT HOLDING\nCOMPANY",
+      "operator": "LUXAIR, SOCIÉTÉ LUXEMBOURGEOISE DE\nNAVIGATION AÉRIENNE S.A."
+    },
+    {
+      "mark": "LX-LBR",
+      "manufacturer": "BOEING COMPANY, THE",
+      "type": "737-700",
+      "serial": "30366",
+      "owner": "LUXAIR, SOCIÉTÉ\nLUXEMBOURGEOISE DE\nNAVIGATION AÉRIENNE S.A.",
+      "operator": "LUXAIR, SOCIÉTÉ LUXEMBOURGEOISE DE\nNAVIGATION AÉRIENNE S.A."
+    },
+    {
+      "mark": "LX-LBT",
+      "manufacturer": "BOEING COMPANY, THE",
+      "type": "737-700",
+      "serial": "30371",
+      "owner": "LUXAIR, SOCIÉTÉ\nLUXEMBOURGEOISE DE\nNAVIGATION AÉRIENNE S.A.",
+      "operator": "LUXAIR, SOCIÉTÉ LUXEMBOURGEOISE DE\nNAVIGATION AÉRIENNE S.A."
+    },
+    {
+      "mark": "LX-LCL",
+      "manufacturer": "BOEING COMPANY, THE",
+      "type": "B747-4HAF",
+      "serial": "35234",
+      "owner": "JPA NO. 292 CO., LTD.",
+      "operator": "CARGOLUX AIRLINES INTERNATIONAL S.A."
+    },
+    {
+      "mark": "LX-LCO",
+      "manufacturer": "CESSNA AIRCRAFT COMPANY",
+      "type": "P210N",
+      "serial": "P210-00104",
+      "owner": "COPROPRIÉTÉ",
+      "operator": "COPROPRIÉTÉ"
+    },
+    {
+      "mark": "LX-LCT",
+      "manufacturer": "MOONEY AIRCRAFT CORP",
+      "type": "M20K",
+      "serial": "25-0811",
+      "owner": "PROPRIÉTAIRE PRIVÉ",
+      "operator": "EXPLOITANT PRIVÉ"
+    },
+    {
+      "mark": "LX-LEA",
+      "manufacturer": "EMBRAER S.A.",
+      "type": "ERJ 190-400",
+      "serial": "19020199",
+      "owner": "LX-LEA S.A.",
+      "operator": "LUXAIR, SOCIÉTÉ LUXEMBOURGEOISE DE\nNAVIGATION AÉRIENNE S.A."
+    },
+    {
+      "mark": "LX-LEB",
+      "manufacturer": "EMBRAER S.A.",
+      "type": "ERJ 190-400",
+      "serial": "19020216",
+      "owner": "LX-LEB S.A.",
+      "operator": "LUXAIR, SOCIÉTÉ LUXEMBOURGEOISE DE\nNAVIGATION AÉRIENNE S.A."
+    },
+    {
+      "mark": "LX-LEC",
+      "manufacturer": "EMBRAER S.A.",
+      "type": "ERJ 190-400",
+      "serial": "19020218",
+      "owner": "LX-LEC S.A.",
+      "operator": "LUXAIR, SOCIÉTÉ LUXEMBOURGEOISE DE\nNAVIGATION AÉRIENNE S.A."
+    },
+    {
+      "mark": "LX-LED",
+      "manufacturer": "EMBRAER S.A.",
+      "type": "ERJ 190-400",
+      "serial": "19020225",
+      "owner": "LX-LED S.A.",
+      "operator": "LUXAIR, SOCIÉTÉ LUXEMBOURGEOISE DE\nNAVIGATION AÉRIENNE S.A."
+    },
+    {
+      "mark": "LX-LEM",
+      "manufacturer": "TEXTRON AVIATION INC.",
+      "type": "P210N",
+      "serial": "P21000726",
+      "owner": "RAFLY S.À R.L.",
+      "operator": "RAFLY S.À R.L."
+    },
+    {
+      "mark": "LX-LFX",
+      "manufacturer": "BOEING COMPANY, THE",
+      "type": "737-700",
+      "serial": "34622",
+      "owner": "FLYING ROGER LTD.",
+      "operator": "GLOBAL JET LUXEMBOURG S.A."
+    },
+    {
+      "mark": "LX-LGE",
+      "manufacturer": "BOMBARDIER INC.",
+      "type": "DHC-8-402",
+      "serial": "4284",
+      "owner": "LUXAIR COMMUTER S.A.",
+      "operator": "LUXAIR, SOCIÉTÉ LUXEMBOURGEOISE DE\nNAVIGATION AÉRIENNE S.A."
+    },
+    {
+      "mark": "LX-LGG",
+      "manufacturer": "BOMBARDIER INC.",
+      "type": "DHC-8-402",
+      "serial": "4418",
+      "owner": "ELLEGÉ S.A.",
+      "operator": "LUXAIR, SOCIÉTÉ LUXEMBOURGEOISE DE\nNAVIGATION AÉRIENNE S.A."
+    },
+    {
+      "mark": "LX-LGM",
+      "manufacturer": "BOMBARDIER INC.",
+      "type": "DHC-8-402",
+      "serial": "4425",
+      "owner": "ELLEGÉ S.A.",
+      "operator": "LUXAIR, SOCIÉTÉ LUXEMBOURGEOISE DE\nNAVIGATION AÉRIENNE S.A."
+    },
+    {
+      "mark": "LX-LGN",
+      "manufacturer": "BOMBARDIER INC.",
+      "type": "DHC-8-402",
+      "serial": "4426",
+      "owner": "ELLEGÉ S.A.",
+      "operator": "LUXAIR, SOCIÉTÉ LUXEMBOURGEOISE DE\nNAVIGATION AÉRIENNE S.A."
+    },
+    {
+      "mark": "LX-LGS",
+      "manufacturer": "BOEING COMPANY, THE",
+      "type": "B737-7C9",
+      "serial": "33956",
+      "owner": "LUXAIR, SOCIÉTÉ\nLUXEMBOURGEOISE DE\nNAVIGATION AÉRIENNE S.A.",
+      "operator": "LUXAIR, SOCIÉTÉ LUXEMBOURGEOISE DE\nNAVIGATION AÉRIENNE S.A."
+    },
+    {
+      "mark": "LX-LGU",
+      "manufacturer": "BOEING COMPANY, THE",
+      "type": "737-8C9",
+      "serial": "41047",
+      "owner": "ELLEGÉ LGIT S.A.",
+      "operator": "LUXAIR, SOCIÉTÉ LUXEMBOURGEOISE DE\nNAVIGATION AÉRIENNE S.A."
+    },
+    {
+      "mark": "LX-LGV",
+      "manufacturer": "BOEING COMPANY, THE",
+      "type": "737-8C9",
+      "serial": "41190",
+      "owner": "VAKANZ S.A.",
+      "operator": "LUXAIR, SOCIÉTÉ LUXEMBOURGEOISE DE\nNAVIGATION AÉRIENNE S.A."
+    },
+    {
+      "mark": "LX-LIZ",
+      "manufacturer": "DASSAULT AVIATION",
+      "type": "FALCON 900EX",
+      "serial": "236",
+      "owner": "ALTI MANAGEMENT LTD.",
+      "operator": "GLOBAL JET LUXEMBOURG S.A."
+    },
+    {
+      "mark": "LX-LMS",
+      "manufacturer": "DASSAULT AVIATION",
+      "type": "Falcon 7X",
+      "serial": "278",
+      "owner": "MOBIMO S.À R.L.",
+      "operator": "MOBIMO S.À R.L."
+    },
+    {
+      "mark": "LX-LOL",
+      "manufacturer": "TEXTRON AVIATION INC.",
+      "type": "A36 BONANZA",
+      "serial": "E-2286",
+      "owner": "FLIGHTLEVEL S.C.",
+      "operator": "FLIGHTLEVEL S.C."
+    },
+    {
+      "mark": "LX-LQA",
+      "manufacturer": "BOMBARDIER INC.",
+      "type": "DHC-8-402",
+      "serial": "4468",
+      "owner": "ROI SOLEIL S.A.",
+      "operator": "LUXAIR, SOCIÉTÉ LUXEMBOURGEOISE DE\nNAVIGATION AÉRIENNE S.A."
+    },
+    {
+      "mark": "LX-LQB",
+      "manufacturer": "BOMBARDIER INC.",
+      "type": "DHC-8-402",
+      "serial": "4512",
+      "owner": "SUNNY WINTER S.A.",
+      "operator": "LUXAIR, SOCIÉTÉ LUXEMBOURGEOISE DE\nNAVIGATION AÉRIENNE S.A."
+    },
+    {
+      "mark": "LX-LQC",
+      "manufacturer": "BOMBARDIER INC.",
+      "type": "DHC-8-402",
+      "serial": "4513",
+      "owner": "SUNNY WINTER S.A.",
+      "operator": "LUXAIR, SOCIÉTÉ LUXEMBOURGEOISE DE\nNAVIGATION AÉRIENNE S.A."
+    },
+    {
+      "mark": "LX-LQD",
+      "manufacturer": "BOMBARDIER INC.",
+      "type": "DHC-8-402",
+      "serial": "4525",
+      "owner": "ELLEQDE S.A.",
+      "operator": "LUXAIR, SOCIÉTÉ LUXEMBOURGEOISE DE\nNAVIGATION AÉRIENNE S.A."
+    },
+    {
+      "mark": "LX-LQI",
+      "manufacturer": "BOMBARDIER INC.",
+      "type": "DHC-8-402",
+      "serial": "4534",
+      "owner": "ELLEQTEN S.A.",
+      "operator": "LUXAIR, SOCIÉTÉ LUXEMBOURGEOISE DE\nNAVIGATION AÉRIENNE S.A."
+    },
+    {
+      "mark": "LX-LQJ",
+      "manufacturer": "BOMBARDIER INC.",
+      "type": "DHC-8-402",
+      "serial": "4562",
+      "owner": "ELLEQTEN S.A.",
+      "operator": "LUXAIR, SOCIÉTÉ LUXEMBOURGEOISE DE\nNAVIGATION AÉRIENNE S.A."
+    },
+    {
+      "mark": "LX-LTA",
+      "manufacturer": "COSTRUZIONI AERONAUTICHE\nTECNAM S.P.A.",
+      "type": "P2010",
+      "serial": "007",
+      "owner": "AÉRO-SPORT DU GRAND-DUCHÉ\nDE LUXEMBOURG A.S.B.L.",
+      "operator": "AÉRO-SPORT DU GRAND-DUCHÉ DE\nLUXEMBOURG A.S.B.L."
+    },
+    {
+      "mark": "LX-LTI",
+      "manufacturer": "AIRBUS",
+      "type": "A318-112",
+      "serial": "4169",
+      "owner": "BOLTI MANAGEMENT LTD.",
+      "operator": "GLOBAL JET LUXEMBOURG S.A."
+    },
+    {
+      "mark": "LX-LUX",
+      "manufacturer": "BOMBARDIER INC.",
+      "type": "BD-700-1A10 GLOBAL\nEXPRESS",
+      "serial": "9697",
+      "owner": "CLEAR SKIES FLIGHTS LIMITED",
+      "operator": "GLOBAL JET LUXEMBOURG S.A."
+    },
+    {
+      "mark": "LX-LWK",
+      "manufacturer": "BOEING COMPANY, THE",
+      "type": "PT-17 Stearman A75/N1",
+      "serial": "75-323",
+      "owner": "PROPRIÉTAIRE PRIVÉ",
+      "operator": "EXPLOITANT PRIVÉ"
+    },
+    {
+      "mark": "LX-LXL",
+      "manufacturer": "DASSAULT AVIATION",
+      "type": "FALCON 7X",
+      "serial": "460",
+      "owner": "TRITON AERO SCS",
+      "operator": "GLOBAL JET LUXEMBOURG S.A."
+    },
+    {
+      "mark": "LX-MCE",
+      "manufacturer": "GULFSTREAM AEROSPACE\nCORPORATION",
+      "type": "GV-SP (G550)",
+      "serial": "5435",
+      "owner": "AIO AVIATION LTD.",
+      "operator": "LUXAVIATION S.A."
+    },
+    {
+      "mark": "LX-MCL",
+      "manufacturer": "BOEING COMPANY, THE",
+      "type": "B747-4HAF",
+      "serial": "35232",
+      "owner": "JPA No. 177 CO., LTD.",
+      "operator": "CARGOLUX AIRLINES INTERNATIONAL S.A."
+    },
+    {
+      "mark": "LX-MCO",
+      "manufacturer": "AIRBUS",
+      "type": "A319-115",
+      "serial": "2592",
+      "owner": "MCE TRANSPORTATION LIMITED",
+      "operator": "GLOBAL JET LUXEMBOURG S.A."
+    },
+    {
+      "mark": "LX-MDT",
+      "manufacturer": "GA8 AIRVAN PTY LTD",
+      "type": "GA8-TC 320",
+      "serial": "GA8-TC 320-11-",
+      "owner": "SKYDIVE LUXEMBOURG A.S.B.L",
+      "operator": "SKYDIVE LUXEMBOURG A.S.B.L"
+    },
+    {
+      "mark": "LX-MIC",
+      "manufacturer": "DASSAULT AVIATION",
+      "type": "FALCON 2000EX",
+      "serial": "705",
+      "owner": "BPCE EQUIPMENT SOLUTIONS\nSCHWEIZ AG",
+      "operator": "GLOBAL JET LUXEMBOURG S.A."
+    },
+    {
+      "mark": "LX-MIK",
+      "manufacturer": "AERO VODOCHODY",
+      "type": "L39C Albatros",
+      "serial": "432936",
+      "owner": "TRADLUX S.A.",
+      "operator": "TRADLUX S.A."
+    },
+    {
+      "mark": "LX-MOW",
+      "manufacturer": "GULFSTREAM AEROSPACE",
+      "type": "GVI (G650)",
+      "serial": "6207",
+      "owner": "AT6207 LIMITED",
+      "operator": "AT6207 LIMITED"
+    },
+    {
+      "mark": "LX-MPR",
+      "manufacturer": "CIRRUS DESIGN CORP.",
+      "type": "SR20",
+      "serial": "1793",
+      "owner": "PROPRIÉTAIRE PRIVÉ",
+      "operator": "EXPLOITANT PRIVÉ"
+    },
+    {
+      "mark": "LX-MSB",
+      "manufacturer": "CHERRY",
+      "type": "BX2",
+      "serial": "165",
+      "owner": "PROPRIÉTAIRE PRIVÉ",
+      "operator": "EXPLOITANT PRIVÉ"
+    },
+    {
+      "mark": "LX-NCL",
+      "manufacturer": "BOEING COMPANY, THE",
+      "type": "B747-4EVF",
+      "serial": "35170",
+      "owner": "JPA No. 290 CO., LTD.",
+      "operator": "CARGOLUX AIRLINES INTERNATIONAL S.A."
+    },
+    {
+      "mark": "LX-NJC",
+      "manufacturer": "GULFSTREAM AEROSPACE\nCORPORATION",
+      "type": "GVII-G500 (G500)",
+      "serial": "72160",
+      "owner": "HLA S.À R.L.",
+      "operator": "SPARFELL LUXEMBOURG S.A."
+    },
+    {
+      "mark": "LX-NST",
+      "manufacturer": "BOMBARDIER INC.",
+      "type": "BD-700-1A10 GLOBAL 6000",
+      "serial": "9814",
+      "owner": "SKYWAY LIMITED",
+      "operator": "GLOBAL JET LUXEMBOURG S.A."
+    },
+    {
+      "mark": "LX-NYX",
+      "manufacturer": "AIRBUS S.A.S.",
+      "type": "A319-153N",
+      "serial": "10897",
+      "owner": "CWG DIGITAL GROUP LIMITED",
+      "operator": "GLOBAL JET LUXEMBOURG S.A."
+    },
+    {
+      "mark": "LX-OCV",
+      "manufacturer": "BOEING COMPANY, THE",
+      "type": "B747-4R7F",
+      "serial": "29731",
+      "owner": "CARGOLUX AIRLINES\nINTERNATIONAL S.A.",
+      "operator": "CARGOLUX AIRLINES INTERNATIONAL S.A."
+    },
+    {
+      "mark": "LX-OKE",
+      "manufacturer": "CAMERON BALLOONS",
+      "type": "N-77",
+      "serial": "2676",
+      "owner": "PROPRIÉTAIRE PRIVÉ",
+      "operator": "EXPLOITANT PRIVÉ"
+    },
+    {
+      "mark": "LX-PCA",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-24",
+      "serial": "111",
+      "owner": "MULTIPROPRIÉTÉ",
+      "operator": "JETFLY AVIATION S.A."
+    },
+    {
+      "mark": "LX-PCB",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-24",
+      "serial": "116",
+      "owner": "MULTIPROPRIÉTÉ",
+      "operator": "JETFLY AVIATION S.A."
+    },
+    {
+      "mark": "LX-PCC",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-24",
+      "serial": "143",
+      "owner": "MULTIPROPRIÉTÉ",
+      "operator": "JETFLY AVIATION S.A."
+    },
+    {
+      "mark": "LX-PCD",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-24",
+      "serial": "175",
+      "owner": "MULTIPROPRIÉTÉ",
+      "operator": "JETFLY AVIATION S.A."
+    },
+    {
+      "mark": "LX-PCE",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-24",
+      "serial": "200",
+      "owner": "MULTIPROPRIÉTÉ",
+      "operator": "JETFLY AVIATION S.A."
+    },
+    {
+      "mark": "LX-PCF",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-24",
+      "serial": "179",
+      "owner": "MULTIPROPRIÉTÉ",
+      "operator": "JETFLY AVIATION S.A."
+    },
+    {
+      "mark": "LX-PCG",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-24",
+      "serial": "237",
+      "owner": "MULTIPROPRIÉTÉ",
+      "operator": "JETFLY AVIATION S.A."
+    },
+    {
+      "mark": "LX-PCH",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-24",
+      "serial": "255",
+      "owner": "MULTIPROPRIÉTÉ",
+      "operator": "JETFLY AVIATION S.A."
+    }
+  ],
+  [
+    {
+      "mark": "LX-PCI",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-24",
+      "serial": "277",
+      "owner": "MULTIPROPRIÉTÉ",
+      "operator": "JETFLY AVIATION S.A."
+    },
+    {
+      "mark": "LX-PCJ",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-24",
+      "serial": "297",
+      "owner": "MULTIPROPRIÉTÉ",
+      "operator": "JETFLY AVIATION S.A."
+    },
+    {
+      "mark": "LX-PCK",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-24",
+      "serial": "314",
+      "owner": "MULTIPROPRIÉTÉ",
+      "operator": "JETFLY AVIATION S.A."
+    },
+    {
+      "mark": "LX-PCL",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-24",
+      "serial": "523",
+      "owner": "MULTIPROPRIÉTÉ",
+      "operator": "JETFLY AVIATION S.A."
+    },
+    {
+      "mark": "LX-PCM",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-24",
+      "serial": "562",
+      "owner": "MULTIPROPRIÉTÉ",
+      "operator": "JETFLY AVIATION S.A."
+    },
+    {
+      "mark": "LX-PCN",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-24",
+      "serial": "610",
+      "owner": "MULTIPROPRIÉTÉ",
+      "operator": "JETFLY AVIATION S.A."
+    },
+    {
+      "mark": "LX-PCO",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-24",
+      "serial": "625",
+      "owner": "MULTIPROPRIÉTÉ",
+      "operator": "JETFLY AVIATION S.A."
+    },
+    {
+      "mark": "LX-PDB",
+      "manufacturer": "DASSAULT AVIATION",
+      "type": "FALCON 7X",
+      "serial": "295",
+      "owner": "MIRAGE DNA LIMITED",
+      "operator": "GLOBAL JET LUXEMBOURG S.A."
+    },
+    {
+      "mark": "LX-PGA",
+      "manufacturer": "MD HELICOPTERS INC.",
+      "type": "MD900 (902 CONFIGURATION)",
+      "serial": "900-00106",
+      "owner": "LUXEMBOURG AIR SERVICES S.A.",
+      "operator": "LUXEMBOURG AIR SERVICES S.A."
+    },
+    {
+      "mark": "LX-PHI",
+      "manufacturer": "C.E.A.P.R.",
+      "type": "DR 400/140 B",
+      "serial": "2766",
+      "owner": "PROPRIÉTAIRE PRIVÉ",
+      "operator": "EXPLOITANT PRIVÉ"
+    },
+    {
+      "mark": "LX-POH",
+      "manufacturer": "DASSAULT AVIATION",
+      "type": "FALCON 7X",
+      "serial": "209",
+      "owner": "ATLANTIS EXPRESS LTD.",
+      "operator": "GLOBAL JET LUXEMBOURG S.A."
+    },
+    {
+      "mark": "LX-RAF",
+      "manufacturer": "CONSTRUCTION AMATEUR",
+      "type": "ALPI AVIATION P400",
+      "serial": "041",
+      "owner": "PROPRIÉTAIRE PRIVÉ",
+      "operator": "EXPLOITANT PRIVÉ"
+    },
+    {
+      "mark": "LX-RAS",
+      "manufacturer": "SOCATA - GROUPE AEROSPATIALE",
+      "type": "TB 21",
+      "serial": "721",
+      "owner": "PROPRIÉTAIRE PRIVÉ",
+      "operator": "EXPLOITANT PRIVÉ"
+    },
+    {
+      "mark": "LX-RAY",
+      "manufacturer": "GULFSTREAM AEROSPACE\nCORPORATION",
+      "type": "GVI (G650ER)",
+      "serial": "6417",
+      "owner": "CLEAR SKIES FLIGHTS LIMITED",
+      "operator": "GLOBAL JET LUXEMBOURG S.A."
+    },
+    {
+      "mark": "LX-RCD",
+      "manufacturer": "AVIONS ROBIN PIERRE",
+      "type": "DR400/180",
+      "serial": "2320",
+      "owner": "AVIA SPORT II",
+      "operator": "AVIA SPORT II"
+    },
+    {
+      "mark": "LX-RCE",
+      "manufacturer": "AVIONS ROBIN PIERRE",
+      "type": "DR400/180",
+      "serial": "2313",
+      "owner": "AVIA SPORT II",
+      "operator": "AVIA SPORT II"
+    },
+    {
+      "mark": "LX-RCV",
+      "manufacturer": "BOEING COMPANY, THE",
+      "type": "B747-4R7F",
+      "serial": "30400",
+      "owner": "CARGOLUX AIRLINES\nINTERNATIONAL S.A.",
+      "operator": "CARGOLUX AIRLINES INTERNATIONAL S.A."
+    },
+    {
+      "mark": "LX-RDH",
+      "manufacturer": "CONSTRUCTION AMATEUR",
+      "type": "Murphy Rebel",
+      "serial": "510",
+      "owner": "PROPRIÉTAIRE PRIVÉ",
+      "operator": "EXPLOITANT PRIVÉ"
+    },
+    {
+      "mark": "LX-REK",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-24",
+      "serial": "531",
+      "owner": "BARILLA SERVIZI FINANZIARI S.P.A.",
+      "operator": "FLYING GROUP LUX S.A."
+    },
+    {
+      "mark": "LX-RHC",
+      "manufacturer": "BOMBARDIER INC.",
+      "type": "CL-600-2B16 (604 VARIANT)",
+      "serial": "5784",
+      "owner": "LUXEMBOURG AIR SERVICES S.A.",
+      "operator": "LUXEMBOURG AIR SERVICES S.A."
+    },
+    {
+      "mark": "LX-RIM",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-24",
+      "serial": "220",
+      "owner": "RIM HOLDING S.A.",
+      "operator": "JETFLY AVIATION S.A."
+    },
+    {
+      "mark": "LX-ROI",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-24",
+      "serial": "197",
+      "owner": "CHAILEASE INTERNATIONAL\nFINANCIAL SERVICES\n(SINGAPORE) PTE. LTD.",
+      "operator": "JETFLY AVIATION S.A."
+    },
+    {
+      "mark": "LX-ROZ",
+      "manufacturer": "DASSAULT AVIATION",
+      "type": "FALCON 2000EX",
+      "serial": "442",
+      "owner": "ALIZE S.A.S.",
+      "operator": "GLOBAL JET LUXEMBOURG S.A."
+    },
+    {
+      "mark": "LX-RSQ",
+      "manufacturer": "LEARJET INC.",
+      "type": "Model 45 (Learjet 45)",
+      "serial": "45-398",
+      "owner": "LUXEMBOURG AIR SERVICES S.A.",
+      "operator": "LUXEMBOURG AIR SERVICES S.A."
+    },
+    {
+      "mark": "LX-RUM",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-12/47E",
+      "serial": "2145",
+      "owner": "MULTIPROPRIÉTÉ",
+      "operator": "JETFLY AVIATION S.A."
+    },
+    {
+      "mark": "LX-SAR",
+      "manufacturer": "SOCATA - GROUPE AEROSPATIALE",
+      "type": "TB20 GT",
+      "serial": "2049",
+      "owner": "FUN TRAVEL A.S.B.L.",
+      "operator": "FUN TRAVEL A.S.B.L."
+    },
+    {
+      "mark": "LX-SCO",
+      "manufacturer": "DASSAULT AVIATION",
+      "type": "FALCON 2000EX",
+      "serial": "111",
+      "owner": "WARBOOLEY LIMITED",
+      "operator": "GLOBAL JET LUXEMBOURG S.A."
+    },
+    {
+      "mark": "LX-SCV",
+      "manufacturer": "BOEING COMPANY, THE",
+      "type": "B747-4R7F",
+      "serial": "29733",
+      "owner": "CARGOLUX AIRLINES\nINTERNATIONAL S.A.",
+      "operator": "CARGOLUX AIRLINES INTERNATIONAL S.A."
+    },
+    {
+      "mark": "LX-SFA",
+      "manufacturer": "CIRRUS DESIGN CORPORATION",
+      "type": "SF50",
+      "serial": "0422",
+      "owner": "MULTIPROPRIÉTÉ",
+      "operator": "JETFLY AVIATION S.A."
+    },
+    {
+      "mark": "LX-SFB",
+      "manufacturer": "CIRRUS DESIGN CORPORATION",
+      "type": "SF50",
+      "serial": "0516",
+      "owner": "MULTIPROPRIÉTÉ",
+      "operator": "JETFLY AVIATION S.A."
+    },
+    {
+      "mark": "LX-SIX",
+      "manufacturer": "EMBRAER S.A.",
+      "type": "EMB-550",
+      "serial": "55020195",
+      "owner": "GENEL HAVACILIK A.S.",
+      "operator": "GLOBAL JET LUXEMBOURG S.A."
+    },
+    {
+      "mark": "LX-SJW",
+      "manufacturer": "AERO VODOCHODY",
+      "type": "L39ZO",
+      "serial": "831127",
+      "owner": "L39 ALBATROS GMBH",
+      "operator": "L39 ALBATROS GMBH"
+    },
+    {
+      "mark": "LX-SRD",
+      "manufacturer": "CIRRUS DESIGN CORP.",
+      "type": "SR22",
+      "serial": "1759",
+      "owner": "FINEUGEST S.A.",
+      "operator": "FINEUGEST S.A."
+    },
+    {
+      "mark": "LX-STN",
+      "manufacturer": "AERO VODOCHODY",
+      "type": "L39C ALBATROS",
+      "serial": "232152",
+      "owner": "TRADLUX S.A.",
+      "operator": "TRADLUX S.A."
+    },
+    {
+      "mark": "LX-SUV",
+      "manufacturer": "CONSTRUCTION AMATEUR",
+      "type": "ALPI AVIATION P400T",
+      "serial": "039",
+      "owner": "PROPRIÉTAIRE PRIVÉ",
+      "operator": "EXPLOITANT PRIVÉ"
+    },
+    {
+      "mark": "LX-SYN",
+      "manufacturer": "DASSAULT AVIATION",
+      "type": "FALCON 6X",
+      "serial": "035",
+      "owner": "PROPRIÉTAIRE PRIVÉ",
+      "operator": "EXPLOITANT PRIVÉ"
+    },
+    {
+      "mark": "LX-TCV",
+      "manufacturer": "BOEING COMPANY, THE",
+      "type": "B747-4R7F",
+      "serial": "30401",
+      "owner": "CARGOLUX AIRLINES\nINTERNATIONAL S.A.",
+      "operator": "CARGOLUX AIRLINES INTL. S.A."
+    },
+    {
+      "mark": "LX-TEC",
+      "manufacturer": "CONSTRUCTION AMATEUR",
+      "type": "BLERIOT XI REPLICA",
+      "serial": "001",
+      "owner": "PROPRIÉTAIRE PRIVÉ",
+      "operator": "EXPLOITANT PRIVÉ"
+    },
+    {
+      "mark": "LX-TIN",
+      "manufacturer": "DASSAULT AVIATION",
+      "type": "FALCON 6X",
+      "serial": "004",
+      "owner": "F6X LIMITED",
+      "operator": "GLOBAL JET LUXEMBOURG S.A."
+    },
+    {
+      "mark": "LX-TOY",
+      "manufacturer": "CONSTRUCTION AMATEUR",
+      "type": "PITTS SPECIAL S1-S",
+      "serial": "789H",
+      "owner": "AIR DYNAMICS ASBL",
+      "operator": "AIR DYNAMICS ASBL"
+    },
+    {
+      "mark": "LX-TRO",
+      "manufacturer": "EMPRESA BRASILEIRA DE\nAERONAUTICA SA",
+      "type": "EMB-135BJ (LEGACY 650)",
+      "serial": "14501126",
+      "owner": "TROLARK LIMITED",
+      "operator": "LUXAVIATION S.A."
+    },
+    {
+      "mark": "LX-TTS",
+      "manufacturer": "GULFSTREAM AEROSPACE\nCORPORATION",
+      "type": "GVII-G600 (G600)",
+      "serial": "73161",
+      "owner": "TWO THOUSAND SÀRL",
+      "operator": "GLOBAL JET LUXEMBOURG S.A."
+    },
+    {
+      "mark": "LX-TWO",
+      "manufacturer": "LEARJET INC.",
+      "type": "LEARJET MODEL 45 (LEARJET\n45)",
+      "serial": "45-362",
+      "owner": "LUXEMBOURG AIR SERVICES S.A.",
+      "operator": "LUXEMBOURG AIR SERVICES S.A."
+    },
+    {
+      "mark": "LX-UCV",
+      "manufacturer": "BOEING COMPANY, THE",
+      "type": "B747-4R7F",
+      "serial": "33827",
+      "owner": "CARGOLUX AIRLINES\nINTERNATIONAL S.A.",
+      "operator": "CARGOLUX ITALIA S.P.A."
+    },
+    {
+      "mark": "LX-UTP",
+      "manufacturer": "BOMBARDIER INC.",
+      "type": "BD-700-2A12",
+      "serial": "70237",
+      "owner": "UTOPIA SKY LIMITED",
+      "operator": "GLOBAL JET LUXEMBOURG S.A."
+    },
+    {
+      "mark": "LX-VAM",
+      "manufacturer": "DASSAULT AVIATION",
+      "type": "FALCON 7X",
+      "serial": "119",
+      "owner": "BANK OF UTAH",
+      "operator": "JETFLY AVIATION S.A."
+    },
+    {
+      "mark": "LX-VCA",
+      "manufacturer": "BOEING COMPANY, THE",
+      "type": "B747-8R7F",
+      "serial": "35808",
+      "owner": "COPROPRIÉTÉ",
+      "operator": "CARGOLUX AIRLINES INTERNATIONAL S.A."
+    },
+    {
+      "mark": "LX-VCB",
+      "manufacturer": "BOEING COMPANY, THE",
+      "type": "B747-8R7F",
+      "serial": "35806",
+      "owner": "CARGOLUX AIRLINES\nINTERNATIONAL S.A.",
+      "operator": "CARGOLUX AIRLINES INTERNATIONAL S.A."
+    },
+    {
+      "mark": "LX-VCC",
+      "manufacturer": "BOEING COMPANY, THE",
+      "type": "B747-8R7F",
+      "serial": "35807",
+      "owner": "VCC AIRCRAFT S.À R.L.",
+      "operator": "CARGOLUX AIRLINES INTERNATIONAL S.A."
+    },
+    {
+      "mark": "LX-VCD",
+      "manufacturer": "BOEING COMPANY, THE",
+      "type": "B747-8R7F",
+      "serial": "35809",
+      "owner": "VCD AIRCRAFT S.À R.L.",
+      "operator": "CARGOLUX AIRLINES INTERNATIONAL S.A."
+    },
+    {
+      "mark": "LX-VCE",
+      "manufacturer": "BOEING COMPANY, THE",
+      "type": "B747-8R7F",
+      "serial": "35810",
+      "owner": "PROPRIÉTAIRE PRIVÉ",
+      "operator": "EXPLOITANT PRIVÉ"
+    },
+    {
+      "mark": "LX-VCF",
+      "manufacturer": "BOEING COMPANY, THE",
+      "type": "B747-8R7F",
+      "serial": "35811",
+      "owner": "CARGOLUX AIRLINES\nINTERNATIONAL S.A.",
+      "operator": "CARGOLUX AIRLINES INTERNATIONAL S.A."
+    },
+    {
+      "mark": "LX-VCG",
+      "manufacturer": "BOEING COMPANY, THE",
+      "type": "B747-8R7F",
+      "serial": "35812",
+      "owner": "FS YARD LEASING CO., LTD.",
+      "operator": "CARGOLUX AIRLINES INTERNATIONAL S.A."
+    },
+    {
+      "mark": "LX-VCH",
+      "manufacturer": "BOEING COMPANY, THE",
+      "type": "B747-8R7F",
+      "serial": "35821",
+      "owner": "CARGOLUX AIRLINES\nINTERNATIONAL S.A.",
+      "operator": "CARGOLUX AIRLINES INTERNATIONAL S.A."
+    },
+    {
+      "mark": "LX-VCI",
+      "manufacturer": "BOEING COMPANY, THE",
+      "type": "B747-8R7F",
+      "serial": "35822",
+      "owner": "CARGOLUX AIRLINES\nINTERNATIONAL S.A.",
+      "operator": "CARGOLUX AIRLINES INTERNATIONAL S.A."
+    },
+    {
+      "mark": "LX-VCJ",
+      "manufacturer": "BOEING COMPANY, THE",
+      "type": "B747-8R7F",
+      "serial": "38077",
+      "owner": "CARGOLUX AIRLINES\nINTERNATIONAL S.A.",
+      "operator": "CARGOLUX AIRLINES INTERNATIONAL S.A."
+    },
+    {
+      "mark": "LX-VCK",
+      "manufacturer": "BOEING COMPANY, THE",
+      "type": "B747-8R7F",
+      "serial": "38078",
+      "owner": "COPROPRIÉTÉ",
+      "operator": "CARGOLUX AIRLINES INTERNATIONAL S.A."
+    },
+    {
+      "mark": "LX-VCL",
+      "manufacturer": "BOEING COMPANY, THE",
+      "type": "B747-8R7F",
+      "serial": "35823",
+      "owner": "COPROPRIÉTÉ",
+      "operator": "CARGOLUX AIRLINES INTERNATIONAL S.A."
+    },
+    {
+      "mark": "LX-VCM",
+      "manufacturer": "BOEING COMPANY, THE",
+      "type": "B747-8R7F",
+      "serial": "61169",
+      "owner": "VCM LEASE S.A.",
+      "operator": "CARGOLUX AIRLINES INTERNATIONAL S.A."
+    },
+    {
+      "mark": "LX-VCN",
+      "manufacturer": "BOEING COMPANY, THE",
+      "type": "B747-8R7F",
+      "serial": "38076",
+      "owner": "CARGOLUX AIRLINES\nINTERNATIONAL S.A.",
+      "operator": "CARGOLUX AIRLINES INTERNATIONAL S.A."
+    },
+    {
+      "mark": "LX-VCV",
+      "manufacturer": "BOEING COMPANY, THE",
+      "type": "B747-4R7F",
+      "serial": "34235",
+      "owner": "CARGOLUX AIRLINES\nINTERNATIONAL S.A.",
+      "operator": "CARGOLUX ITALIA S.P.A."
+    },
+    {
+      "mark": "LX-VDS",
+      "manufacturer": "CIRRUS DESIGN CORPORATION",
+      "type": "SF50",
+      "serial": "0545",
+      "owner": "CATS FLY VISION S.A.",
+      "operator": "JETFLY AVIATION S.A."
+    },
+    {
+      "mark": "LX-VIP",
+      "manufacturer": "DASSAULT AVIATION",
+      "type": "FALCON 7X",
+      "serial": "443",
+      "owner": "WINDFEL AVIATION LIMITED",
+      "operator": "WINDFEL AVIATION LIMITED"
+    },
+    {
+      "mark": "LX-WAW",
+      "manufacturer": "EXTRA FLUGZEUGPRODUKTIONS-\nUND\nVERTRIEBS GMBH",
+      "type": "EXTRA NG",
+      "serial": "NG041",
+      "owner": "PROPRIÉTAIRE PRIVÉ",
+      "operator": "EXPLOITANT PRIVÉ"
+    },
+    {
+      "mark": "LX-WCV",
+      "manufacturer": "BOEING COMPANY, THE",
+      "type": "B747-4R7F",
+      "serial": "35804",
+      "owner": "CARGOLUX AIRLINES\nINTERNATIONAL S.A.",
+      "operator": "CARGOLUX ITALIA S.P.A."
+    },
+    {
+      "mark": "LX-WFM",
+      "manufacturer": "DASSAULT AVIATION",
+      "type": "FALCON 7X",
+      "serial": "157",
+      "owner": "JET 7X HOLDING LTD.",
+      "operator": "JETFLY AVIATION S.A."
+    },
+    {
+      "mark": "LX-WWW",
+      "manufacturer": "CIRRUS DESIGN CORP.",
+      "type": "SR22",
+      "serial": "1096",
+      "owner": "SOCIETE CIVILE XPRESSAIR",
+      "operator": "SOCIETE CIVILE XPRESSAIR"
+    },
+    {
+      "mark": "LX-XAP",
+      "manufacturer": "COMCO-IKARUS",
+      "type": "C42 B",
+      "serial": "1202-7180",
+      "owner": "AEROPLUME Luxembourg",
+      "operator": "AEROPLUME Luxembourg"
+    },
+    {
+      "mark": "LX-XBC",
+      "manufacturer": "ZENAIR LTD.",
+      "type": "CH 650 Ei",
+      "serial": "17-06-65ER-002",
+      "owner": "PROPRIÉTAIRE PRIVÉ",
+      "operator": "EXPLOITANT PRIVÉ"
+    },
+    {
+      "mark": "LX-XCD",
+      "manufacturer": "CONSTRUCTION AMATEUR",
+      "type": "KOLB FIRESTAR (THE NEW\nKOLB AIRCRAFT)",
+      "serial": "KXP254",
+      "owner": "PROPRIÉTAIRE PRIVÉ",
+      "operator": "EXPLOITANT PRIVÉ"
+    },
+    {
+      "mark": "LX-XMR",
+      "manufacturer": "STORCH AVIATION",
+      "type": "Slepcev Storch SS4-UL",
+      "serial": "136",
+      "owner": "PROPRIÉTAIRE PRIVÉ",
+      "operator": "EXPLOITANT PRIVÉ"
+    },
+    {
+      "mark": "LX-YAL",
+      "manufacturer": "CIRRUS DESIGN CORPORATION",
+      "type": "SR22T",
+      "serial": "9971",
+      "owner": "YMPERIA LUXE S.A.",
+      "operator": "YMPERIA LUXE S.A."
+    },
+    {
+      "mark": "LX-YCV",
+      "manufacturer": "BOEING COMPANY, THE",
+      "type": "B747-4R7F",
+      "serial": "35805",
+      "owner": "CARGOLUX AIRLINES\nINTERNATIONAL S.A.",
+      "operator": "CARGOLUX ITALIA S.P.A."
+    },
+    {
+      "mark": "LX-ZAP",
+      "manufacturer": "PILATUS AIRCRAFT Ltd",
+      "type": "PC-24",
+      "serial": "315",
+      "owner": "ZAPLEX S.A.",
+      "operator": "JETFLY AVIATION S.A."
+    },
+    {
+      "mark": "LX-ZEN",
+      "manufacturer": "CIRRUS DESIGN CORP.",
+      "type": "SR22",
+      "serial": "2972",
+      "owner": "PROPRIÉTAIRE PRIVÉ",
+      "operator": "EXPLOITANT PRIVÉ"
+    },
+    {
+      "mark": "LX-ZIO",
+      "manufacturer": "BOMBARDIER INC.",
+      "type": "BD-700-1A10 GLOBAL\nEXPRESS XRS",
+      "serial": "9369",
+      "owner": "ER FRANZ 3 INC.",
+      "operator": "GLOBAL JET LUXEMBOURG S.A."
+    }
+  ]
+]

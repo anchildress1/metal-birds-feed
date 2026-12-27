@@ -111,7 +111,7 @@ const assertRecordCount = (
   if (expected === undefined)
     throw new Error(`Source "${config.id}": record_count pattern matched no count in ${where}`);
   const actual = counts[against];
-  if (actual !== Number(expected))
+  if (Math.abs(actual - Number(expected)) > (check.max_difference ?? 0))
     throw new Error(
       `Source "${config.id}": ${against} ${actual} records but the source publishes ${expected}`
     );
@@ -1123,6 +1123,7 @@ function buildRecord(config: SourceConfig, row: Row, sourceId: string): unknown 
     idera_authorised_party: scalarField(m, row, 'idera_authorised_party', s),
     idera_authorised_party_detail: scalarField(m, row, 'idera_authorised_party_detail', s),
     fractional_ownership: scalarField(m, row, 'fractional_ownership', s),
+    filing_reference: scalarField(m, row, 'filing_reference', s),
     certification_date: scalarField(m, row, 'certification_date', s),
     airworthiness_date: scalarField(m, row, 'airworthiness_date', s),
     expiration_date: scalarField(m, row, 'expiration_date', s),

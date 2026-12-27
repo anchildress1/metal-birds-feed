@@ -36,6 +36,19 @@ describe('parseCSV', () => {
     expect(rows).toEqual([{ CODE: '001', MFR: 'CESSNA', MODEL: '172' }]);
   });
 
+  it('splits LF rows under a CRLF header (CKAN datastore export)', async () => {
+    const rows = await parseCSV(buf('A,B\r\n1,2\n3,"4 ""x"""\n'), opts());
+    expect(rows).toEqual([
+      { A: '1', B: '2' },
+      { A: '3', B: '4 "x"' },
+    ]);
+  });
+
+  it('keeps a bare LF inside a CRLF file as cell text, not a row break', async () => {
+    const rows = await parseCSV(buf('A,B\r\n1,x\ny\r\n'), opts());
+    expect(rows).toEqual([{ A: '1', B: 'x\ny' }]);
+  });
+
   it('strips a leading UTF-8 BOM so the first header cell is not renamed (FAA ACFTREF drift)', async () => {
     // Under latin1 the BOM decodes to `ï»¿CODE`, so `key: CODE` finds no column and the ACFTREF join
     // matches nothing.

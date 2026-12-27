@@ -14,7 +14,7 @@ export type { FeedRow };
 // `type`/`engine` are display-ready maker+model strings. `registration_key` is an internal
 // normalization, always dropped. `icao_hex` appears only on registration lookups; on /feed it is the
 // map key.
-export type FeedResponseRow = Omit<FeedRow, 'icao_hex' | 'registration_key'> & {
+export type FeedResponseRow = Omit<FeedRow, 'icao_hex' | 'registration_key' | 'source_edition'> & {
   // Present only on /feed/registration, and null there where the register publishes no Mode S
   // address — the caller learns the hex is unavailable rather than that the field is missing.
   icao_hex?: string | null;
@@ -108,7 +108,7 @@ export const toResponseMap = (
   byRegistration = false
 ): Record<string, FeedResponseRow> => {
   const out: Record<string, FeedResponseRow> = {};
-  for (const { icao_hex, registration_key, ...rest } of rows) {
+  for (const { icao_hex, registration_key, source_edition, ...rest } of rows) {
     const key = byRegistration ? registration_key : icao_hex;
     // Unreachable in practice: a NULL key cannot have matched the IN-list that selected the row.
     // Skipping rather than coercing keeps a producer bug from surfacing as a "null" map entry.
@@ -118,7 +118,7 @@ export const toResponseMap = (
       ...(byRegistration ? { icao_hex } : {}),
       type: composeMakerModel(rest.manufacturer, rest.model),
       engine: composeMakerModel(rest.engine_manufacturer, rest.engine_model),
-      attribution: attributionFor(rest.source),
+      attribution: attributionFor(rest.source, source_edition),
     };
   }
   return out;

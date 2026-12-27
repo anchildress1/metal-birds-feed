@@ -12,23 +12,26 @@ download:
   # Each month is a new CKAN dataset+resource under a fresh UUID path, so the file URL cannot be
   # pinned, and the organization page is one hop short of the download and lists oldest-first.
   # Discover against the CKAN package_search API sorted newest-first (rows=1): its JSON carries the
-  # newest resource's absolute download URL.
+  # newest resource's id.
+  # The xlsx itself sits behind an AWS WAF challenge. The portal's datastore serves the same rows as
+  # CSV without one.
   url: https://datos.gob.cl/organization/direccion_general_de_aeronautica_civil
   format: file
   discover_url: https://datos.gob.cl/api/3/action/package_search?fq=organization:direccion_general_de_aeronautica_civil&q=title:AERONAVES%20INSCRITAS&sort=metadata_created%20desc&rows=1
-  discover_pattern: '"url": ?"(https://datos\.gob\.cl/dataset/[0-9a-f-]+/resource/[0-9a-f-]+/download/aeronaves-inscritas[^"]+\.xlsx)"'
+  discover_pattern: '"url": ?"https://datos\.gob\.cl/dataset/[0-9a-f-]+/resource/([0-9a-f-]+)/download/aeronaves-inscritas[^"]+\.xlsx"'
+  discover_template: https://datos.gob.cl/datastore/dump/{}
   entries:
-    register: register.xlsx
+    register: register.csv
 
 primary: register
 delimiter: ','
-format: xlsx
+format: csv
 
-# The sheet ships a two-line banner (title row + blank row) above a clean 7-column header
-# (N° | MATRICULA | USO AERONAVE | MARCA | MODELO | TIPO DE AERONAVE | NOMBRE DEL OPERADOR).
-# skip_rows discards the banner so header inference picks the real header row; no `columns` override
-# is needed because the header is descriptive and stable.
-skip_rows: 2
+# The datastore copy can lose its first few hundred rows while CKAN reports it complete. DGAC numbers
+# each mark, so the last row's number is the total, off by up to 2 where DGAC skips or repeats one.
+record_count:
+  pattern: '\n\d+,(\d+),[^\n]*\n?$'
+  max_difference: 2
 
 # MATRICULA is the permanent tail mark and the only per-aircraft key the register publishes. The
 # file lists one row per co-registered party, so a tail with N owners appears N times; merge_duplicates
@@ -36,18 +39,18 @@ skip_rows: 2
 # restores the CC- dash for display.
 source_id: MATRICULA
 
-# The register repeats a tail once per co-registered party, differing only in NOMBRE DEL OPERADOR.
-# Collapse those rows into one record, joining the operator names with the register's own " Y "
-# conjunction and flagging the party slot as co-owner. A row
-# conflicting in another field is a real collision and still fails via recency resolution.
+# The register repeats a tail once per co-registered party, differing only in the owner and operator
+# names. Collapse those rows into one record, joining the names with the register's own " Y "
+# conjunction and flagging the owner as co-owner. The operator is not flagged: co-owners can share a
+# single operator. A row conflicting in another field is a real collision for recency resolution.
 merge_duplicates:
-  fields: ['operator.name']
+  fields: ['owner.name', 'operator.name']
   separator: ' Y '
   set_on_merge:
-    operator.kind: co-owner
+    owner.kind: co-owner
 
-# DGAC lists one mark twice under one N°, identical but for MODELO. The register publishes no date
-# or status to arbitrate it, and the default would fail the whole fleet on one bad row. Keeping the
+# DGAC has listed one mark twice under one N°, identical but for MODELO, so no date arbitrates it,
+# and the default would fail the whole fleet on one bad row. Keeping the
 # later row is an explicit operator decision that drops a published row; map_duplicate_id_last_wins
 # is the only record of it. Scoped to this source alone.
 duplicate_conflict: last-wins
@@ -79,7 +82,8 @@ mapping:
     transform: collapse_ws_or_null
 
   serial_number:
-    constant: ~
+    field: SERIE Ndeg
+    transform: collapse_ws_or_null
 
   year_manufactured:
     constant: ~
@@ -142,12 +146,11 @@ mapping:
   engine.thrust_lbs:
     constant: ~
 
-  # The register publishes only NOMBRE DEL OPERADOR — no owner or legal-owner party. It maps to the
-  # operator slot; owner/legal_owner stay null.
-  # operator.kind is null for single-party rows and stamped co-owner by merge_duplicates when a tail
-  # lists more than one party. Personal names are kept verbatim.
+  # owner.kind is null for single-owner rows and stamped co-owner by merge_duplicates when a tail lists
+  # more than one. The register states no owner country, and foreign trusts appear among them.
   owner.name:
-    constant: ~
+    field: NOMBRE DEL PROPIETARIO
+    transform: collapse_ws_or_null
 
   owner.kind:
     constant: ~
@@ -195,8 +198,15 @@ mapping:
   expiration_date:
     constant: ~
 
+  # Volume and leaf of the paper register. CKAN spells N° as "Ndeg".
+  filing_reference:
+    fields: ['LIBRO Ndeg', 'FOJAS Ndeg']
+    compound_transform: join_comma_or_null
+
+  # Date of the latest registration entry, which a change of owner renews.
   last_action_date:
-    constant: ~
+    field: FECHA ULTIMA INSCRIPCION
+    transform: iso_date_only_or_null
 
   cruise_speed_ktas:
     constant: ~

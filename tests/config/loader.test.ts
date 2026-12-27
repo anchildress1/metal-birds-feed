@@ -649,13 +649,14 @@ describe('loadSourceConfig', () => {
   it('accepts a pdf block naming the mark column, its pattern, exclusions, and a markless budget', () => {
     withPdfYaml(
       '_test_pdf_ok.yaml',
-      "  mark_field: mark\n  mark_pattern: '8Q-[A-Z]{3}'\n  mark_pattern_exclusions: [PZO]\n  markless_pages: 1\n",
+      "  mark_field: mark\n  mark_pattern: '8Q-[A-Z]{3}'\n  mark_pattern_exclusions: [PZO]\n  markless_pages: 1\n  edition_pattern: 'Edition \\d'\n",
       (path) => {
         expect(loadSourceConfig(path).pdf).toEqual({
           mark_field: 'mark',
           mark_pattern: '8Q-[A-Z]{3}',
           mark_pattern_exclusions: ['PZO'],
           markless_pages: 1,
+          edition_pattern: 'Edition \\d',
         });
       }
     );
@@ -671,6 +672,11 @@ describe('loadSourceConfig', () => {
       'a mark_pattern that is not a valid regex',
       "  mark_field: mark\n  mark_pattern: '('\n",
       /pdf\.mark_pattern must be a valid regular expression/,
+    ],
+    [
+      'an edition_pattern that is not a valid regex',
+      "  mark_field: mark\n  mark_pattern: '8Q-[A-Z]{3}'\n  edition_pattern: '('\n",
+      /pdf\.edition_pattern must be a valid regular expression/,
     ],
     ['a missing mark_pattern', '  mark_field: mark\n', /invalid source config/i],
     [
@@ -860,6 +866,27 @@ describe('loadSourceConfig', () => {
     }
   });
 
+  it.each([
+    ['without a placeholder', 'https://example.com/dump', true, /exactly one \{\} placeholder/],
+    ['with two placeholders', 'https://example.com/{}/{}', true, /exactly one \{\} placeholder/],
+    ['that is not a URL', 'dump/{}', true, /exactly one \{\} placeholder/],
+    ['without discover_pattern', 'https://example.com/{}', false, /requires .*discover_pattern/],
+  ])('rejects a discover_template %s', (_label, template, discovers, error) => {
+    const tmp = tmpConfig('_test_dl_discover_template.yaml');
+    const discovery = discovers
+      ? "  discover_url: https://example.com/index\n  discover_pattern: '(x)'\n"
+      : '';
+    writeFileSync(
+      tmp,
+      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.csv\n  format: file\n  entries: { register: '.' }\n${discovery}  discover_template: '${template}'\nprimary: register\ndelimiter: ','\nsource_id: ID\nmapping:\n  registration: { field: ID }\n`
+    );
+    try {
+      expect(() => loadSourceConfig(tmp)).toThrow(error);
+    } finally {
+      unlinkSync(tmp);
+    }
+  });
+
   it('rejects discover_pattern that is not a valid regex', () => {
     const tmp = tmpConfig('_test_dl_discover_badre.yaml');
     writeFileSync(
@@ -970,6 +997,12 @@ describe('loadSourceConfig — record_count.count_matches', () => {
         rc("  url: https://example.com/c\n  pattern: '<loc>'\n  count_matches: false\n")
       )
     ).toThrow(/exactly one capture group/);
+  });
+
+  it('accepts a max_difference and rejects zero (omit it instead)', () => {
+    const body = (n: number) => rc(`  pattern: '(\\d+)'\n  max_difference: ${n}\n`);
+    expect(loadInline('_test_rc_diff_ok.yaml', body(2)).record_count?.max_difference).toBe(2);
+    expect(() => loadInline('_test_rc_diff_zero.yaml', body(0))).toThrow(/invalid source config/i);
   });
 
   it('rejects count_matches on a download.manual source, like any record_count.url', () => {

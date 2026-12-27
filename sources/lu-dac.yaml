@@ -1,0 +1,210 @@
+id: lu-dac
+label: Relevé luxembourgeois des immatriculations
+country: LU
+language: fr
+encoding: utf8
+trim_all: true
+cadence_days: 30
+
+download:
+  # Each edition is a new resource under a dated path, so the portal API names the current file.
+  # `url` is unused while discovery is declared; a page URL cannot go stale.
+  url: https://data.public.lu/en/datasets/releve-luxembourgeois-des-immatriculations/
+  format: file
+  discover_url: https://data.public.lu/api/1/datasets/releve-luxembourgeois-des-immatriculations/
+  discover_pattern: '"url":\s*"(https://download\.data\.public\.lu/resources/releve-luxembourgeois-des-immatriculations/[^"]+\.pdf)"'
+  allowed_origins: [https://download.data.public.lu]
+  entries:
+    register: register.pdf
+
+primary: register
+delimiter: ','
+format: pdf
+
+pdf:
+  mark_field: mark
+  mark_pattern: 'LX-[A-Z]{3}'
+
+columns:
+  register:
+    - mark
+    - manufacturer
+    - type
+    - serial
+    - owner
+    - operator
+
+# No certificate number is published. A reissued mark arrives with a new serial, which history reads as
+# a new airframe.
+source_id: mark
+source_id_transform: lu_dac_registration
+
+mapping:
+  registration:
+    field: mark
+    transform: lu_dac_registration
+
+  icao_hex:
+    constant: ~
+
+  icao_type_code:
+    constant: ~
+
+  # No per-row status column; DAC describes the dataset as the list of aircraft registered with it, which
+  # declares every listed row registered.
+  status:
+    constant: valid
+
+  country:
+    constant: LU
+
+  manufacturer:
+    field: manufacturer
+    transform: collapse_ws_or_null
+
+  model:
+    field: type
+    transform: collapse_ws_or_null
+
+  serial_number:
+    field: serial
+    transform: collapse_ws_or_null
+
+  year_manufactured:
+    constant: ~
+
+  airframe_type:
+    constant: ~
+
+  category:
+    constant: ~
+
+  build_certification:
+    field: manufacturer
+    transform: lu_dac_build_certification
+
+  airworthiness_class:
+    constant: ~
+
+  operating_environment:
+    constant: ~
+
+  operational_classes:
+    constant: ~
+
+  engine.manufacturer:
+    constant: ~
+
+  engine.model:
+    constant: ~
+
+  engine.type:
+    constant: ~
+
+  engine.count:
+    constant: ~
+
+  engine.horsepower:
+    constant: ~
+
+  engine.thrust_lbs:
+    constant: ~
+
+  # A label printed where the party is unnamed is not a name; `detail` keeps it.
+  owner.name:
+    field: owner
+    transform: collapse_ws_or_null
+    null_values: ['PROPRIÉTAIRE PRIVÉ', COPROPRIÉTÉ, MULTIPROPRIÉTÉ]
+
+  owner.kind:
+    field: owner
+    transform: lu_dac_party_kind
+
+  owner.state:
+    constant: ~
+
+  owner.country:
+    constant: ~
+
+  owner.detail:
+    field: owner
+    transform: lu_dac_party_detail
+
+  operator.name:
+    field: operator
+    transform: collapse_ws_or_null
+    null_values: ['EXPLOITANT PRIVÉ', COPROPRIÉTÉ, MULTIPROPRIÉTÉ]
+
+  operator.kind:
+    field: operator
+    transform: lu_dac_party_kind
+
+  operator.state:
+    constant: ~
+
+  operator.country:
+    constant: ~
+
+  operator.detail:
+    field: operator
+    transform: lu_dac_party_detail
+
+  legal_owner.name:
+    constant: ~
+
+  legal_owner.kind:
+    constant: ~
+
+  legal_owner.state:
+    constant: ~
+
+  legal_owner.country:
+    constant: ~
+
+  idera_authorised_party:
+    constant: ~
+
+  certification_date:
+    constant: ~
+
+  airworthiness_date:
+    constant: ~
+
+  expiration_date:
+    constant: ~
+
+  last_action_date:
+    constant: ~
+
+  cruise_speed_ktas:
+    constant: ~
+
+  max_takeoff_weight_kg:
+    constant: ~
+
+  seats:
+    constant: ~
+
+  max_passengers:
+    constant: ~
+
+  min_crew:
+    constant: ~
+
+  airworthiness_review_date:
+    constant: ~
+
+  cancellation_reason:
+    constant: ~
+
+  lien_status:
+    constant: ~
+
+  interdiction_code:
+    constant: ~
+
+  emergency_transponder:
+    constant: ~
+
+  remarks:
+    constant: ~

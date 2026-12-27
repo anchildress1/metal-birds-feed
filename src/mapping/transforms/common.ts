@@ -187,8 +187,12 @@ export const addressPart = (value: unknown): string => {
   return value.trim();
 };
 
+// A cell wrapped at its own hyphen ("A321-" / "271NX") rejoins without a space. "PRODUKTIONS-" / "UND"
+// keeps it: there the hyphen stands for a dropped word ending, not a break.
+const HYPHEN_WRAP = /(?<=\S-)\n(?!(?:und|és)\s)/gi;
+
 export const collapseWsOrNull = (value: string): string | null => {
-  const v = value.replace(/\s+/g, ' ').trim();
+  const v = value.replace(HYPHEN_WRAP, '').replace(/\s+/g, ' ').trim();
   return v.length > 0 ? v : null;
 };
 

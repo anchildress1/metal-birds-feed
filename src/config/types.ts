@@ -68,6 +68,10 @@ export const SCALAR_TRANSFORMS = [
   'hu_kh_party_kind',
   'hu_kh_year_range_or_null',
   'lk_caasl_registration',
+  'lu_dac_registration',
+  'lu_dac_party_detail',
+  'lu_dac_party_kind',
+  'lu_dac_build_certification',
   'foca_owner_address',
   'foca_operator_address',
   'no_owner_address',
@@ -182,6 +186,9 @@ export interface DownloadConfig {
   allowed_origins?: string[];
   discover_url?: string;
   discover_pattern?: string;
+  // Download URL with `{}` standing for the discovered capture, for an index naming a file's id but
+  // not the URL that serves it.
+  discover_template?: string;
 }
 
 export interface AllowedMissingSourceIdRowsConfig {
@@ -208,6 +215,8 @@ export interface RecordCountCheck {
   // Count the pattern's matches in the `url` response instead of capturing a stated total, for a
   // register that publishes no total but lists one entry per aircraft elsewhere (JCAA's sitemap).
   count_matches?: boolean;
+  // Records the count may be off by, for a register whose own numbering skips or repeats an entry.
+  max_difference?: number;
 }
 
 export interface PdfConfig {
@@ -218,6 +227,9 @@ export interface PdfConfig {
   mark_pattern_exclusions?: string[];
   // Trailing mark-less pages allowed; a mark-less chunk is never sent, so its rows drop unseen.
   markless_pages?: number;
+  // The update date the register prints on every page, matched to a whole text item and served
+  // verbatim in the credit. For a licence that requires mentioning it.
+  edition_pattern?: string;
 }
 
 export interface SourceConfig {

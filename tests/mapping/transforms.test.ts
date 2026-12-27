@@ -664,6 +664,18 @@ describe('first_line_or_null', () => {
 });
 
 describe('collapse_ws_or_null', () => {
+  it.each([
+    ['AIRBUS A321-\n271NX', 'AIRBUS A321-271NX'],
+    ['GS-10-10-700-\n107', 'GS-10-10-700-107'],
+    ['DU GRAND-\nDUCHÉ DE LUXEMBOURG', 'DU GRAND-DUCHÉ DE LUXEMBOURG'],
+    ['LUXEMBOURG MAEE -\nDIRECTION', 'LUXEMBOURG MAEE - DIRECTION'],
+    ['FLUGZEUGPRODUKTIONS-\nUND\nVERTRIEBS GMBH', 'FLUGZEUGPRODUKTIONS- UND VERTRIEBS GMBH'],
+    ['REPÜLŐ-\nÉS EJTŐERNYŐS EGYESÜLET', 'REPÜLŐ- ÉS EJTŐERNYŐS EGYESÜLET'],
+    ['SCHEMPP- HIRTH', 'SCHEMPP- HIRTH'],
+  ])('joins the wrapped cell %j', (cell, joined) =>
+    expect(applyScalar('collapse_ws_or_null', cell)).toBe(joined)
+  );
+
   it('flattens newlines to single spaces', () =>
     expect(applyScalar('collapse_ws_or_null', 'Viking Air (De Havilland)\nDHC-6-300')).toBe(
       'Viking Air (De Havilland) DHC-6-300'
@@ -1222,6 +1234,9 @@ describe('hr_ccaa_owner_country', () => {
   );
 });
 
+it('es_aesa_detail_or_null rejoins a serial wrapped at its hyphen', () =>
+  expect(applyScalar('es_aesa_detail_or_null', '01/09/0127S-\nSP')).toBe('01/09/0127S-SP'));
+
 describe('hr_ccaa_owner_kind', () => {
   const run = (v: string): string | null => applyScalar('hr_ccaa_owner_kind', v);
 
@@ -1357,6 +1372,68 @@ describe('hu_kh_registration', () => {
   it('returns null for a too-long suffix', () => expect(run('HA-GZABC')).toBeNull());
   it('returns null for another register’s prefix', () => expect(run('9A-BTI')).toBeNull());
   it('returns null for an empty cell', () => expect(run('')).toBeNull());
+});
+
+describe('lu_dac transforms', () => {
+  it('normalizes a mark and nulls anything else', () => {
+    expect(applyScalar('lu_dac_registration', 'LX- abc')).toBe('LX-ABC');
+    expect(applyScalar('lu_dac_registration', 'LX-AB')).toBeNull();
+    expect(applyScalar('lu_dac_registration', 'LX-ABCD')).toBeNull();
+    expect(applyScalar('lu_dac_registration', '')).toBeNull();
+  });
+
+  it.each([
+    ['PROPRIÉTAIRE PRIVÉ', 'individual'],
+    ['EXPLOITANT PRIVÉ', 'individual'],
+    ['COPROPRIÉTÉ', 'co-owner'],
+    ['MULTIPROPRIÉTÉ', 'co-owner'],
+    ['ÉTAT DU GRAND-DUCHÉ DE\nLUXEMBOURG MAEE - DIRECTION\nDE LA DÉFENSE', 'government'],
+    ['PIPER CLUB ASBL', 'other'],
+    ['LETZEBUERGER BALLONS CLUB a.s.b.l.', 'other'],
+    ['BLUE SKY S.À R.L.', 'llc'],
+    ['EVERTAIR S.ÀR.L.', 'llc'],
+    ['AVL S.Â R.L.', 'llc'],
+    ['LANSAIRE Sàrl', 'llc'],
+    ['MOVE EXPLOITATIE B.V.', 'llc'],
+    ['HELIMOBRA S.R.L.', 'llc'],
+    ['LIMA X-RAY-AND SLU', 'llc'],
+    ['CELESTIALAXIS UNIPESSOAL LDA.', 'llc'],
+    ['OO-CFW BVBA', 'llc'],
+    ['CHARLIE DELTA S.C.', 'partnership'],
+    ['KNUEWELEK.S.C.', 'partnership'],
+    ['TRITON AERO SCS', 'partnership'],
+    ['KAL`AIR S.N.C.', 'partnership'],
+    ['S.C. AEROSERV', 'partnership'],
+    ['SOCIETE CIVILE SARATOGA', 'partnership'],
+    ['CARGOLUX AIRLINES\nINTERNATIONAL S.A.', 'corporation'],
+    ['UBS SWITZERLAND A.G.', 'corporation'],
+    ['ALIZE S.A.S.', 'corporation'],
+    ['CARGOLUX ITALIA S.P.A.', 'corporation'],
+    ['DMH AVIATION LTD.', 'corporation'],
+    ['UTOPIA SKY LIMITED', 'corporation'],
+    ['ER FRANZ 3 INC.', 'corporation'],
+    ['IKADO GMBH', 'corporation'],
+    ['GENEL HAVACILIK A.S.', 'corporation'],
+    ['WINGS OF TEXAS', null],
+    ['LTD WINGS', null],
+    ['BANK OF UTAH', null],
+    ['AVIA SPORT II', null],
+    ['', null],
+  ])('reads the party kind of %j as %s', (name, kind) =>
+    expect(applyScalar('lu_dac_party_kind', name)).toBe(kind)
+  );
+
+  it('keeps only an unnamed-party label as detail', () => {
+    expect(applyScalar('lu_dac_party_detail', ' MULTIPROPRIÉTÉ ')).toBe('MULTIPROPRIÉTÉ');
+    expect(applyScalar('lu_dac_party_detail', 'BLUE SKY S.À R.L.')).toBeNull();
+  });
+
+  it('reads amateur construction from the maker cell only', () => {
+    expect(applyScalar('lu_dac_build_certification', 'CONSTRUCTION AMATEUR')).toBe(
+      'not-type-certificated'
+    );
+    expect(applyScalar('lu_dac_build_certification', 'CESSNA')).toBeNull();
+  });
 });
 
 describe('lk_caasl_registration', () => {
