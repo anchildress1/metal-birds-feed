@@ -10,11 +10,16 @@ const text = (row: ArtifactRow, column: string): string | null => {
   return typeof value === 'string' ? value : null;
 };
 
+// Spacing is how a cell was printed or joined, not part of the serial: compared as text, a mapping
+// fix that respaces serials would close every row it touches.
+const serialOf = (row: ArtifactRow): string | null =>
+  text(row, 'serial_number')?.replace(/\s+/g, '') ?? null;
+
 // A different non-null serial under the same source_id is a different airframe. Null on either
 // side proves nothing: a register that stops printing a serial must not close its own row.
 const isReuse = (stored: ArtifactRow, incoming: ArtifactRow): boolean => {
-  const before = text(stored, 'serial_number');
-  const after = text(incoming, 'serial_number');
+  const before = serialOf(stored);
+  const after = serialOf(incoming);
   return before !== null && after !== null && before !== after;
 };
 
@@ -69,9 +74,8 @@ interface Outcome {
 // find its own row, not be judged against whichever holder closed last.
 const reopenTarget = (record: ArtifactRow, closedRows: ArtifactRow[]): ArtifactRow | undefined => {
   const latestFirst = [...closedRows].sort(byRecency).reverse();
-  const serial = text(record, 'serial_number');
-  const own =
-    serial === null ? undefined : latestFirst.find((r) => text(r, 'serial_number') === serial);
+  const serial = serialOf(record);
+  const own = serial === null ? undefined : latestFirst.find((r) => serialOf(r) === serial);
   if (own) return own;
   const latest = latestFirst[0];
   return latest && !isReuse(latest, record) ? latest : undefined;

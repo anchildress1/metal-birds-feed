@@ -174,6 +174,29 @@ describe('mergeHistory', () => {
     });
   });
 
+  it('keeps a live row whose serial changes only in spacing, and stores the new spelling', () => {
+    const rows = mergeHistory(
+      [stored('A', '2026-01-01', { serial_number: 'A22L80-07- 0001' })],
+      incoming(rec('A', 'A22L80-07-0001')),
+      '2026-10-12'
+    );
+
+    expect(rows).toEqual([stored('A', '2026-01-01', { serial_number: 'A22L80-07-0001' })]);
+  });
+
+  it('reopens its own closed row when the serial returns respaced', () => {
+    const rows = mergeHistory(
+      [
+        stored('A', '2026-01-01', { serial_number: 'S- 1', removed_on: '2026-03-01' }),
+        stored('A', '2026-03-01', { serial_number: 'S2', removed_on: '2026-07-01' }),
+      ],
+      incoming(rec('A', 'S-1')),
+      '2026-10-12'
+    );
+
+    expect(find(rows, 'A', (r) => r['removed_on'] === null)?.['first_seen']).toBe('2026-01-01');
+  });
+
   it('opens a new row beside a closed one when the returning serial differs', () => {
     const rows = mergeHistory(
       [stored('A', '2026-01-01', { serial_number: 'S1', removed_on: '2026-05-01' })],
