@@ -108,6 +108,7 @@ const make = (id: string, hex: string | null, overrides: Partial<Aircraft> = {})
   idera_authorised_party: null,
   idera_authorised_party_detail: null,
   fractional_ownership: null,
+  filing_reference: null,
   certification_date: null,
   airworthiness_date: null,
   expiration_date: null,
@@ -912,6 +913,7 @@ describe('toFeedRows never serves the stored party fields', () => {
         home_base_address: 'PRIVATE-base',
         idera_authorised_party_detail: 'PRIVATE-idera',
         fractional_ownership: 'PRIVATE-fractional',
+        filing_reference: 'PRIVATE-filing',
         lien_status_source_text: 'PRIVATE-lien',
       }),
     ]);

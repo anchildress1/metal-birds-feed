@@ -74,6 +74,7 @@ const make = (id: string, hex: string): Aircraft =>
     idera_authorised_party: null,
     idera_authorised_party_detail: null,
     fractional_ownership: null,
+    filing_reference: null,
     certification_date: null,
     airworthiness_date: null,
     expiration_date: null,

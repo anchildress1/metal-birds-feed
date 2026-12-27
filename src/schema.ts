@@ -191,6 +191,8 @@ export const AircraftSchema = z.object({
   idera_authorised_party_detail: z.string().nullable(),
   // The register's own flag, verbatim (FAA prints Y or blank). Blank is unstated, never "no".
   fractional_ownership: z.string().nullable(),
+  // Where the register files the paper entry, as printed (Chile: volume, then leaf).
+  filing_reference: z.string().nullable(),
   certification_date: isoDate,
   airworthiness_date: isoDate,
   expiration_date: isoDate,

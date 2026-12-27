@@ -82,6 +82,8 @@ describe('DGAC Chile fixture mapping', () => {
       expect(r.serial_number).toBe('65020');
       expect(r.last_action_date).toBe('2021-07-06');
     });
+    it('keeps the volume and leaf of the paper filing', () =>
+      expect(r.filing_reference).toBe('30, 218'));
     it('leaves register-not-published fields null', () => {
       expect(r.icao_hex).toBeNull();
       expect(r.year_manufactured).toBeNull();

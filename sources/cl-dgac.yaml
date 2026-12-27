@@ -33,9 +33,6 @@ record_count:
   pattern: '\n\d+,(\d+),[^\n]*\n?$'
   max_difference: 2
 
-# LIBRO and FOJAS (the paper register's volume and leaf) locate the filing, not the aircraft, and stay
-# unmapped. CKAN spells N° as "Ndeg".
-
 # MATRICULA is the permanent tail mark and the only per-aircraft key the register publishes. The
 # file lists one row per co-registered party, so a tail with N owners appears N times; merge_duplicates
 # collapses those to one record (see below). source_id is the raw dash-less mark; registration
@@ -200,6 +197,11 @@ mapping:
 
   expiration_date:
     constant: ~
+
+  # Volume and leaf of the paper register. CKAN spells N° as "Ndeg".
+  filing_reference:
+    fields: ['LIBRO Ndeg', 'FOJAS Ndeg']
+    compound_transform: join_comma_or_null
 
   # Date of the latest registration entry, which a change of owner renews.
   last_action_date:

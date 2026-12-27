@@ -1123,6 +1123,7 @@ function buildRecord(config: SourceConfig, row: Row, sourceId: string): unknown 
     idera_authorised_party: scalarField(m, row, 'idera_authorised_party', s),
     idera_authorised_party_detail: scalarField(m, row, 'idera_authorised_party_detail', s),
     fractional_ownership: scalarField(m, row, 'fractional_ownership', s),
+    filing_reference: scalarField(m, row, 'filing_reference', s),
     certification_date: scalarField(m, row, 'certification_date', s),
     airworthiness_date: scalarField(m, row, 'airworthiness_date', s),
     expiration_date: scalarField(m, row, 'expiration_date', s),
