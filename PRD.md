@@ -1,8 +1,8 @@
 # metal-birds-feed — Product Spec
 
-**Status:** v1–v3 shipped; v4 (Georgia) not started
+**Status:** v1–v4 shipped
 **Owner:** Ashley (anchildress1)
-**Last updated:** 2026-12-06
+**Last updated:** 2026-12-27
 **Consumes by:** Personal forked deployment of [metal-birds-watch](https://github.com/georgekobaidze/metal-birds-watch)
 
 ---
@@ -20,7 +20,7 @@
 1. **FAA registry, fully mapped.** Shipped (v1).
 2. **Transport Canada, same shape, config only.** Shipped (v2); proved the engine generalizes.
 3. **Netherlands ILT and CAA NZ.** Shipped (v3); exercised two schema dialects, two file formats, and the CC.2 protocol.
-4. **Georgia (GCAA), 4L prefix, small fleet.** Planned (v4). Sentimental priority — the operator's site lives there. Possibly the first source without a clean bulk download.
+4. **Georgia (GCAA), 4L prefix, small fleet.** Shipped (v4). Sentimental priority — the operator's site lives there. Looked up by registration only: the register publishes no hex.
 
 Shipped sources and their specifics live in `sources/*.yaml`, `DATA_LICENSES.md`, and the README sources table; this spec does not enumerate them.
 
@@ -78,12 +78,6 @@ The mapping engine stays generic: a new country is a config file (plus a parser 
 
 **R0.6 Refresh.** A daily GitHub Actions cron; each source's `cadence_days` gates whether it does work on a given run. A failed run leaves the previous R2 state untouched. GHA disables scheduled workflows after 60 days of repo inactivity; the weekly grouped Dependabot updates (`.github/dependabot.yml`), once merged, are the commits that keep the repo active, and the operator re-enables the cron manually if it ever lapses.
 
-### Planned — Georgia (GCAA), v4
-
-**R3 Data source research (blocks any `sources/ge-gcaa.yaml`).** Establish how gcaa.ge publishes its aircraft register and whether its terms or robots prohibit automated extraction (CC.5); an HTML register page is acceptable if they do not. Checked: robots.txt allows the register page, the site states no terms of use or reuse conditions, and the register is plain server-rendered HTML tables with no challenge. An English email went to the agency on 2026-05-07 and only an auto-reply came back, so the CC.2 30-day fallback has elapsed (2026-06-06). Non-Latin owner names must round-trip end to end.
-
-**Acceptance:** a consumer point-querying the feed for a Georgian registration or hex gets a valid record, and Georgian-script owner names come through without mojibake.
-
 ### Future Considerations
 
 - **Ireland (IAA).** EI-prefix, XLSX; classification and any CC.2 email still pending.
@@ -108,7 +102,7 @@ The mapping engine stays generic: a new country is a config file (plus a parser 
 
 ## Timeline
 
-No external deadlines; this is a personal project. v4 Georgia: not started, gated on R3. Future registries are added when motivated, each beginning with CC.1 and CC.2. The live roster is the [README sources table](README.md#sources).
+No external deadlines; this is a personal project. Future registries are added when motivated, each beginning with CC.1 and CC.2. The live roster is the [README sources table](README.md#sources).
 
 ---
 
