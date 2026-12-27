@@ -215,6 +215,8 @@ export interface RecordCountCheck {
   // Count the pattern's matches in the `url` response instead of capturing a stated total, for a
   // register that publishes no total but lists one entry per aircraft elsewhere (JCAA's sitemap).
   count_matches?: boolean;
+  // Records the count may be off by, for a register whose own numbering skips or repeats an entry.
+  max_difference?: number;
 }
 
 export interface PdfConfig {

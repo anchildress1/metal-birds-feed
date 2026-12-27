@@ -11,12 +11,31 @@ const CL_FIXTURES = resolve(import.meta.dirname, '..', '..', '..', 'fixtures', '
 
 const CL_CONFIG_PATH = resolve(import.meta.dirname, '..', '..', '..', 'sources', 'cl-dgac.yaml');
 
+describe('record_count against the register numbering (cl-dgac)', () => {
+  const lines = readFileSync(resolve(CL_FIXTURES, 'input', 'register.csv'), 'utf8').split('\n');
+  const map = (rows: string[]) =>
+    mapRows(
+      loadSourceConfig(CL_CONFIG_PATH),
+      new Map([['register', Buffer.from(`${rows.join('\n')}\n`)]])
+    );
+
+  // Rows numbered 1, 3 and 4: DGAC has skipped a number in several intact publications.
+  it('accepts a file one record short of its last number', async () =>
+    expect((await map(lines.slice(0, 4))).records.size).toBe(3));
+
+  it('rejects a file missing more records than the numbering explains', () =>
+    expect(map([lines[0], ...lines.slice(2, 5)])).rejects.toThrow(
+      /mapped 3 records but the source publishes 51/
+    ));
+});
+
 describe('DGAC Chile fixture mapping', () => {
   let clRecords: Map<string, Aircraft>;
   let clStats: EngineStats;
 
   beforeAll(async () => {
-    const config: SourceConfig = loadSourceConfig(CL_CONFIG_PATH);
+    // The fixture samples rows across the register, so its last number is not its count.
+    const config: SourceConfig = { ...loadSourceConfig(CL_CONFIG_PATH), record_count: undefined };
     const buf = readFileSync(resolve(CL_FIXTURES, 'input', 'register.csv'));
     const result = await mapRows(config, new Map([['register', buf]]));
     clRecords = result.records;

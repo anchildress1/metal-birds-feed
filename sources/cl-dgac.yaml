@@ -27,6 +27,12 @@ primary: register
 delimiter: ','
 format: csv
 
+# The datastore copy can lose its first few hundred rows while CKAN reports it complete. DGAC numbers
+# each mark, so the last row's number is the total, off by up to 2 where DGAC skips or repeats one.
+record_count:
+  pattern: '\n\d+,(\d+),[^\n]*\n?$'
+  max_difference: 2
+
 # LIBRO and FOJAS (the paper register's volume and leaf) locate the filing, not the aircraft, and stay
 # unmapped. CKAN spells N° as "Ndeg".
 

@@ -111,7 +111,7 @@ const assertRecordCount = (
   if (expected === undefined)
     throw new Error(`Source "${config.id}": record_count pattern matched no count in ${where}`);
   const actual = counts[against];
-  if (actual !== Number(expected))
+  if (Math.abs(actual - Number(expected)) > (check.max_difference ?? 0))
     throw new Error(
       `Source "${config.id}": ${against} ${actual} records but the source publishes ${expected}`
     );

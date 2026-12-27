@@ -999,6 +999,12 @@ describe('loadSourceConfig — record_count.count_matches', () => {
     ).toThrow(/exactly one capture group/);
   });
 
+  it('accepts a max_difference and rejects zero (omit it instead)', () => {
+    const body = (n: number) => rc(`  pattern: '(\\d+)'\n  max_difference: ${n}\n`);
+    expect(loadInline('_test_rc_diff_ok.yaml', body(2)).record_count?.max_difference).toBe(2);
+    expect(() => loadInline('_test_rc_diff_zero.yaml', body(0))).toThrow(/invalid source config/i);
+  });
+
   it('rejects count_matches on a download.manual source, like any record_count.url', () => {
     expect(() =>
       loadInline(

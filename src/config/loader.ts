@@ -259,6 +259,7 @@ const SourceConfigSchema = z
         url: z.url().optional(),
         against: z.enum(['parsed', 'mapped']).optional(),
         count_matches: z.boolean().optional(),
+        max_difference: z.number().int().min(1).optional(),
       })
       .refine((rc) => rc.count_matches === true || hasOneCaptureGroup(rc.pattern), {
         message: 'record_count.pattern must have exactly one capture group',

@@ -1804,6 +1804,20 @@ describe('unmatched lookup reporting', () => {
     }
   });
 
+  it.each([
+    [3, true],
+    [4, false],
+  ])(
+    'with max_difference 2, a published total of %i against 1 record passes: %s',
+    async (total, ok) => {
+      const run = mapRows(
+        { ...config, record_count: { pattern: 'TOTAL=(\\d+)', max_difference: 2 } },
+        new Map([['f', Buffer.from(`ID,REG,KIND,NOTE\n1,N1,Airplane,TOTAL=${total}`)]])
+      );
+      await (ok ? expect(run).resolves.toBeDefined() : expect(run).rejects.toThrow(/publishes/));
+    }
+  );
+
   // A record-count mismatch is upstream drift, and the unrecognized values are the evidence for
   // it. Throwing before the flush withheld them from exactly the run that needed them.
   it('reports unmatched values even when the record-count guard throws', async () => {

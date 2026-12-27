@@ -822,12 +822,12 @@ describe('download — discover_url + discover_pattern', () => {
 
   it('rejects any other success status that is not a 200', async () => {
     const fn = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>();
-    fn.mockResolvedValue(new Response('', { status: 202, statusText: 'Accepted' }));
+    fn.mockResolvedValue(new Response('half', { status: 206, statusText: 'Partial Content' }));
     setFetch(fn);
 
     await expect(
       download({ url: DISCOVER_CONFIG.url, format: 'file', entries: { register: '.' } }, FAST_RETRY)
-    ).rejects.toThrow('Download failed: 202 Accepted');
+    ).rejects.toThrow('Download failed: 206 Partial Content');
   });
 
   it('rejects an unapproved discovery origin before downloading', async () => {

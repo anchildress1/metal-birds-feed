@@ -84,6 +84,7 @@ Lint enforces only `no-var` and `prefer-const`.
 - `header_text`: required on a `columns` + `skip_rows` source with a discarded header row, so a column swap or rename fails the run. Copy it verbatim from the live file, annotations included.
 - `record_count`: catches a dropped row writing a short artifact.
   - Use the separate-endpoint form for any paged API that cannot self-report truncation. A publication landing between the two responses fails the run — rerun, never relax.
+  - `max_difference`: only where the register's own numbering skips or repeats an entry. Set it to the largest gap seen across intact publications, never to admit a short file.
   - Count against parsed rows where the published total covers history `latest_snapshot_by` filters.
   - `count_matches: true` is for a register stating no total but listing one entry per row elsewhere (a sitemap). Verify the listing equals the rows, and pattern only per-row entries.
 - Merge blocks (`merge_duplicates`, `joins[].merge_duplicates`) are for registers emitting one row per co-registered party; never drop the extra rows.
