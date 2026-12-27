@@ -664,6 +664,18 @@ describe('first_line_or_null', () => {
 });
 
 describe('collapse_ws_or_null', () => {
+  it.each([
+    ['AIRBUS A321-\n271NX', 'AIRBUS A321-271NX'],
+    ['GS-10-10-700-\n107', 'GS-10-10-700-107'],
+    ['DU GRAND-\nDUCHÉ DE LUXEMBOURG', 'DU GRAND-DUCHÉ DE LUXEMBOURG'],
+    ['LUXEMBOURG MAEE -\nDIRECTION', 'LUXEMBOURG MAEE - DIRECTION'],
+    ['FLUGZEUGPRODUKTIONS-\nUND\nVERTRIEBS GMBH', 'FLUGZEUGPRODUKTIONS- UND VERTRIEBS GMBH'],
+    ['REPÜLŐ-\nÉS EJTŐERNYŐS EGYESÜLET', 'REPÜLŐ- ÉS EJTŐERNYŐS EGYESÜLET'],
+    ['SCHEMPP- HIRTH', 'SCHEMPP- HIRTH'],
+  ])('joins the wrapped cell %j', (cell, joined) =>
+    expect(applyScalar('collapse_ws_or_null', cell)).toBe(joined)
+  );
+
   it('flattens newlines to single spaces', () =>
     expect(applyScalar('collapse_ws_or_null', 'Viking Air (De Havilland)\nDHC-6-300')).toBe(
       'Viking Air (De Havilland) DHC-6-300'
@@ -1221,6 +1233,9 @@ describe('hr_ccaa_owner_country', () => {
     expect(run(`1 Example Street, ${value}`)).toBeNull()
   );
 });
+
+it('es_aesa_detail_or_null rejoins a serial wrapped at its hyphen', () =>
+  expect(applyScalar('es_aesa_detail_or_null', '01/09/0127S-\nSP')).toBe('01/09/0127S-SP'));
 
 describe('hr_ccaa_owner_kind', () => {
   const run = (v: string): string | null => applyScalar('hr_ccaa_owner_kind', v);

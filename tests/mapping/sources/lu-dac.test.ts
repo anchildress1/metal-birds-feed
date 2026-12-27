@@ -89,6 +89,11 @@ describe('DAC Luxembourg fixture mapping (PDF)', () => {
     ]);
   });
 
+  it('serves no party name broken at a wrapped hyphen', () => {
+    const names = [...luRecords.values()].flatMap((r) => [r.owner.name, r.operator.name]);
+    expect(names.filter((n) => n !== null && /\S- /.test(n))).toEqual([]);
+  });
+
   it('flags an amateur construction', () => {
     expect(luRecords.get('LX-RAF')?.build_certification).toBe('not-type-certificated');
     expect(luRecords.get('LX-ABC')?.build_certification).toBeNull();

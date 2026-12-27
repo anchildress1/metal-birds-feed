@@ -1,4 +1,4 @@
-import { fixedWingByEngines } from './common.js';
+import { collapseWsOrNull, fixedWingByEngines } from './common.js';
 
 // AESA writes sentinels for absent values: "NO DISPONIBLE"/"N/A" (serial), "NO TIENE" (no engine),
 // "DESCONOCIDO" (engine model). The PDF wraps "NO DISPONIBLE" across two lines, so whitespace
@@ -6,8 +6,8 @@ import { fixedWingByEngines } from './common.js';
 const ES_AESA_SENTINELS = new Set(['NO DISPONIBLE', 'N/A', 'NO TIENE', 'DESCONOCIDO']);
 
 export const esAesaDetailOrNull = (value: string): string | null => {
-  const v = value.replace(/\s+/g, ' ').trim();
-  if (v.length === 0 || ES_AESA_SENTINELS.has(v.toUpperCase())) return null;
+  const v = collapseWsOrNull(value);
+  if (v === null || ES_AESA_SENTINELS.has(v.toUpperCase())) return null;
   return v;
 };
 

@@ -120,7 +120,7 @@ describe('Közlekedési Hatóság Hungary fixture mapping (PDF)', () => {
 
   it('joins a wrapped type cell into one model and leaves manufacturer null', () => {
     const r = huRecords.get('HA-GZA')!;
-    expect(r.model).toBe('SKYCRUISER SC- 200');
+    expect(r.model).toBe('SKYCRUISER SC-200');
     expect(r.manufacturer).toBeNull();
   });
 
