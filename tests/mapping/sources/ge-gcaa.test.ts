@@ -76,4 +76,10 @@ describe('GCAA Georgia (HTML, two tables) fixture mapping', () => {
     const reworded = page.slice(0, footer) + 'სულ' + page.slice(footer + 'მფლობელი'.length);
     await expect(mapGe(reworded)).rejects.toThrow(/Table 1 .*not a registration mark/);
   });
+
+  it('fails the run when a row loses its serial, which would put the year in its place', async () => {
+    const short = page.replace(/<td>8046<\/td>/, '');
+    expect(short).not.toBe(page);
+    await expect(mapGe(short)).rejects.toThrow(/a row of 5 cells where 6 are declared/);
+  });
 });

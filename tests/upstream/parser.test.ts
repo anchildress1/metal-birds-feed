@@ -919,7 +919,7 @@ describe('parseHtml', () => {
       ['reg', 'NEW', 'owner'],
       ['N1', 'x', 'Alice'],
     ]);
-    await expect(parseTables(page, REG)).rejects.toThrow(/columns \(2\).*header row \(3 cells\)/i);
+    await expect(parseTables(page, REG)).rejects.toThrow(/a row of 3 cells where 2 are declared/);
   });
 
   it('ignores a short banner row above the header when checking width', async () => {
@@ -949,20 +949,12 @@ describe('parseHtml', () => {
     ]);
   });
 
-  it('rejects a populated cell past the last declared column through the header width', async () => {
+  it('rejects a header wider than the declared columns over rows of the declared width', async () => {
     const page = htmlTable([
-      ['reg', 'owner'],
-      ['N1', 'Alice', 'extra'],
+      ['reg', 'NEW', 'owner'],
+      ['N1', 'Alice'],
     ]);
-    await expect(parseTables(page, REG)).rejects.toThrow(/header row \(3 cells\)/);
-  });
-
-  it('accepts blank trailing cells past the last declared column', async () => {
-    const page = htmlTable([
-      ['reg', 'owner'],
-      ['N1', 'Alice', ''],
-    ]);
-    expect(await parseTables(page, REG)).toEqual([{ REG: 'N1', OWNER: 'Alice' }]);
+    await expect(parseTables(page, REG)).rejects.toThrow(/columns \(2\).*header row \(3 cells\)/i);
   });
 
   it('keeps cell text verbatim instead of coercing it to numbers or dates', async () => {
@@ -1002,7 +994,7 @@ describe('parseHtml', () => {
   it('throws on a page with no parseable <table> (loud failure, never an empty set)', async () => {
     await expect(
       parseTables('<html><body><p>register temporarily unavailable</p></body></html>', REG)
-    ).rejects.toThrow(/could not find <table>/i);
+    ).rejects.toThrow(/0 table\(s\) but 1 are declared/);
   });
 
   const operators = htmlTable([
@@ -1074,10 +1066,62 @@ describe('parseHtml', () => {
     });
   });
 
-  it('rejects a cell merged across rows, which would blank the rows it covers', async () => {
+  describe('row width', () => {
+    const THREE = { columns: ['REG', 'TYPE', 'SERIAL'], header_text: ['reg', 'type', 'serial'] };
+    const page = (row: string): string =>
+      `<table><tr><td>reg</td><td>type</td><td>serial</td></tr><tr><td>N1</td><td>C172</td><td>1</td></tr>${row}</table>`;
+
+    it.each([
+      ['a cell missing after the mark', '<tr><td>N2</td><td>42</td></tr>', 2],
+      ['an extra cell', '<tr><td>N2</td><td>C172</td><td>2</td><td></td></tr>', 4],
+      ['a cell merged across columns', '<tr><td>N2</td><td colspan="2">C172</td></tr>', 2],
+      [
+        'a cell merged across rows',
+        '<tr><td>N2</td><td rowspan="2">C172</td><td>2</td></tr><tr><td>N3</td><td>3</td></tr>',
+        2,
+      ],
+    ])('rejects %s', async (_, row, cells) => {
+      await expect(parseTables(page(row), THREE)).rejects.toThrow(
+        `a row of ${cells} cells where 3 are declared: "N`
+      );
+    });
+
+    it('keeps a blank cell in place and skips a blank row of any width', async () => {
+      const rows = await parseTables(
+        page('<tr><td>N2</td><td></td><td>2</td></tr><tr><td>&nbsp;</td></tr>'),
+        THREE
+      );
+      expect(rows).toEqual([
+        { REG: 'N1', TYPE: 'C172', SERIAL: '1' },
+        { REG: 'N2', TYPE: '', SERIAL: '2' },
+      ]);
+    });
+  });
+
+  it('rejects a table nested in a cell, blank or not', async () => {
     const page =
       '<table><tr><td>reg</td><td>owner</td></tr>' +
-      '<tr><td>N1</td><td rowspan="2">Alice</td></tr><tr><td>N2</td></tr></table>';
-    await expect(parseTables(page, REG)).rejects.toThrow(/merges cells across rows/);
+      '<tr><td>N1</td><td>Alice<table><tr><td></td></tr></table></td></tr>' +
+      '<tr><td>N2</td><td>Bob</td></tr></table>';
+    await expect(parseTables(page, REG)).rejects.toThrow(/nests a table/);
+  });
+
+  it('rejects a page cut off mid-table instead of reading a shorter register', async () => {
+    const page = htmlTable([
+      ['reg', 'owner'],
+      ['N1', 'Alice'],
+      ['N2', 'Bob'],
+    ]);
+    await expect(parseTables(page.slice(0, page.indexOf('<tr><td>N2')), REG)).rejects.toThrow(
+      /unclosed <table>/
+    );
+  });
+
+  it('breaks a line at <br> only, and ignores a table inside a comment', async () => {
+    const page = `<!-- <table></table> -->${htmlTable([
+      ['reg', 'owner'],
+      ['N1', '\n  Acme\n  Air, <br />\n  <b>Suva</b> &amp; Nadi\n'],
+    ])}`;
+    expect(await parseTables(page, REG)).toEqual([{ REG: 'N1', OWNER: 'Acme Air,\nSuva & Nadi' }]);
   });
 });
