@@ -66,13 +66,13 @@ export const printedEdition = async (pdf: Buffer, pattern: string): Promise<stri
   const re = new RegExp(`^(?:${pattern})$`);
   const pages = await textLayerPages(pdf);
   const perPage = pages.map((items) => items.map((s) => s.trim()).filter((s) => re.test(s)));
-  const [edition, ...others] = new Set(perPage.flat());
+  const editions = [...new Set(perPage.flat())];
   const blank = perPage.filter((found) => found.length === 0).length;
-  if (edition === undefined || others.length > 0 || blank > 0)
+  if (editions.length !== 1 || blank > 0)
     throw new Error(
-      `pdf.edition_pattern must match one text on every page: ${blank} of ${pages.length} pages without it, ${others.length + (edition === undefined ? 0 : 1)} distinct`
+      `pdf.edition_pattern must match one text on every page: ${blank} of ${pages.length} pages without it, ${editions.length} distinct`
     );
-  return edition;
+  return editions[0];
 };
 
 /** Cache key for one chunk's response: what it answered (its pages' text, the columns asked for) and who answered (`PDF_EXTRACT_FINGERPRINT`). */

@@ -798,6 +798,14 @@ describe('hashFeedRows', () => {
     expect(hashFeedRows([a, mutated])).not.toBe(hashFeedRows([a, b]));
   });
 
+  // The only signal that redeploys a register reprinted with a new date and the same rows.
+  it('changes when only the register edition changes', () => {
+    const [a] = rows();
+    expect(hashFeedRows([{ ...a, source_edition: 'Edition 2' }])).not.toBe(
+      hashFeedRows([{ ...a, source_edition: 'Edition 1' }])
+    );
+  });
+
   it('is independent of the key order within a row', () => {
     const [a, b] = rows();
     const reordered = Object.fromEntries(Object.entries(b).reverse()) as unknown as FeedRow;

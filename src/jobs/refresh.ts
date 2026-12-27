@@ -75,12 +75,11 @@ export async function run(sourceId: string): Promise<{ skipped: boolean }> {
       `Row mapping failed for ${stats.failed} of ${stats.total} ${sourceId} rows; aborting write`
     );
 
-  const register = files.get(config.primary);
   const editionPattern = config.pdf?.edition_pattern;
   const edition =
-    register === undefined || editionPattern === undefined
+    editionPattern === undefined
       ? null
-      : await printedEdition(register, editionPattern);
+      : await printedEdition(files.get(config.primary)!, editionPattern);
 
   // Pruning the translation cache is destructive and precedes writer.write's retain-ratio guard, so
   // apply the threshold here first: a truncated-but-parseable download would otherwise prune the

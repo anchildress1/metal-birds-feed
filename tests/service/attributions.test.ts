@@ -14,13 +14,13 @@ describe('attributionFor', () => {
       .map((f) => loadSourceConfig(`sources/${f}`).id);
     const usingFallback = ids.filter(
       (id) =>
-        attributionFor(id) ===
+        attributionFor(id, null) ===
         `Source: ${id} aviation registry, normalized into this project schema without implying endorsement.`
     );
     expect(usingFallback).toEqual([]);
   });
   it('never returns an empty credit for an unmapped source', () => {
-    const line = attributionFor('zz-new');
+    const line = attributionFor('zz-new', null);
     expect(line.length).toBeGreaterThan(0);
     expect(line).toContain('zz-new');
   });
@@ -51,6 +51,7 @@ describe('attributionFor', () => {
     // The source ID is part of the recorded syntax so swapped notices fail; set membership would pass.
     const required = recordedWording();
     expect(required.length).toBeGreaterThan(0);
-    for (const { id, text } of required) expect(`${id}: ${attributionFor(id)}`).toContain(text);
+    for (const { id, text } of required)
+      expect(`${id}: ${attributionFor(id, null)}`).toContain(text);
   });
 });

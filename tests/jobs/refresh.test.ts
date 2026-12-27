@@ -316,6 +316,7 @@ describe('run', () => {
       mockLoadSourceConfig.mockReturnValue(withEdition('Edition \\d'));
 
       await expect(run('faa')).rejects.toThrow(/edition_pattern must match one text on every page/);
+      expect(mockLocalizeRecords).not.toHaveBeenCalled();
       expect(mockR2Write).not.toHaveBeenCalled();
       expect(mockWriteState).not.toHaveBeenCalled();
     });

@@ -831,6 +831,13 @@ describe('printedEdition', () => {
     );
   });
 
+  it('matches a whole text item, never a date inside a longer one', async () => {
+    layer([['Edition 1', 'Replaces Edition 0 of May']]);
+    expect(await printedEdition(ES_PDF, 'Edition \\d|Draft \\d')).toBe('Edition 1');
+    layer([['Edition 1 (draft)']]);
+    await expect(printedEdition(ES_PDF, 'Edition \\d|Draft \\d')).rejects.toThrow(/0 distinct/);
+  });
+
   it('rejects a register that stopped printing it', async () => {
     layer([['EC-AAA']]);
     await expect(printedEdition(ES_PDF, 'Edition \\d')).rejects.toThrow(
