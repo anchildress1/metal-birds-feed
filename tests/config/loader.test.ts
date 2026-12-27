@@ -1339,3 +1339,66 @@ describe('loadSourceConfig — untranslated_fields', () => {
     expect(loadSourceConfig(`sources/${id}.yaml`).untranslated_fields).toEqual([field]);
   });
 });
+
+describe('loadSourceConfig html tables', () => {
+  const TABLE =
+    'tables: [{ columns: [ID, OWNER], header_text: [Mark, Owner], mark_field: ID, mark_pattern: N.+ }]\n';
+  const load = (name: string, extra: string): ReturnType<typeof loadSourceConfig> =>
+    loadInline(name, BASE('US', extra));
+
+  it('defaults skip_rows to the header row alone', () => {
+    expect(load('_test_html_tables.yaml', `format: html\n${TABLE}`).tables).toEqual([
+      {
+        columns: ['ID', 'OWNER'],
+        header_text: ['Mark', 'Owner'],
+        skip_rows: 1,
+        mark_field: 'ID',
+        mark_pattern: 'N.+',
+      },
+    ]);
+  });
+
+  it.each([
+    ['html with no tables', 'format: html\n', /tables goes with format html/],
+    ['tables on a csv source', TABLE, /tables goes with format html/],
+    [
+      'a header_text of another length',
+      'format: html\ntables: [{ columns: [ID, OWNER], header_text: [Mark], mark_field: ID, mark_pattern: N.+ }]\n',
+      /same length as its columns/,
+    ],
+    [
+      'duplicate column names in one table',
+      'format: html\ntables: [{ columns: [ID, ID], header_text: [Mark, Owner], mark_field: ID, mark_pattern: N.+ }]\n',
+      /must not contain duplicate names/,
+    ],
+    [
+      'a skip_rows that would read the header as data',
+      `format: html\n${TABLE.replace('columns', 'skip_rows: 0, columns')}`,
+      /skip_rows/,
+    ],
+    [
+      'a mark_field that is not a column',
+      `format: html\n${TABLE.replace('mark_field: ID', 'mark_field: REG')}`,
+      /must name one of its columns/,
+    ],
+    [
+      'an invalid mark_pattern',
+      `format: html\n${TABLE.replace('N.+', '"("')}`,
+      /valid regular expression/,
+    ],
+    [
+      'a top-level header_text',
+      `format: html\nheader_text: [Mark]\n${TABLE}`,
+      /header_text requires columns/,
+    ],
+    ['a sheet', `format: html\nsheet: 0\n${TABLE}`, /per table, and no sheet/],
+    ['a top-level skip_rows', `format: html\nskip_rows: 1\n${TABLE}`, /per table, and no sheet/],
+    [
+      'top-level columns for the primary',
+      `format: html\ncolumns: { register: [ID] }\n${TABLE}`,
+      /per table, and no sheet/,
+    ],
+  ])('rejects %s', (_, extra, message) => {
+    expect(() => load('_test_html_tables_bad.yaml', extra)).toThrow(message);
+  });
+});

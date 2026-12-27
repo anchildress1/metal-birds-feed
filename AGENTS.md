@@ -82,6 +82,7 @@ Lint enforces only `no-var` and `prefer-const`.
 
 - `latest_snapshot_by`: required where a register accumulates publications instead of replacing them, or the feed serves an older active row for a mark the newest publication cancelled.
 - `header_text`: required on a `columns` + `skip_rows` source with a discarded header row, so a column swap or rename fails the run. Copy it verbatim from the live file, annotations included.
+- `tables`: every `format: html` source lists every `<table>` on the page, in page order, each with its own `columns`, `header_text`, `mark_field`, and `mark_pattern`. A page with more or fewer tables, a nested or unclosed table, a table with no data rows, a row with more or fewer cells than `columns`, or a mark that misses the pattern fails the run; never drop a table or loosen the pattern to pass it.
 - `record_count`: catches a dropped row writing a short artifact.
   - Use the separate-endpoint form for any paged API that cannot self-report truncation. A publication landing between the two responses fails the run — rerun, never relax.
   - `max_difference`: only where the register's own numbering skips or repeats an entry. Set it to the largest gap seen across intact publications, never to admit a short file.

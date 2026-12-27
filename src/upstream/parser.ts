@@ -3,7 +3,9 @@ import { parse } from 'csv-parse';
 import { readOds } from 'hucre/ods';
 import { readXlsx } from 'hucre/xlsx';
 import type { Sheet } from 'hucre';
+import { parse as parseDocument, type DefaultTreeAdapterTypes as Html } from 'parse5';
 import * as XLSX from 'xlsx';
+import type { HtmlTable } from '../config/types.js';
 
 export type Row = Record<string, string>;
 
@@ -214,7 +216,7 @@ export async function parseSpreadsheet(
   });
 }
 
-// blankrows:false strips blank rows before skip_rows, so xls/html count non-blank rows, unlike the
+// blankrows:false strips blank rows before skip_rows, so xls counts non-blank rows, unlike the
 // hucre ods/xlsx path (tw-caa's skip_rows relies on this).
 const sheetToRows = (sheet: XLSX.WorkSheet, options: BaseSpreadsheetOptions): Row[] => {
   const aoa = XLSX.utils.sheet_to_json<unknown[]>(sheet, {
@@ -240,20 +242,94 @@ export function parseXls(buf: Buffer, options: BaseSpreadsheetOptions): Promise<
   });
 }
 
-export type ParseHtmlOptions = BaseSpreadsheetOptions & { encoding: 'utf8' | 'latin1' };
+export interface ParseHtmlOptions {
+  encoding: 'utf8' | 'latin1';
+  trim: boolean;
+  tables: HtmlTable[];
+}
 
-// Estonia's Transpordiamet embeds the fleet as one <table> with no data API. A page with no
-// parseable table makes SheetJS throw, failing loud. Page chrome never reaches the artifact:
-// content_hash covers parsed records, not the raw page.
+// Page chrome never reaches the artifact: content_hash covers parsed records, not the raw page.
 export function parseHtml(buf: Buffer, options: ParseHtmlOptions): Promise<Row[]> {
   return Promise.try(() => {
-    const html = decodeText(buf, options.encoding);
-    // Without raw, SheetJS parses HTML cell text as values: serial "0123" loses its zero, "1-2"
-    // becomes a date, "172E10" a number.
-    const wb = XLSX.read(html, { type: 'string', raw: true });
-    return sheetToRows(wb.Sheets[pickXlsSheet(wb.SheetNames, options.sheet)], options);
+    const pages = readHtmlTables(decodeText(buf, options.encoding));
+    if (pages.length !== options.tables.length)
+      throw new Error(
+        `Page has ${pages.length} table(s) but ${options.tables.length} are declared — upstream layout changed`
+      );
+    return options.tables.flatMap((table, i) => htmlTableRows(pages[i], table, i, options.trim));
   });
 }
+
+// Every table's rows of cell text, each row as wide as the page prints it: a short row is never
+// padded, so htmlTableRows can tell a missing cell from a blank one.
+const readHtmlTables = (html: string): string[][][] => {
+  const tables = descendants(parseDocument(html, { sourceCodeLocationInfo: true }), ['table']);
+  // The parser closes a cut-off table itself, so a truncated page would read as a shorter register.
+  if (tables.some((t) => !t.sourceCodeLocation?.endTag))
+    throw new Error('Page has an unclosed <table> — truncated download?');
+  if (tables.some((t) => descendants(t, ['table']).length > 0))
+    throw new Error('Page nests a table inside another — upstream layout changed');
+  return tables.map((table) =>
+    descendants(table, ['tr']).map((tr) =>
+      descendants(tr, ['td', 'th']).map((cell) => cellText(cell).replace(/ ?\n ?/g, '\n'))
+    )
+  );
+};
+
+function descendants(node: Html.ParentNode, tags: string[]): Html.Element[] {
+  return node.childNodes.flatMap((child) =>
+    'tagName' in child
+      ? [...(tags.includes(child.tagName) ? [child] : []), ...descendants(child, tags)]
+      : []
+  );
+}
+
+// A line break in the source is layout; only <br> is one in the text.
+function cellText(node: Html.ChildNode): string {
+  if ('value' in node) return node.value.replace(/[ \t\r\n\f]+/g, ' ').replaceAll('\u00a0', ' ');
+  if (node.nodeName === 'br') return '\n';
+  return 'childNodes' in node ? node.childNodes.map(cellText).join('') : '';
+}
+
+const htmlTableRows = (
+  cells: string[][],
+  table: HtmlTable,
+  index: number,
+  trim: boolean
+): Row[] => {
+  const body = cells.filter(
+    (row, i) => i < table.skip_rows || !matchesHeader(row, table.header_text)
+  );
+  // A missing or merged cell shifts every value after it into the wrong column.
+  const uneven = body
+    .slice(table.skip_rows)
+    .find((row) => row.length !== table.columns.length && row.some((c) => c.trim() !== ''));
+  if (uneven)
+    throw new Error(
+      `Table ${index} has a row of ${uneven.length} cells where ${table.columns.length} are declared: "${uneven.join(' | ')}"`
+    );
+  const rows = shapeRows(body, {
+    trim,
+    columns: table.columns,
+    skipRows: table.skip_rows,
+    headerText: table.header_text,
+  });
+  // The other tables' rows would hide this one going blank.
+  if (rows.length === 0) throw new Error(`Table ${index} has no data rows`);
+  // A footer row otherwise maps as an aircraft.
+  // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
+  const mark = new RegExp(`^(?:${table.mark_pattern})$`);
+  const stray = rows.find((row) => !mark.test(row[table.mark_field].trim()));
+  if (stray)
+    throw new Error(
+      `Table ${index} has a row whose ${table.mark_field} is not a registration mark: "${stray[table.mark_field]}"`
+    );
+  return rows;
+};
+
+const matchesHeader = (row: string[], headerText: string[]): boolean =>
+  row.length === headerText.length &&
+  row.every((cell, i) => normalizeHeaderCell(cell) === normalizeHeaderCell(headerText[i]));
 
 interface ShapeOptions {
   trim: boolean;

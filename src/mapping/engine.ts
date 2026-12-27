@@ -60,10 +60,7 @@ const parsePrimary = async (
     return parseHtml(buf, {
       encoding: config.encoding,
       trim: config.trim_all,
-      columns: config.columns?.[config.primary],
-      sheet: config.sheet,
-      skip_rows: config.skip_rows,
-      header_text: config.header_text,
+      tables: config.tables ?? [],
     });
   }
   return parseSpreadsheet(buf, {

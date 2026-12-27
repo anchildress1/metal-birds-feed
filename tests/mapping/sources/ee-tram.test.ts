@@ -126,7 +126,7 @@ const eeTable = (statedTotal: number, marks: string[]): Buffer => {
     '',
     '',
   ]);
-  const header = row(loadSourceConfig(EE_CONFIG_PATH).header_text ?? []);
+  const header = row(loadSourceConfig(EE_CONFIG_PATH).tables?.[0].header_text ?? []);
   const data = marks.map((m) =>
     row(['', m, '', '', 'Cessna 172', '123', 'Owner OÜ', 'Owner OÜ', ''])
   );
@@ -160,9 +160,10 @@ describe('record_count guard (ee-tram)', () => {
   });
 
   it('skips the count check when a row already failed, leaving that failure for refresh.ts to report', async () => {
-    // Row-level failure, independent of the record_count guard.
+    // The parser's own mark check would throw first, so it is opened to reach the row-level failure.
+    const tables = config.tables?.map((t) => ({ ...t, mark_pattern: '.+' }));
     const { stats } = await mapRows(
-      config,
+      { ...config, tables },
       new Map([['register', eeTable(2, ['ES - AAA', 'NOT-A-MARK'])]])
     );
     expect(stats).toEqual({ total: 2, ok: 1, failed: 1, skipped: 0, duplicateSkipped: 0 });

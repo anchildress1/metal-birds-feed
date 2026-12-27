@@ -105,6 +105,7 @@ Active sources, alphabetical by country; ID is the `sources/<id>.yaml` stem. Cle
 | `hr-ccaa` | CCAA | Croatia | ✅ Live |
 | `ee-tram` | Transpordiamet | Estonia | ✅ Live |
 | `fj-caaf` | CAAF | Fiji | ✅ Live |
+| `ge-gcaa` | GCAA | Georgia | ✅ Live |
 | `hu-kh` | Közlekedési Hatóság | Hungary | ✅ Live |
 | `jm-jcaa` | JCAA | Jamaica | ✅ Live |
 | `lv-caa` | CAA Latvia | Latvia | ✅ Live |

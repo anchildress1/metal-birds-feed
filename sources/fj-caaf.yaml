@@ -19,28 +19,29 @@ primary: register
 delimiter: ','
 format: html
 
-# `skip_rows: 1` drops the <thead> row so the short names below apply; `header_text` pins that row,
+# The <thead> row is dropped so the short names below apply; `header_text` pins that row,
 # so an added, removed, renamed, or swapped upstream column fails the run instead of shifting fields.
-skip_rows: 1
-columns:
-  register:
-    - row_no
-    - mark
-    - make
-    - model
-    - series
-    - msn
-    - operator
-    - operator_address
-header_text:
-  - '#'
-  - 'REG'
-  - 'MAKE'
-  - 'MODEL'
-  - 'SERIES'
-  - 'MSN'
-  - 'OPERATOR NAME'
-  - 'OPERATOR ADDRESS'
+tables:
+  - columns:
+      - row_no
+      - mark
+      - make
+      - model
+      - series
+      - msn
+      - operator
+      - operator_address
+    header_text:
+      - '#'
+      - 'REG'
+      - 'MAKE'
+      - 'MODEL'
+      - 'SERIES'
+      - 'MSN'
+      - 'OPERATOR NAME'
+      - 'OPERATOR ADDRESS'
+    mark_field: mark
+    mark_pattern: 'DQ-[A-Z0-9]+'
 
 # No certificate number or per-aircraft id is published. The serial keys a reissued mark as a new
 # row; it does not dedupe, since the register prints one MSN against two marks in places.

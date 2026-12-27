@@ -66,7 +66,7 @@ Hand-maintained tracker: agency correspondence and per-source posture. Deploymen
 | CAAF | Fiji | 2026-05-06 | none (30-day fallback elapsed 2026-06-05) | live |
 | Traficom | Finland | 2026-05-06 | confirmed 2026-05-11 | blocked: ids |
 | DGAC | France | 2026-05-05 | pending | sent |
-| GCAA | Georgia | 2026-05-07 | pending | sent |
+| GCAA | Georgia | 2026-05-07 | none (auto-ack only; 30-day fallback elapsed 2026-06-06) | live |
 | LBA | Germany | n/a | none | excluded |
 | GCAA Ghana | Ghana | n/a | none | excluded |
 | HCAA | Greece | 2026-05-10 | pending (auto-ack only) | sent |
@@ -223,6 +223,7 @@ Clearance basis, conditions, residual exposure, and coverage cost per active sou
 - es-aesa: reusable under Real Decreto 1495/2011 (developing Ley 37/2007), Open under CC.1; conditions: cite the source of origin, mention the update date the original prints, do not distort the meaning, imply no endorsement, preserve update-date and reuse-condition metadata. The printed update date is served in the credit. Coverage cost: no ICAO 24-bit hex (tail-number lookups only). Gemini receives table chunks only; the register prints no owners or addresses.
 - faa: US federal work, public domain, Open under CC.1. No permission email required; credit is courtesy.
 - fj-caaf: no license stated. Footer "Copyright © 2025 * CIVIL AVIATION AUTHORITY OF FIJI (CAAF) * All Rights Reserved."; the register-about page calls the online register "public" and "publicly accessible". `/terms-and-conditions/` is an email-confidentiality notice ("…any disclosure, copying, distribution or any action taken or omitted in reliance on this, is prohibited"), read as misplaced boilerplate, not a no-copy term. robots.txt allows the register page. Private-use under CC.1, shipped on the §CC.2 fallback. Residual exposure: the notice's literal wording prohibits copying and "all rights reserved" carries no grant, so private operator use only; revisit on any reply. Coverage cost: no ICAO 24-bit hex (tail-number lookups only); no status column and no deregistration signal, so a retired airframe may still be served.
+- ge-gcaa: no license, terms, or reuse conditions stated; the privacy policy covers only the agency's own processing of personal data; robots.txt allows the register page. Nothing restricts reuse, caching, storage, or automated access. Private-use under CC.1, shipped on the §CC.2 fallback. Residual exposure: no explicit reuse grant, so private operator use only. Coverage cost: no ICAO 24-bit hex (tail-number lookups only); each aircraft carries an operator or an owner, never both.
 - hr-ccaa: no license stated; the only term is an accuracy/completeness disclaimer ("The Agency does not guarantee the completeness and accuracy of data in the table after it is published..."), nothing restricting reuse, caching, or redistribution. Private-use under CC.1, shipped on the §CC.2 fallback. Coverage cost: no ICAO 24-bit hex (tail-number lookups only). Gemini receives owner names and addresses.
 - hu-kh: no license stated; the only term is the site-wide "Minden jog fenntartva ©" (all rights reserved) in the Impresszum, nothing restricting reuse, caching, storage, or automated access. Private-use under CC.1, shipped on the §CC.2 fallback. Residual exposure: "all rights reserved" is broader than the use made of it. Coverage cost: no ICAO 24-bit hex (tail-number lookups only). Gemini receives owner and operator names and addresses.
 - jm-jcaa: no license or terms page; the Privacy Notice carries no reuse terms. Terms found: footer "© Copyright 2025. All rights reserved." and the register page's invitation to "Copy or export records to Excel, for offline access and analysis"; nothing restricting caching, storage, or automated access. Private-use under CC.1, shipped on the §CC.2 fallback. Residual exposure: "all rights reserved" with no explicit reuse grant, so private operator use only.
@@ -252,6 +253,7 @@ The refresh runs at the more frequent of declared and observed rhythm (AGENTS.md
 - CASA Australia: declared none; observed near-daily, gaps of at most 3 days.
 - ILT Netherlands: declared none; observed about weekly, gaps of 4 to 7 days.
 - CAAF Fiji: declared none; observed unknown.
+- GCAA Georgia: declared none; observed irregular, with a quiet gap of at least 149 days.
 - JCAA Jamaica: declared none; observed irregular, clustered edits with quiet gaps up to 179 days.
 - CAASL Sri Lanka: declared none; observed irregular, 118 to 337 days between editions.
 - DAC Luxembourg: declared monthly; observed monthly, around the 10th.

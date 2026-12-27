@@ -12,6 +12,7 @@ import {
   parseJson,
   type HucreFormat,
 } from '../../src/upstream/parser.js';
+import type { HtmlTable } from '../../src/config/types.js';
 
 const buf = (s: string): Buffer => Buffer.from(s, 'latin1');
 const opts = (
@@ -665,6 +666,45 @@ describe('parseXls — legacy binary .xls (BIFF8)', () => {
     expect(await parseXls(buf, xlsOpts())).toEqual([{ id: '1', serial: '40833' }]);
   });
 
+  it('rejects a duplicated inferred header name', async () => {
+    const rows = [
+      ['name', 'name', 'x'],
+      ['1', '2', '3'],
+    ];
+    await expect(parseXls(xlsBuf([{ name: 'S', rows }]), xlsOpts())).rejects.toThrow(
+      /duplicate header.*"name"/i
+    );
+  });
+
+  it('tolerates repeated empty header cells (padding columns carry no data)', async () => {
+    const rows = [
+      ['reg', '', '', 'owner'],
+      ['N1', 'a', 'b', 'Alice'],
+    ];
+    expect(await parseXls(xlsBuf([{ name: 'S', rows }]), xlsOpts())).toEqual([
+      { reg: 'N1', owner: 'Alice' },
+    ]);
+  });
+
+  it('skips the header check when skip_rows is absent', async () => {
+    const buf = xlsBuf([{ name: 'S', rows: [['N1', 'Alice']] }]);
+    expect(await parseXls(buf, xlsOpts({ columns: ['REG', 'OWNER'] }))).toEqual([
+      { REG: 'N1', OWNER: 'Alice' },
+    ]);
+  });
+
+  it('returns no rows for a header-only sheet', async () => {
+    const buf = xlsBuf([{ name: 'S', rows: [['mark', 'type']] }]);
+    expect(await parseXls(buf, xlsOpts({ columns: ['mark', 'type'], skip_rows: 1 }))).toEqual([]);
+  });
+
+  it('rejects a populated cell past the last declared column', async () => {
+    const buf = xlsBuf([{ name: 'S', rows: [['N1', 'Alice', 'extra']] }]);
+    await expect(parseXls(buf, xlsOpts({ columns: ['REG', 'OWNER'] }))).rejects.toThrow(
+      /3 cells but only 2 columns/
+    );
+  });
+
   it('applies skip_rows + explicit columns (preamble and Chinese header discarded)', async () => {
     const buf = xlsBuf([
       {
@@ -829,164 +869,109 @@ const eeColumns = [
   'operator',
   'pad_trail',
 ];
-
-describe('shapeRows discarded-header width guard (html/xls/ods/xlsx shared path)', () => {
-  const table = (rows: string[][]): Buffer =>
-    Buffer.from(
-      `<table>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</table>`,
-      'utf8'
-    );
-
-  it('accepts explicit columns whose width matches the discarded header', async () => {
-    const rows = await parseHtml(
-      table([
-        ['reg', 'owner'],
-        ['N1', 'Alice'],
-      ]),
-      {
-        encoding: 'utf8',
-        trim: true,
-        columns: ['REG', 'OWNER'],
-        skip_rows: 1,
-      }
-    );
-    expect(rows).toEqual([{ REG: 'N1', OWNER: 'Alice' }]);
+const eeHeader = [
+  '',
+  'Riiklik registreerimis-tunnus/Registration mark',
+  '',
+  '',
+  'Õhusõiduki tüüp/Type of the Aircraft',
+  'Seerianumber/Serial number',
+  'Õhusõiduki omanik/Owner of the Aircraft',
+  'Õhusõiduki operaator/Operator of the Aircraft',
+  '',
+];
+const htmlTable = (rows: string[][]): string =>
+  `<table>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</table>`;
+const parseTables = (
+  html: string | Buffer,
+  ...tables: (Pick<HtmlTable, 'columns' | 'header_text'> & Partial<HtmlTable>)[]
+): ReturnType<typeof parseHtml> =>
+  parseHtml(Buffer.from(html), {
+    encoding: 'utf8',
+    trim: true,
+    tables: tables.map((t) => ({
+      skip_rows: 1,
+      mark_field: t.columns[0],
+      mark_pattern: '.+',
+      ...t,
+    })),
   });
 
-  it('rejects explicit columns when the discarded header is wider (column added upstream)', async () => {
-    await expect(
-      parseHtml(
-        table([
-          ['reg', 'NEW', 'owner'],
-          ['N1', 'x', 'Alice'],
-        ]),
-        {
-          encoding: 'utf8',
-          trim: true,
-          columns: ['REG', 'OWNER'],
-          skip_rows: 1,
-        }
-      )
-    ).rejects.toThrow(/columns \(2\).*header row \(3 cells\)/i);
+describe('parseHtml', () => {
+  const REG = { columns: ['REG', 'OWNER'], header_text: ['reg', 'owner'] };
+  const EE = {
+    columns: eeColumns,
+    header_text: eeHeader,
+    skip_rows: 2,
+    mark_field: 'registration_mark',
+  };
+
+  it('names the cells after the declared columns', async () => {
+    const page = htmlTable([
+      ['reg', 'owner'],
+      ['N1', 'Alice'],
+    ]);
+    expect(await parseTables(page, REG)).toEqual([{ REG: 'N1', OWNER: 'Alice' }]);
+  });
+
+  it('rejects a header wider than the declared columns (column added upstream)', async () => {
+    const page = htmlTable([
+      ['reg', 'NEW', 'owner'],
+      ['N1', 'x', 'Alice'],
+    ]);
+    await expect(parseTables(page, REG)).rejects.toThrow(/a row of 3 cells where 2 are declared/);
   });
 
   it('ignores a short banner row above the header when checking width', async () => {
-    const rows = await parseHtml(table([['Fleet register'], ['reg', 'owner'], ['N1', 'Alice']]), {
-      encoding: 'utf8',
-      trim: true,
-      columns: ['REG', 'OWNER'],
-      skip_rows: 2,
-    });
-    expect(rows).toEqual([{ REG: 'N1', OWNER: 'Alice' }]);
+    const page = htmlTable([['Fleet register'], ['reg', 'owner'], ['N1', 'Alice']]);
+    expect(await parseTables(page, { ...REG, skip_rows: 2 })).toEqual([
+      { REG: 'N1', OWNER: 'Alice' },
+    ]);
   });
 
   it('rejects swapped columns against header_text', async () => {
-    await expect(
-      parseHtml(
-        table([
-          ['Owner', 'Mark'],
-          ['Alice', 'N1'],
-        ]),
-        {
-          encoding: 'utf8',
-          trim: true,
-          columns: ['REG', 'OWNER'],
-          skip_rows: 1,
-          header_text: ['Mark', 'Owner'],
-        }
-      )
-    ).rejects.toThrow(
-      /column 0 reads "Owner", expected "Mark"; column 1 reads "Mark", expected "Owner"/
+    const page = htmlTable([
+      ['owner', 'reg'],
+      ['Alice', 'N1'],
+    ]);
+    await expect(parseTables(page, REG)).rejects.toThrow(
+      /column 0 reads "owner", expected "reg"; column 1 reads "reg", expected "owner"/
     );
   });
 
   it('accepts a header matching header_text across &nbsp; and line breaks', async () => {
-    const rows = await parseHtml(
-      table([
-        ['Mark', 'Owner&nbsp;/<br>Lessor'],
-        ['N1', 'Alice'],
-      ]),
-      {
-        encoding: 'utf8',
-        trim: true,
-        columns: ['REG', 'OWNER'],
-        skip_rows: 1,
-        header_text: ['Mark', 'Owner / Lessor'],
-      }
-    );
-    expect(rows).toEqual([{ REG: 'N1', OWNER: 'Alice' }]);
-  });
-
-  it('skips the header check when skip_rows is absent', async () => {
-    const rows = await parseHtml(table([['N1', 'Alice']]), {
-      encoding: 'utf8',
-      trim: true,
-      columns: ['REG', 'OWNER'],
-    });
-    expect(rows).toEqual([{ REG: 'N1', OWNER: 'Alice' }]);
-  });
-
-  it('rejects a duplicated inferred header name', async () => {
-    await expect(
-      parseHtml(
-        table([
-          ['name', 'name', 'x'],
-          ['1', '2', '3'],
-        ]),
-        { encoding: 'utf8', trim: true }
-      )
-    ).rejects.toThrow(/duplicate header.*"name"/i);
-  });
-
-  it('tolerates repeated empty header cells (padding columns carry no data)', async () => {
-    const rows = await parseHtml(
-      table([
-        ['reg', '', '', 'owner'],
-        ['N1', 'a', 'b', 'Alice'],
-      ]),
-      {
-        encoding: 'utf8',
-        trim: true,
-      }
-    );
-    expect(rows).toEqual([{ reg: 'N1', owner: 'Alice' }]);
-  });
-});
-
-describe('parseHtml — row wider than the declared columns', () => {
-  const opts = { encoding: 'utf8' as const, trim: true, columns: ['reg', 'owner'] };
-  const html = (cells: string[]): Buffer =>
-    Buffer.from(`<table><tr>${cells.map((c) => `<td>${c}</td>`).join('')}</tr></table>`, 'utf8');
-
-  it('rejects a populated cell past the last declared column', async () => {
-    await expect(parseHtml(html(['N1', 'Alice', 'extra']), opts)).rejects.toThrow(
-      /3 cells but only 2 columns/
-    );
-  });
-
-  it('accepts blank trailing cells past the last declared column', async () => {
-    expect(await parseHtml(html(['N1', 'Alice', '']), opts)).toEqual([
-      { reg: 'N1', owner: 'Alice' },
+    const page = htmlTable([
+      ['reg', 'Owner&nbsp;/<br>Lessor'],
+      ['N1', 'Alice'],
+    ]);
+    expect(await parseTables(page, { ...REG, header_text: ['reg', 'Owner / Lessor'] })).toEqual([
+      { REG: 'N1', OWNER: 'Alice' },
     ]);
   });
-});
 
-describe('parseHtml', () => {
+  it('rejects a header wider than the declared columns over rows of the declared width', async () => {
+    const page = htmlTable([
+      ['reg', 'NEW', 'owner'],
+      ['N1', 'Alice'],
+    ]);
+    await expect(parseTables(page, REG)).rejects.toThrow(/columns \(2\).*header row \(3 cells\)/i);
+  });
+
   it('keeps cell text verbatim instead of coercing it to numbers or dates', async () => {
-    const rows = await parseHtml(
-      Buffer.from('<table><tr><td>0123</td><td>1-2</td><td>172E10</td></tr></table>', 'utf8'),
-      { encoding: 'utf8', trim: true, columns: ['serial', 'model', 'type'] }
-    );
-    expect(rows).toEqual([{ serial: '0123', model: '1-2', type: '172E10' }]);
+    const page = htmlTable([
+      ['s', 'm', 't'],
+      ['0123', '1-2', '172E10'],
+    ]);
+    expect(
+      await parseTables(page, {
+        columns: ['serial', 'model', 'type'],
+        header_text: ['s', 'm', 't'],
+      })
+    ).toEqual([{ serial: '0123', model: '1-2', type: '172E10' }]);
   });
 
   it('extracts the server-rendered table into one row per aircraft, dropping preamble rows', async () => {
-    const rows = await parseHtml(eeBuf(), {
-      encoding: 'utf8',
-      trim: true,
-      columns: eeColumns,
-      skip_rows: 2,
-    });
+    const rows = await parseTables(eeBuf(), EE);
     expect(rows).toHaveLength(10);
     expect(rows.every((row) => /^ES - /.test(row.registration_mark))).toBe(true);
     const r = rows.find((row) => row.registration_mark === 'ES - MBA')!;
@@ -997,12 +982,7 @@ describe('parseHtml', () => {
   });
 
   it('keeps commas, parentheses, and Estonian characters in cell text intact', async () => {
-    const rows = await parseHtml(eeBuf(), {
-      encoding: 'utf8',
-      trim: true,
-      columns: eeColumns,
-      skip_rows: 2,
-    });
+    const rows = await parseTables(eeBuf(), EE);
     expect(rows.find((row) => row.registration_mark === 'ES - MBB')?.owner).toBe(
       'Bank of Utah, not in its individual capacity but solely as owner trustee'
     );
@@ -1012,64 +992,136 @@ describe('parseHtml', () => {
   });
 
   it('throws on a page with no parseable <table> (loud failure, never an empty set)', async () => {
-    const buf = Buffer.from(
-      '<html><body><p>register temporarily unavailable</p></body></html>',
-      'utf8'
+    await expect(
+      parseTables('<html><body><p>register temporarily unavailable</p></body></html>', REG)
+    ).rejects.toThrow(/0 table\(s\) but 1 are declared/);
+  });
+
+  const operators = htmlTable([
+    ['operator', 'mark'],
+    ['Acme Air', 'N1'],
+  ]);
+  const owners = htmlTable([
+    ['owner', 'mark'],
+    ['Alice', 'N2'],
+  ]);
+  const OPERATORS = { columns: ['OPERATOR', 'REG'], header_text: ['operator', 'mark'] };
+  const OWNERS = { columns: ['OWNER', 'REG'], header_text: ['owner', 'mark'] };
+
+  it('reads every declared table into one row set, each under its own columns', async () => {
+    expect(await parseTables(operators + owners, OPERATORS, OWNERS)).toEqual([
+      { OPERATOR: 'Acme Air', REG: 'N1' },
+      { OWNER: 'Alice', REG: 'N2' },
+    ]);
+  });
+
+  it('rejects tables published in a different order than declared', async () => {
+    await expect(parseTables(owners + operators, OPERATORS, OWNERS)).rejects.toThrow(
+      /column 0 reads "owner", expected "operator"/
     );
-    await expect(parseHtml(buf, { encoding: 'utf8', trim: true, skip_rows: 2 })).rejects.toThrow(
-      /could not find <table>/i
+  });
+
+  it.each([
+    ['an undeclared table', operators + owners, [OPERATORS], /2 table\(s\) but 1 are declared/],
+    ['a missing table', operators, [OPERATORS, OWNERS], /1 table\(s\) but 2 are declared/],
+  ])('rejects a page with %s', async (_, page, tables, message) => {
+    await expect(parseTables(page, ...tables)).rejects.toThrow(message);
+  });
+
+  it('rejects a declared table that has gone empty, which the other tables would hide', async () => {
+    const empty = htmlTable([['owner', 'mark']]);
+    await expect(parseTables(operators + empty, OPERATORS, OWNERS)).rejects.toThrow(
+      /Table 1 has no data rows/
     );
   });
 
-  it('returns an empty array for a header-only table (no data rows)', async () => {
-    const buf = Buffer.from('<table><tr><td>mark</td><td>type</td></tr></table>', 'utf8');
-    const rows = await parseHtml(buf, {
-      encoding: 'utf8',
-      trim: true,
-      columns: ['mark', 'type'],
-      skip_rows: 1,
-    });
-    expect(rows).toEqual([]);
+  it('drops a footer row repeating the header, and keeps a row that only resembles it', async () => {
+    const page = htmlTable([
+      ['reg', 'owner'],
+      ['reg', 'Alice'],
+      ['reg', ' owner&nbsp;'],
+    ]);
+    expect(await parseTables(page, REG)).toEqual([{ REG: 'reg', OWNER: 'Alice' }]);
   });
 
-  // A page with more than one <table> (nav chrome, a summary table above the register, etc.)
-  // becomes "Sheet1", "Sheet2", ... — `sheet` selects which one, same as the xls path.
-  const multiTableBuf = (): Buffer =>
-    Buffer.from(
-      '<table><tr><td>mark</td></tr><tr><td>first</td></tr></table>' +
-        '<table><tr><td>mark</td></tr><tr><td>second</td></tr></table>',
-      'utf8'
+  describe('mark check', () => {
+    const MARKED = { ...REG, mark_field: 'REG', mark_pattern: 'N[0-9]+' };
+
+    it('accepts rows whose whole mark matches', async () => {
+      const page = htmlTable([
+        ['reg', 'owner'],
+        [' N1 ', 'Alice'],
+      ]);
+      expect(await parseTables(page, MARKED)).toEqual([{ REG: 'N1', OWNER: 'Alice' }]);
+    });
+
+    it.each([
+      ['a footer that no longer repeats the header', ['TOTAL', '1'], /"TOTAL"/],
+      ['a row shifted left by a missing cell', ['Alice'], /"Alice"/],
+      ['a mark matching only in part', ['N1 (void)', 'Alice'], /"N1 \(void\)"/],
+      ['a blank mark', ['', 'Alice'], /not a registration mark: ""/],
+    ])('rejects %s', async (_, row, message) => {
+      const page = htmlTable([['reg', 'owner'], ['N1', 'Alice'], row]);
+      await expect(parseTables(page, MARKED)).rejects.toThrow(message);
+    });
+  });
+
+  describe('row width', () => {
+    const THREE = { columns: ['REG', 'TYPE', 'SERIAL'], header_text: ['reg', 'type', 'serial'] };
+    const page = (row: string): string =>
+      `<table><tr><td>reg</td><td>type</td><td>serial</td></tr><tr><td>N1</td><td>C172</td><td>1</td></tr>${row}</table>`;
+
+    it.each([
+      ['a cell missing after the mark', '<tr><td>N2</td><td>42</td></tr>', 2],
+      ['an extra cell', '<tr><td>N2</td><td>C172</td><td>2</td><td></td></tr>', 4],
+      ['a cell merged across columns', '<tr><td>N2</td><td colspan="2">C172</td></tr>', 2],
+      [
+        'a cell merged across rows',
+        '<tr><td>N2</td><td rowspan="2">C172</td><td>2</td></tr><tr><td>N3</td><td>3</td></tr>',
+        2,
+      ],
+    ])('rejects %s', async (_, row, cells) => {
+      await expect(parseTables(page(row), THREE)).rejects.toThrow(
+        `a row of ${cells} cells where 3 are declared: "N`
+      );
+    });
+
+    it('keeps a blank cell in place and skips a blank row of any width', async () => {
+      const rows = await parseTables(
+        page('<tr><td>N2</td><td></td><td>2</td></tr><tr><td>&nbsp;</td></tr>'),
+        THREE
+      );
+      expect(rows).toEqual([
+        { REG: 'N1', TYPE: 'C172', SERIAL: '1' },
+        { REG: 'N2', TYPE: '', SERIAL: '2' },
+      ]);
+    });
+  });
+
+  it('rejects a table nested in a cell, blank or not', async () => {
+    const page =
+      '<table><tr><td>reg</td><td>owner</td></tr>' +
+      '<tr><td>N1</td><td>Alice<table><tr><td></td></tr></table></td></tr>' +
+      '<tr><td>N2</td><td>Bob</td></tr></table>';
+    await expect(parseTables(page, REG)).rejects.toThrow(/nests a table/);
+  });
+
+  it('rejects a page cut off mid-table instead of reading a shorter register', async () => {
+    const page = htmlTable([
+      ['reg', 'owner'],
+      ['N1', 'Alice'],
+      ['N2', 'Bob'],
+    ]);
+    await expect(parseTables(page.slice(0, page.indexOf('<tr><td>N2')), REG)).rejects.toThrow(
+      /unclosed <table>/
     );
-
-  it('defaults to the first table when no sheet selector is given', async () => {
-    const rows = await parseHtml(multiTableBuf(), {
-      encoding: 'utf8',
-      trim: true,
-      columns: ['mark'],
-      skip_rows: 1,
-    });
-    expect(rows).toEqual([{ mark: 'first' }]);
   });
 
-  it('selects a later table by zero-based sheet index', async () => {
-    const rows = await parseHtml(multiTableBuf(), {
-      encoding: 'utf8',
-      trim: true,
-      columns: ['mark'],
-      skip_rows: 1,
-      sheet: 1,
-    });
-    expect(rows).toEqual([{ mark: 'second' }]);
-  });
-
-  it('selects a table by its generated sheet name', async () => {
-    const rows = await parseHtml(multiTableBuf(), {
-      encoding: 'utf8',
-      trim: true,
-      columns: ['mark'],
-      skip_rows: 1,
-      sheet: 'Sheet2',
-    });
-    expect(rows).toEqual([{ mark: 'second' }]);
+  it('breaks a line at <br> only, and ignores a table inside a comment', async () => {
+    const page = `<!-- <table></table> -->${htmlTable([
+      ['reg', 'owner'],
+      ['N1', '\n  Acme\n  Air, <br />\n  <b>Suva</b> &amp; Nadi\n'],
+    ])}`;
+    expect(await parseTables(page, REG)).toEqual([{ REG: 'N1', OWNER: 'Acme Air,\nSuva & Nadi' }]);
   });
 });
