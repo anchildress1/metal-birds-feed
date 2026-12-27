@@ -51,6 +51,7 @@ describe('attributionFor', () => {
     // The source ID is part of the recorded syntax so swapped notices fail; set membership would pass.
     const required = recordedWording();
     expect(required.length).toBeGreaterThan(0);
+    expect(new Set(required.map((r) => r.id)).size).toBe(required.length);
     for (const { id, text } of required)
       expect(`${id}: ${attributionFor(id, null)}`).toContain(text);
   });

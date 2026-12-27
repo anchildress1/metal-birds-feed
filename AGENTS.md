@@ -251,11 +251,11 @@ Key collapse on `icao_hex` where published and on `registration_key` where not; 
 
 Sole record of correspondence and posture; update on every source addition or posture change.
 
-| Section                    | Holds                                                                          | Never holds                                                                        |
-| -------------------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
-| `## Agency Correspondence` | who was written to, when, reply state; bare table                              | reply text, email addresses                                                        |
-| `## Required Notices`      | one `<source-id>: "<text>"` line per agency-mandated wording or credit content | rationale, clearance basis, coverage cost, credit line; any source with no mandate |
-| `## Source Posture`        | CC.1 class, clearance basis, conditions, residual exposure, coverage cost      | the served credit line (that is `src/service/attributions.ts`); fetch mechanics    |
-| `## Update cadence`        | declared vs observed rhythm per source                                         | `cadence_days` values (those live in the YAML)                                     |
+| Section                    | Holds                                                                         | Never holds                                                                        |
+| -------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `## Agency Correspondence` | who was written to, when, reply state; bare table                             | reply text, email addresses                                                        |
+| `## Required Notices`      | one `<source-id>: "<text>"` line per mandated source, holding all its wording | rationale, clearance basis, coverage cost, credit line; any source with no mandate |
+| `## Source Posture`        | CC.1 class, clearance basis, conditions, residual exposure, coverage cost     | the served credit line (that is `src/service/attributions.ts`); fetch mechanics    |
+| `## Update cadence`        | declared vs observed rhythm per source                                        | `cadence_days` values (those live in the YAML)                                     |
 
 - `docs/source-onboarding-checklist.md` is a triage worklist. Its tables stay bare: no contact provenance, names, phones, or prefixes.
