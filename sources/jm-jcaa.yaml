@@ -28,49 +28,50 @@ record_count:
   count_matches: true
   against: parsed
 
-# `skip_rows: 1` drops the <thead> row so the short names below apply; `header_text` pins that row,
+# The <thead> row is dropped so the short names below apply; `header_text` pins that row,
 # so an added, removed, renamed, or swapped upstream column (Operator ↔ Owner/Lessor) fails the run
 # instead of shifting fields.
-skip_rows: 1
-columns:
-  register:
-    - mark
-    - hex
-    - manufacturer
-    - model
-    - serial
-    - operator
-    - owner
-    - reg_date
-    - reissue_date
-    - mctow_lbs
-    - seating
-    - engine_make
-    - engine_model
-    - coa_expiry
-    - emergency_transponder
-    - comments
-    - status
-    - coa_category
-header_text:
-  - 'Registration Marks'
-  - 'Mode S Code (Base 16/Hex)'
-  - 'Manufacturer'
-  - 'Model'
-  - 'Serial Number'
-  - 'Operator'
-  - 'Owner/Lessor'
-  - 'Original Registration Date'
-  - 'Re-issued Registration Date'
-  - 'MCTOW (LBS)'
-  - 'Seating'
-  - 'Engine Make'
-  - 'Engine Model'
-  - 'Certificate of Airworthiness Expires'
-  - 'Emergency Transponder'
-  - 'Comments'
-  - 'Airworthiness Status'
-  - 'C of A Category'
+tables:
+  - columns:
+      - mark
+      - hex
+      - manufacturer
+      - model
+      - serial
+      - operator
+      - owner
+      - reg_date
+      - reissue_date
+      - mctow_lbs
+      - seating
+      - engine_make
+      - engine_model
+      - coa_expiry
+      - emergency_transponder
+      - comments
+      - status
+      - coa_category
+    header_text:
+      - 'Registration Marks'
+      - 'Mode S Code (Base 16/Hex)'
+      - 'Manufacturer'
+      - 'Model'
+      - 'Serial Number'
+      - 'Operator'
+      - 'Owner/Lessor'
+      - 'Original Registration Date'
+      - 'Re-issued Registration Date'
+      - 'MCTOW (LBS)'
+      - 'Seating'
+      - 'Engine Make'
+      - 'Engine Model'
+      - 'Certificate of Airworthiness Expires'
+      - 'Emergency Transponder'
+      - 'Comments'
+      - 'Airworthiness Status'
+      - 'C of A Category'
+    mark_field: mark
+    mark_pattern: '6Y-[A-Z0-9]+'
 
 # No certificate number or per-aircraft id is published. The register keeps de-registered marks on
 # the page, so a reissued mark would sit beside its old row; the serial keys the new airframe as a

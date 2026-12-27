@@ -4,6 +4,7 @@ import { readOds } from 'hucre/ods';
 import { readXlsx } from 'hucre/xlsx';
 import type { Sheet } from 'hucre';
 import * as XLSX from 'xlsx';
+import type { HtmlTable } from '../config/types.js';
 
 export type Row = Record<string, string>;
 
@@ -216,44 +217,82 @@ export async function parseSpreadsheet(
 
 // blankrows:false strips blank rows before skip_rows, so xls/html count non-blank rows, unlike the
 // hucre ods/xlsx path (tw-caa's skip_rows relies on this).
-const sheetToRows = (sheet: XLSX.WorkSheet, options: BaseSpreadsheetOptions): Row[] => {
-  const aoa = XLSX.utils.sheet_to_json<unknown[]>(sheet, {
-    header: 1,
-    raw: true,
-    defval: '',
-    blankrows: false,
-  });
-  const rawRows = aoa.map((cells) => cells.map((c) => stringifyCell(c)));
-  return shapeRows(rawRows, {
-    trim: options.trim,
-    columns: options.columns,
-    skipRows: options.skip_rows ?? 0,
-    headerText: options.header_text,
-  });
-};
+const sheetToCells = (sheet: XLSX.WorkSheet): string[][] =>
+  XLSX.utils
+    .sheet_to_json<unknown[]>(sheet, { header: 1, raw: true, defval: '', blankrows: false })
+    .map((cells) => cells.map((c) => stringifyCell(c)));
 
 // Cells read raw: numeric serials kept, dates deferred to transforms.
 export function parseXls(buf: Buffer, options: BaseSpreadsheetOptions): Promise<Row[]> {
   return Promise.try(() => {
     const wb = XLSX.read(buf, { type: 'buffer' });
-    return sheetToRows(wb.Sheets[pickXlsSheet(wb.SheetNames, options.sheet)], options);
+    return shapeRows(sheetToCells(wb.Sheets[pickXlsSheet(wb.SheetNames, options.sheet)]), {
+      trim: options.trim,
+      columns: options.columns,
+      skipRows: options.skip_rows ?? 0,
+      headerText: options.header_text,
+    });
   });
 }
 
-export type ParseHtmlOptions = BaseSpreadsheetOptions & { encoding: 'utf8' | 'latin1' };
+export interface ParseHtmlOptions {
+  encoding: 'utf8' | 'latin1';
+  trim: boolean;
+  tables: HtmlTable[];
+}
 
-// Estonia's Transpordiamet embeds the fleet as one <table> with no data API. A page with no
-// parseable table makes SheetJS throw, failing loud. Page chrome never reaches the artifact:
-// content_hash covers parsed records, not the raw page.
+// A page with no parseable table makes SheetJS throw, failing loud. Page chrome never reaches the
+// artifact: content_hash covers parsed records, not the raw page.
 export function parseHtml(buf: Buffer, options: ParseHtmlOptions): Promise<Row[]> {
   return Promise.try(() => {
     const html = decodeText(buf, options.encoding);
     // Without raw, SheetJS parses HTML cell text as values: serial "0123" loses its zero, "1-2"
     // becomes a date, "172E10" a number.
     const wb = XLSX.read(html, { type: 'string', raw: true });
-    return sheetToRows(wb.Sheets[pickXlsSheet(wb.SheetNames, options.sheet)], options);
+    if (wb.SheetNames.length !== options.tables.length)
+      throw new Error(
+        `Page has ${wb.SheetNames.length} table(s) but ${options.tables.length} are declared — upstream layout changed`
+      );
+    return options.tables.flatMap((table, i) =>
+      htmlTableRows(wb.Sheets[wb.SheetNames[i]], table, i, options.trim)
+    );
   });
 }
+
+const htmlTableRows = (
+  sheet: XLSX.WorkSheet,
+  table: HtmlTable,
+  index: number,
+  trim: boolean
+): Row[] => {
+  // SheetJS leaves the cells a rowspan covers blank, which reads as the register publishing nothing.
+  if (sheet['!merges']?.some((m) => m.e.r > m.s.r))
+    throw new Error(`Table ${index} merges cells across rows — upstream layout changed`);
+  const body = sheetToCells(sheet).filter(
+    (row, i) => i < table.skip_rows || !matchesHeader(row, table.header_text)
+  );
+  const rows = shapeRows(body, {
+    trim,
+    columns: table.columns,
+    skipRows: table.skip_rows,
+    headerText: table.header_text,
+  });
+  // The other tables' rows would hide this one going blank.
+  if (rows.length === 0) throw new Error(`Table ${index} has no data rows`);
+  // A footer row, or a row missing a cell and so shifted left, otherwise maps as an aircraft.
+  // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
+  const mark = new RegExp(`^(?:${table.mark_pattern})$`);
+  const stray = rows.find((row) => !mark.test(row[table.mark_field].trim()));
+  if (stray)
+    throw new Error(
+      `Table ${index} has a row whose ${table.mark_field} is not a registration mark: "${stray[table.mark_field]}"`
+    );
+  return rows;
+};
+
+const matchesHeader = (row: string[], headerText: string[]): boolean =>
+  row.length === headerText.length &&
+  row.every((cell, i) => normalizeHeaderCell(cell) === normalizeHeaderCell(headerText[i]));
 
 interface ShapeOptions {
   trim: boolean;

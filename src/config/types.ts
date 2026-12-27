@@ -232,6 +232,17 @@ export interface PdfConfig {
   edition_pattern?: string;
 }
 
+export interface HtmlTable {
+  columns: string[];
+  // Leading rows to discard, the header row last.
+  skip_rows: number;
+  // Index-paired with `columns`. A later row repeating it (a <tfoot>) is dropped.
+  header_text: string[];
+  // Column every row's registration mark sits in, and the pattern the whole trimmed cell must match.
+  mark_field: string;
+  mark_pattern: string;
+}
+
 export interface SourceConfig {
   id: string;
   label: string;
@@ -267,6 +278,9 @@ export interface SourceConfig {
   // Expected text of the primary's discarded header row (the last non-empty row `skip_rows` drops),
   // index-paired with `columns[primary]`. Compared after whitespace collapse, case-sensitively.
   header_text?: string[];
+  // Every <table> on an html page, in page order; a page with more or fewer fails the run. Rows of
+  // all tables form one register, so a column two tables share takes the same name in both.
+  tables?: HtmlTable[];
   // Per parsed-file budget, keyed by `columns` aliases: known non-tabular rows (a "N rows selected."
   // trailer) whose cell count differs from the header. A ragged row beyond it fails the parse, since
   // a short row nulls trailing fields and a long one drops cells. Defaults to 0.

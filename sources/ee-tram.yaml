@@ -32,28 +32,30 @@ record_count:
 # The table is 9 columns wide with four blank spacer columns; only mark/type/serial/owner/operator
 # carry data. `skip_rows: 2` drops the metadata row ("…/updated", total count) and the bilingual
 # header row so the explicit column names below override cleanly.
-skip_rows: 2
-columns:
-  register:
-    - pad_lead
-    - registration_mark
-    - pad_2
-    - pad_3
-    - type
-    - serial
-    - owner
-    - operator
-    - pad_trail
-header_text:
-  - ''
-  - 'Riiklik registreerimis-tunnus/Registration mark'
-  - ''
-  - ''
-  - 'Õhusõiduki tüüp/Type of the Aircraft'
-  - 'Seerianumber/Serial number'
-  - 'Õhusõiduki omanik/Owner of the Aircraft'
-  - 'Õhusõiduki operaator/Operator of the Aircraft'
-  - ''
+tables:
+  - skip_rows: 2
+    columns:
+      - pad_lead
+      - registration_mark
+      - pad_2
+      - pad_3
+      - type
+      - serial
+      - owner
+      - operator
+      - pad_trail
+    header_text:
+      - ''
+      - 'Riiklik registreerimis-tunnus/Registration mark'
+      - ''
+      - ''
+      - 'Õhusõiduki tüüp/Type of the Aircraft'
+      - 'Seerianumber/Serial number'
+      - 'Õhusõiduki omanik/Owner of the Aircraft'
+      - 'Õhusõiduki operaator/Operator of the Aircraft'
+      - ''
+    mark_field: registration_mark
+    mark_pattern: 'ES\s*-\s*[A-Z0-9]+'
 
 # Estonia publishes no permanent per-aircraft id; the ES- mark is the only key. ee_registration
 # normalizes the spaced form ("ES - MBA") to canonical "ES-MBA" for both id and registration.

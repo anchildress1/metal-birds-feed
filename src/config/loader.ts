@@ -273,6 +273,30 @@ const SourceConfigSchema = z
     skip_rows: z.number().int().nonnegative().optional(),
     columns: z.record(z.string(), z.array(z.string().min(1)).min(1)).optional(),
     header_text: z.array(z.string()).min(1).optional(),
+    tables: z
+      .array(
+        z
+          .strictObject({
+            columns: z.array(z.string().min(1)).min(1),
+            skip_rows: z.number().int().min(1).default(1),
+            header_text: z.array(z.string()).min(1),
+            mark_field: z.string().min(1),
+            mark_pattern: z.string().min(1).refine(isValidRegex, {
+              message: 'tables[].mark_pattern must be a valid regular expression',
+            }),
+          })
+          .refine((t) => t.columns.includes(t.mark_field), {
+            message: 'tables[].mark_field must name one of its columns',
+          })
+          .refine((t) => t.header_text.length === t.columns.length, {
+            message: 'tables[].header_text must be the same length as its columns',
+          })
+          .refine((t) => new Set(t.columns).size === t.columns.length, {
+            message: 'tables[].columns must not contain duplicate names',
+          })
+      )
+      .min(1)
+      .optional(),
     allowed_ragged_rows: z.record(z.string(), z.number().int().nonnegative()).optional(),
     latest_snapshot_by: z.string().min(1).optional(),
     allowed_missing_source_id_rows: z
@@ -378,6 +402,17 @@ const SourceConfigSchema = z
       c.format !== 'pdf' ||
       (c.record_count === undefined && c.skip_rows === undefined && c.sheet === undefined),
     { message: 'record_count, skip_rows, and sheet do not apply to format pdf' }
+  )
+  .refine((c) => (c.format === 'html') === (c.tables !== undefined), {
+    message: 'tables goes with format html, and only with it',
+  })
+  .refine(
+    (c) =>
+      c.format !== 'html' ||
+      (c.columns?.[c.primary] === undefined && c.skip_rows === undefined && c.sheet === undefined),
+    {
+      message: 'format html declares columns, header_text, and skip_rows per table, and no sheet',
+    }
   )
   // A list-valued source_id trims every column and joins them; a transform would be silently ignored.
   .refine((c) => !Array.isArray(c.source_id) || c.source_id_transform === undefined, {
