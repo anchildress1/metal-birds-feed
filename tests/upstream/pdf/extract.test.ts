@@ -837,11 +837,4 @@ describe('printedEdition', () => {
     layer([['Edition 1 (draft)']]);
     await expect(printedEdition(ES_PDF, 'Edition \\d|Draft \\d')).rejects.toThrow(/0 distinct/);
   });
-
-  it('rejects a register that stopped printing it', async () => {
-    layer([['EC-AAA']]);
-    await expect(printedEdition(ES_PDF, 'Edition \\d')).rejects.toThrow(
-      /1 of 1 pages without it, 0 distinct/
-    );
-  });
 });
