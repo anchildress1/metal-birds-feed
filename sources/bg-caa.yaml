@@ -1,0 +1,199 @@
+id: bg-caa
+label: CAA Bulgaria Civil Aircraft Register
+country: BG
+# Headers are Bulgarian, every mapped value is English or a proper noun.
+language: en
+encoding: utf8
+trim_all: true
+# No cadence_days: irregular editions fit no poll window; see DATA_LICENSES.md "Update cadence".
+stale_after_days: 365
+
+download:
+  # Each edition is a new dated file in a new month folder; the page links only the current one.
+  url: https://www.caa.bg/bg/category/300/17238
+  format: file
+  discover_url: https://www.caa.bg/bg/category/300/17238
+  discover_pattern: 'href="([^"]+/Aircraft_Register[^"]*\.xlsx)"'
+  entries:
+    register: register.xlsx
+
+primary: register
+delimiter: ','
+format: xlsx
+
+# Drops the "current as of" banner and the header row, which `header_text` pins.
+skip_rows: 2
+columns:
+  register: [reg_number, reg_date, model, serial, mark, category, basis]
+header_text:
+  - 'Рег. №'
+  - 'Дата на регистрация'
+  - 'Модел'
+  - 'Сериен №'
+  - 'Рег. знак'
+  - 'Категория ВС'
+  - 'Основание за придобиване на права'
+
+# A re-registered aircraft gets a new number. The mark joins it so that a mistyped number cannot
+# drop another aircraft as its duplicate. Residual: the agency has reprinted one microlight's
+# "II-" number without the prefix, which reads as a removal and an arrival.
+# Residual: the file states no total, so an edition missing under half its rows passes.
+source_id: [reg_number, mark]
+
+mapping:
+  registration:
+    field: mark
+    transform: bg_caa_registration
+    default: ''
+
+  icao_hex:
+    constant: ~
+
+  icao_type_code:
+    constant: ~
+
+  # No status column, and the register never states that a listed mark is in good standing.
+  status:
+    constant: unknown
+
+  country:
+    constant: BG
+
+  # One free-text cell that names a maker only sometimes ("Boeing 737-800", "A320-214").
+  manufacturer:
+    constant: ~
+
+  model:
+    field: model
+    transform: collapse_ws_or_null
+
+  serial_number:
+    field: serial
+    transform: collapse_ws_or_null
+
+  year_manufactured:
+    constant: ~
+
+  # The register's own word, which it misapplies to a few helicopters filed as "Small Aeroplane".
+  # "Experimental" states no structure.
+  airframe_type:
+    field: category
+    lookup:
+      'Large Aeroplane': fixed-wing
+      'Small Aeroplane': fixed-wing
+      'Small aeroplane': fixed-wing
+      'Commuter': fixed-wing
+      'Very Light Aeroplane': fixed-wing
+      'Very Light': fixed-wing
+      'Rotorcraft': rotorcraft
+      'Small Rotorcraft': rotorcraft
+      'Gyroplane': gyroplane
+      'Glider': glider
+      'Sailplane': glider
+      'Powered Sailplane': glider
+      'Balloon': balloon
+      'Hot-air Balloon': balloon
+      'Motor-hanglider': weight-shift
+      'Paramotor-Trike': powered-parachute
+      'Experimental': ~
+
+  category:
+    field: category
+    lookup:
+      'Large Aeroplane': ~
+      'Small Aeroplane': ~
+      'Small aeroplane': ~
+      'Commuter': ~
+      'Very Light Aeroplane': ~
+      'Very Light': ~
+      'Rotorcraft': ~
+      'Small Rotorcraft': ~
+      'Gyroplane': ~
+      'Glider': ~
+      'Sailplane': ~
+      'Powered Sailplane': ~
+      'Balloon': ~
+      'Hot-air Balloon': ~
+      'Motor-hanglider': ~
+      'Paramotor-Trike': ~
+      'Experimental': experimental
+
+  build_certification:
+    constant: ~
+
+  # Keeps the size class (large, small, very light, commuter) that airframe_type drops.
+  airworthiness_class:
+    field: category
+    transform: trim_or_null
+
+  operating_environment:
+    constant: ~
+
+  operational_classes:
+    constant: ~
+
+  engine.manufacturer:
+    constant: ~
+
+  engine.model:
+    constant: ~
+
+  engine.type:
+    constant: ~
+
+  engine.count:
+    constant: ~
+
+  engine.horsepower:
+    constant: ~
+
+  engine.thrust_lbs:
+    constant: ~
+
+  # The register publishes no party.
+  owner.name:
+    constant: ~
+
+  owner.kind:
+    constant: ~
+
+  owner.state:
+    constant: ~
+
+  owner.country:
+    constant: ~
+
+  operator.name:
+    constant: ~
+
+  operator.kind:
+    constant: ~
+
+  operator.state:
+    constant: ~
+
+  operator.country:
+    constant: ~
+
+  idera_authorised_party:
+    constant: ~
+
+  acquisition_basis:
+    field: basis
+    transform: trim_or_null
+
+  certification_date:
+    field: reg_date
+    transform: bg_caa_date_or_null
+
+  airworthiness_date:
+    constant: ~
+
+  expiration_date:
+    constant: ~
+
+  last_action_date:
+    constant: ~
+
+  cruise_speed_ktas:
+    constant: ~

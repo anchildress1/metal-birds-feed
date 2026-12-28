@@ -75,6 +75,8 @@ export const SCALAR_TRANSFORMS = [
   'foca_owner_address',
   'foca_operator_address',
   'no_owner_address',
+  'bg_caa_registration',
+  'bg_caa_date_or_null',
 ] as const;
 
 export const ARRAY_TRANSFORMS = ['faa_cert_ops', 'no_airworthiness_classes'] as const;

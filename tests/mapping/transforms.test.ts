@@ -1585,3 +1585,25 @@ describe('party address parts that are not strings', () => {
     expect(() => applyScalar('no_owner_address', no)).toThrow(/address part is number/);
   });
 });
+
+describe('bg_caa_registration', () => {
+  const run = (v: string): string | null => applyScalar('bg_caa_registration', v);
+
+  it('keeps a lettered mark', () => expect(run('LZ-LAM')).toBe('LZ-LAM'));
+  it('strips surrounding whitespace', () => expect(run('\tLZ-AWY')).toBe('LZ-AWY'));
+  it('keeps a numeric glider mark', () => expect(run('LZ-2500')).toBe('LZ-2500'));
+  it('returns null for a Cyrillic look-alike letter', () => expect(run('LZ-L\u0410M')).toBeNull());
+  it('returns null for another register’s prefix', () => expect(run('YR-LAM')).toBeNull());
+  it('returns null for an empty cell', () => expect(run('')).toBeNull());
+});
+
+describe('bg_caa_date_or_null', () => {
+  const run = (v: string): string | null => applyScalar('bg_caa_date_or_null', v);
+
+  it('reads a parsed date cell', () => expect(run('2026-07-27T00:00:00.000Z')).toBe('2026-07-27'));
+  it('reads a typed day-first date', () => expect(run('24.04.2025')).toBe('2025-04-24'));
+  it('reads a typed date without zero padding', () => expect(run('1.7.2021')).toBe('2021-07-01'));
+  it('returns null for an impossible date', () => expect(run('31.2.2021')).toBeNull());
+  it('returns null for a month-first date', () => expect(run('12.31.2021')).toBeNull());
+  it('returns null for an empty cell', () => expect(run('')).toBeNull());
+});

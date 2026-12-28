@@ -35,7 +35,7 @@ Hand-maintained tracker: agency correspondence and per-source posture. Deploymen
 | BHDCA | Bosnia & Herzegovina | 2026-05-10 | pending | sent |
 | CAAB | Botswana | 2026-05-06 | pending | sent |
 | ANAC Brasil | Brazil | 2026-05-05 | confirmed 2026-05-12 | live |
-| CAA Bulgaria | Bulgaria | 2026-05-10 | pending | sent |
+| CAA Bulgaria | Bulgaria | 2026-05-10 | none (30-day fallback elapsed 2026-06-09) | live |
 | ANAC Burkina | Burkina Faso | 2026-05-11 | pending | sent |
 | AAC | Cabo Verde | 2026-05-10 | pending | sent: no bulk |
 | SSCA | Cambodia | 2026-05-11 | pending | sent: leans excluded |
@@ -216,6 +216,7 @@ Clearance basis, conditions, residual exposure, and coverage cost per active sou
 - Gemini-read PDF sources: only the named PII reaches the Gemini API (paid tier). Validated responses, address cells included, persist in the private R2 extraction cache (`aircraft/_pdf_extraction/`).
 - Published personal data (addresses, identifiers, co-parties) is stored in the private per-source artifacts and never reaches the feed (PRD §CC.6).
 - au-casa: CC BY 4.0 site-wide (https://www.casa.gov.au/about-us/about-website/copyright), Open under CC.1. Licence conditions: attribution to CASA, a link to the licence, an indication that the material was changed. Coverage cost: no ICAO 24-bit hex (tail-number lookups only).
+- bg-caa: no license or terms accompany the register. The agency's reuse rules (order 45-01-610 of 23.12.2025, art. 15(2)) let information published without a notice or reuse conditions be used "без условия и ограничения" (without conditions or restrictions). robots.txt allows the register page and file. Private-use under CC.1, shipped on the §CC.2 fallback. Residual exposure: the site footer reads "Всички права запазени" (all rights reserved), which could be argued to be such a notice, so private operator use only. Coverage cost: no ICAO 24-bit hex (tail-number lookups only), and no owner or operator.
 - br-anac: open data, no prior authorization, Open under CC.1; "proper citation of the source is mandatory" and the data "may be used freely, provided that the source is appropriately cited". No wording prescribed. Coverage cost: no ICAO 24-bit hex (tail-number lookups only).
 - ch-foca: redistribution confirmed in writing for this non-commercial project, no conditions. Private-use under CC.1. No attribution wording prescribed; the credit is courtesy.
 - cl-dgac: reusable non-commercially under Ley N° 17.336; DGAC retains copyright. Non-waivable condition: DGAC cited as sole official source and copyright holder, with a link to its institutional website. Non-commercial research and reference use only; commercial deployment needs separate written permission. Private-use under CC.1. Coverage cost: no ICAO 24-bit hex (tail-number lookups only).
@@ -258,6 +259,7 @@ The refresh runs at the more frequent of declared and observed rhythm (AGENTS.md
 - CAASL Sri Lanka: declared none; observed irregular, 118 to 337 days between editions.
 - DAC Luxembourg: declared monthly; observed monthly, around the 10th.
 - TKA Lithuania: declared three a year; observed gaps of 41, 41, 92 and 139 days.
+- CAA Bulgaria: declared none; observed irregular, 145 to 274 days between editions up to April 2025; the next one seen is dated 463 days later, and whether any came between is unconfirmed.
 - ANAC Brazil: declared none; observed daily.
 - FOCA Switzerland: declared none; observed daily on weekdays.
 - DGAC Chile: declared monthly; observed monthly.
