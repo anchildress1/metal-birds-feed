@@ -6,7 +6,7 @@ import type { ArtifactRow, Bind } from './history.js';
 // Written into PRAGMA user_version and salted into the artifact's content_hash (writer.ts): a
 // DDL-only change that alters no serialized row would otherwise never bust the write-skip gate.
 // Salting the hash, not the state envelope, keeps record_count/upstream_hash valid through the migration.
-export const DB_SCHEMA_VERSION = 19;
+export const DB_SCHEMA_VERSION = 20;
 
 const bySourceId = (a: Aircraft, b: Aircraft): number => {
   if (a.source_id < b.source_id) return -1;
@@ -28,6 +28,7 @@ const HASHED_WHEN_SET = new Set([
   'region',
   'fractional_ownership',
   'filing_reference',
+  'acquisition_basis',
 ]);
 
 export const hashRecords = (records: Map<string, Aircraft>): string => {
@@ -124,6 +125,7 @@ const toColumns = (r: Aircraft): Record<FlatColumn, Bind> => ({
   idera_authorised_party_detail: r.idera_authorised_party_detail,
   fractional_ownership: r.fractional_ownership,
   filing_reference: r.filing_reference,
+  acquisition_basis: r.acquisition_basis,
   certification_date: r.certification_date,
   airworthiness_date: r.airworthiness_date,
   expiration_date: r.expiration_date,
@@ -206,6 +208,7 @@ const DDL = `CREATE TABLE aircraft (
   idera_authorised_party_detail TEXT,
   fractional_ownership TEXT,
   filing_reference TEXT,
+  acquisition_basis TEXT,
   certification_date TEXT,
   airworthiness_date TEXT,
   expiration_date TEXT,
@@ -316,6 +319,8 @@ const MIGRATIONS: Record<number, Migration> = {
   17: (rows) => rows,
   // Adds the filing reference column, on the same terms.
   18: (rows) => rows,
+  // Adds the acquisition basis column, on the same terms.
+  19: (rows) => rows,
 };
 
 /**

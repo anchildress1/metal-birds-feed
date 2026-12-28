@@ -93,6 +93,7 @@ const make = (id: string, hex: string | null, reg: string): Aircraft => ({
   idera_authorised_party_detail: null,
   fractional_ownership: null,
   filing_reference: null,
+  acquisition_basis: null,
   certification_date: null,
   airworthiness_date: null,
   expiration_date: null,
@@ -181,6 +182,7 @@ const populated: Aircraft = {
   idera_authorised_party_detail: 'idera detail',
   fractional_ownership: 'Y',
   filing_reference: '30, 218',
+  acquisition_basis: 'Lease contract',
   certification_date: '2025-08-15',
   airworthiness_date: '2024-01-02',
   expiration_date: '2030-06-30',
@@ -308,6 +310,7 @@ describe('buildSqlite', () => {
       idera_authorised_party_detail: 'idera detail',
       fractional_ownership: 'Y',
       filing_reference: '30, 218',
+      acquisition_basis: 'Lease contract',
       certification_date: '2025-08-15',
       airworthiness_date: '2024-01-02',
       expiration_date: '2030-06-30',
@@ -445,6 +448,7 @@ describe('buildSqlite', () => {
       'idera_authorised_party_detail',
       'fractional_ownership',
       'filing_reference',
+      'acquisition_basis',
       'certification_date',
       'airworthiness_date',
       'expiration_date',
@@ -523,6 +527,7 @@ describe('hashRecords', () => {
     delete predating['idera_authorised_party_detail'];
     delete predating['fractional_ownership'];
     delete predating['filing_reference'];
+    delete predating['acquisition_basis'];
     expect(hashOne(bare)).toBe(hashOne(predating as unknown as Aircraft));
   });
 
@@ -539,6 +544,7 @@ describe('hashRecords', () => {
     ['owner region', { owner: { ...bare.owner, region: '3' } }],
     ['fractional ownership', { fractional_ownership: 'Y' }],
     ['filing reference', { filing_reference: '30, 218' }],
+    ['acquisition basis', { acquisition_basis: 'Lease contract' }],
     ['IDERA detail', { idera_authorised_party_detail: 'letter' }],
   ])('counts a published %s as a change', (_field, change) => {
     expect(hashOne({ ...bare, ...change })).not.toBe(hashOne(bare));
@@ -559,8 +565,8 @@ describe('artifact history columns', () => {
     missing_since: null,
   });
 
-  it('pins the schema version at 19', () => {
-    expect(DB_SCHEMA_VERSION).toBe(19);
+  it('pins the schema version at 20', () => {
+    expect(DB_SCHEMA_VERSION).toBe(20);
   });
 
   it('keeps a closed and a live row for the same source_id', () => {
@@ -727,7 +733,7 @@ describe('readArtifactRows', () => {
     expect(readArtifactRows(db.serialize(), '2026-10-12')[0]['status']).toBe('unknown');
   });
 
-  it.each([16, 17, 18])('carries a version-%i row forward unchanged', (version) => {
+  it.each([16, 17, 18, 19])('carries a version-%i row forward unchanged', (version) => {
     const db = new DatabaseSync(':memory:');
     db.exec(`PRAGMA user_version = ${version}`);
     db.exec('CREATE TABLE aircraft (source_id TEXT, removed_on TEXT)');
@@ -738,7 +744,7 @@ describe('readArtifactRows', () => {
     ]);
   });
 
-  it.each([12, 20])('has no path from version %i, so it fails closed', (version) => {
+  it.each([12, 21])('has no path from version %i, so it fails closed', (version) => {
     const db = new DatabaseSync(':memory:');
     db.exec(`PRAGMA user_version = ${version}`);
     db.exec('CREATE TABLE aircraft (source_id TEXT)');
@@ -784,11 +790,15 @@ describe('readArtifactRows', () => {
         hops.push(18);
         return rows.map((r) => ({ ...r, at18: 't' }));
       },
+      19: (rows: ArtifactRow[]): ArtifactRow[] => {
+        hops.push(19);
+        return rows.map((r) => ({ ...r, at19: 's' }));
+      },
     };
 
     const rows = readArtifactRows(db.serialize(), '2026-10-12', migrations);
 
-    expect(hops).toEqual([12, 13, 14, 15, 16, 17, 18]);
+    expect(hops).toEqual([12, 13, 14, 15, 16, 17, 18, 19]);
     expect(rows).toEqual([
       {
         source_id: '1',
@@ -799,6 +809,7 @@ describe('readArtifactRows', () => {
         at16: 'v',
         at17: 'u',
         at18: 't',
+        at19: 's',
       },
     ]);
   });

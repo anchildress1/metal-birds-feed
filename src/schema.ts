@@ -193,6 +193,8 @@ export const AircraftSchema = z.object({
   fractional_ownership: z.string().nullable(),
   // Where the register files the paper entry, as printed (Chile: volume, then leaf).
   filing_reference: z.string().nullable(),
+  // The legal instrument the registration rests on, verbatim (Bulgaria: purchase, lease).
+  acquisition_basis: z.string().nullable(),
   certification_date: isoDate,
   airworthiness_date: isoDate,
   expiration_date: isoDate,
