@@ -14,13 +14,13 @@
 
 - **The problem:** live flight tracking shows where a plane is, but little about what it is. That answer sits in national aircraft registers, and every country publishes its own as a different mix of CSVs, spreadsheets, PDFs, and web pages, in its own language.
 - **What this does:** checks [those registers](#sources) on a daily schedule, converts them all to one format, and answers lookups through a small private API.
-- **Who it's for:** it is the aircraft-details backend for Ashley's own copy of [metal-birds-watch](https://github.com/georgekobaidze/metal-birds-watch), a live flight tracker. You can fork the code and run your own; there is no public API to sign up for.
+- **Who it's for:** it is the aircraft-details backend for Ashley's own copy of [metal-birds-watch](https://github.com/georgekobaidze/metal-birds-watch), a live flight tracker. You can fork the code and run your own.
 
 ## What you're getting into
 
 Before you copy it, three things decide whether you can:
 
-- **You get the code, not the data.** Ashley's copy is private, and some registers gave permission to Ashley alone or for non-commercial use only. Before you pull a register into your own copy, check that its terms cover you. [DATA_LICENSES.md](DATA_LICENSES.md) records what each one allows.
+- **The data is private.** Some registers gave permission to Ashley alone or for non-commercial use only. Before you pull a register into your own copy, check that its terms cover you. [DATA_LICENSES.md](DATA_LICENSES.md) records what each one allows.
 - **It costs money.** Cloudflare R2 for the artifacts and Gemini for every PDF and non-English register; Cloud Run only if you serve the feed. See [What It Costs](docs/getting-started.md#what-it-costs-).
 - **You are the operator.** Per-country data-use, storage, and privacy obligations land on whoever runs it. See [Legal Notice](#legal-notice).
 
@@ -43,7 +43,7 @@ Two guides cover the whole path — accounts, credentials, first pull, local fee
 ```mermaid
 flowchart LR
   accTitle: metal-birds-feed data flow
-  accDescr: A daily refresh reads each national register, maps its rows and translates non-English fields. The finished rows, translations included, are saved to Cloudflare R2 as aircraft data. Gemini's answers are also saved separately in R2 as caches, which only the refresh reads. Deploy builds the lookup database from the aircraft data and ships it to Cloud Run, which answers the app.
+  accDescr: A daily refresh reads each national register, maps its rows and translates non-English fields, using Gemini for PDFs and translation. It saves aircraft data and Gemini caches to Cloudflare R2. Deploy builds the lookup database from the aircraft data and ships it to Cloud Run, which answers the app.
 
   REG([National registers])
 
@@ -55,7 +55,7 @@ flowchart LR
   end
 
   subgraph R2["2 · Cloudflare R2, private"]
-    DATA[("Aircraft data<br/>finished rows, translated")]
+    DATA[("Aircraft data")]
     CACHE[("Gemini caches<br/>PDF tables, translations")]
   end
 
@@ -68,15 +68,14 @@ flowchart LR
   APP([Ashley's app])
 
   REG --> READ
-  TR -->|finished rows| DATA
-  READ <-.->|reuse past answers| CACHE
-  TR <-.->|reuse past answers| CACHE
+  TR --> DATA
+  READ <-.-> CACHE
+  TR <-.-> CACHE
   DATA --> ASM
   RUN -->|aircraft details| APP
 ```
 
-- **Aircraft data** is the only thing the feed is built from. Each source has its own files there, with translations already in the rows and the original wording kept beside them in the private copy.
-- **Gemini caches** are separate files that only the refresh reads. They stop the same page or phrase from being paid for twice.
+- The caches keep Gemini's past answers, so unchanged PDFs and phrases are not billed again.
 - GitHub Actions runs the refresh daily, one job per `sources/*.yaml`. Registers that block automated downloads are fetched by hand with `make ingest`.
 - The feed service opens the assembled `feed.sqlite` read-only; nothing is fetched at request time. Mechanics live in [AGENTS.md](AGENTS.md), which is authoritative.
 - Two endpoints, both bearer-gated, rate-limited, and batched to 500 keys:
