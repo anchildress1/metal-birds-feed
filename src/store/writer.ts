@@ -126,7 +126,8 @@ export class R2ArtifactWriter {
     priorState: SourceState | null,
     upstreamHash: string,
     today: string,
-    beforeCommit?: (history: HistorySummary) => Promise<void>
+    beforeCommit?: (history: HistorySummary) => Promise<void>,
+    idChangesOnReuse = false
   ): Promise<WriteStats> {
     assertRecordCountForWrite(records.size, source, priorState);
 
@@ -136,7 +137,7 @@ export class R2ArtifactWriter {
     if (stored === null && priorState !== null)
       log('warn', 'history_reset_artifact_missing', { source });
     const incoming = new Map([...records].map(([id, r]) => [id, toRow(r)]));
-    const rows = mergeHistory(stored, incoming, today);
+    const rows = mergeHistory(stored, incoming, today, idChangesOnReuse);
     assertHistoryPreserved(source, stored, rows);
     // Salted: see db.ts. Hashed over the merged rows, since a second consecutive miss changes only
     // history columns and must still write.

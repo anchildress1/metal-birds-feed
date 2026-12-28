@@ -189,6 +189,9 @@ export interface DownloadConfig {
   // Download URL with `{}` standing for the discovered capture, for an index naming a file's id but
   // not the URL that serves it.
   discover_template?: string;
+  // Take the first of several matches, for an index that keeps past editions below the newest.
+  // Without it, two different matches fail the run.
+  discover_first?: boolean;
 }
 
 export interface AllowedMissingSourceIdRowsConfig {

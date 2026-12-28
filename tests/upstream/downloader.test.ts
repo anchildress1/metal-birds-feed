@@ -653,9 +653,10 @@ describe('download — discover_url + discover_pattern', () => {
     <html><body>
       <h1>Register data files</h1>
       <a href="/site/binaries/register/luchtvaartuigregister-ilt-datas2-2026-04-28.ods">April 2026</a>
-      <a href="/site/binaries/register/luchtvaartuigregister-ilt-datas2-2026-03-31.ods">March 2026</a>
     </body></html>
   `;
+  const TWO_EDITIONS = `${INDEX_HTML}
+    <a href="/site/binaries/register/luchtvaartuigregister-ilt-datas2-2026-03-31.ods">March 2026</a>`;
 
   const DISCOVER_CONFIG: DownloadConfig = {
     url: 'https://www.example.test/old-fallback.ods',
@@ -680,6 +681,31 @@ describe('download — discover_url + discover_pattern', () => {
       'https://www.example.test/site/binaries/register/luchtvaartuigregister-ilt-datas2-2026-04-28.ods'
     );
     expect(files.get('register')!.toString('utf8')).toBe('ods-bytes');
+  });
+
+  it('rejects an index listing two different files, without retrying', async () => {
+    const fetchFn = mockFetchSequence([
+      { ok: true, status: 200, statusText: 'OK', body: TWO_EDITIONS },
+    ]);
+
+    await expect(download(DISCOVER_CONFIG, FAST_RETRY)).rejects.toThrow(
+      /matched 2 different files.*2026-04-28\.ods.*2026-03-31\.ods/
+    );
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['one file linked twice', `${INDEX_HTML}${INDEX_HTML}`, undefined],
+    ['the first of several under discover_first', TWO_EDITIONS, true],
+  ])('takes %s', async (_case, body, discover_first) => {
+    const fetchFn = mockFetchSequence([
+      { ok: true, status: 200, statusText: 'OK', body },
+      { ok: true, status: 200, statusText: 'OK', body: Buffer.from('ods-bytes') },
+    ]);
+
+    await download({ ...DISCOVER_CONFIG, discover_first });
+
+    expect(fetchFn.mock.calls[1]?.[0]).toContain('2026-04-28.ods');
   });
 
   it('throws when the discovery fetch fails after exhausting retries', async () => {

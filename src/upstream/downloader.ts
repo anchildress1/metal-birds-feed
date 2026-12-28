@@ -388,7 +388,8 @@ const resolveDownloadUrl = async (
       const html = await readBoundedText(res);
       // Pattern source is `sources/<id>.yaml`, a repo-controlled config, not runtime input.
       // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
-      const match = new RegExp(discoverPattern).exec(html);
+      const matches = [...html.matchAll(new RegExp(discoverPattern, 'g'))];
+      const match = matches.at(0);
       if (!match) {
         throw new Error(`Discovery pattern found no match on ${discoverUrl}`);
       }
@@ -398,6 +399,12 @@ const resolveDownloadUrl = async (
           `Discovery pattern matched on ${discoverUrl} but captured no URL (pattern needs a capture group)`
         );
       }
+      // An index still listing last month's file would otherwise pick by page order.
+      const distinct = new Set(matches.map((m) => m[1]));
+      if (distinct.size > 1 && !config.discover_first)
+        throw new TerminalError(
+          `Discovery pattern matched ${distinct.size} different files on ${discoverUrl}: ${[...distinct].join(', ')}`
+        );
       // Split, not replace(): a `$` in the capture would be read as a replacement pattern.
       if (template !== undefined) return template.split('{}').join(encodeURIComponent(captured));
       return new URL(captured, res.url || discoverUrl).toString();

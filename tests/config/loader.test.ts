@@ -887,6 +887,19 @@ describe('loadSourceConfig', () => {
     }
   });
 
+  it('rejects discover_first without discover_pattern', () => {
+    const tmp = tmpConfig('_test_dl_discover_first.yaml');
+    writeFileSync(
+      tmp,
+      `id: t\nlabel: t\ncountry: NL\nlanguage: en\nencoding: utf8\ndownload:\n  url: https://example.com/x.csv\n  format: file\n  entries: { register: '.' }\n  discover_first: true\nprimary: register\ndelimiter: ','\nsource_id: ID\nmapping:\n  registration: { field: ID }\n`
+    );
+    try {
+      expect(() => loadSourceConfig(tmp)).toThrow(/discover_first requires .*discover_pattern/);
+    } finally {
+      unlinkSync(tmp);
+    }
+  });
+
   it('rejects discover_pattern that is not a valid regex', () => {
     const tmp = tmpConfig('_test_dl_discover_badre.yaml');
     writeFileSync(

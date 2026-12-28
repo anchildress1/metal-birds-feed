@@ -271,7 +271,8 @@ describe('run', () => {
       null,
       expect.any(String),
       expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
-      expect.any(Function)
+      expect.any(Function),
+      false
     );
   });
 
@@ -321,6 +322,14 @@ describe('run', () => {
       expect(mockR2Write).not.toHaveBeenCalled();
       expect(mockWriteState).not.toHaveBeenCalled();
     });
+  });
+
+  it('tells history that a list source_id already changes when a mark is reused', async () => {
+    mockLoadSourceConfig.mockReturnValue({ ...CONFIG, source_id: ['NUMBER', 'MARK'] });
+
+    await run('faa');
+
+    expect(mockR2Write.mock.calls[0]?.[6]).toBe(true);
   });
 
   it('fetches the published total and hands it to the engine when a source declares one', async () => {
@@ -470,7 +479,8 @@ describe('run', () => {
       null,
       expect.any(String),
       expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
-      expect.any(Function)
+      expect.any(Function),
+      false
     );
     expect(mockWriteFeedRows).toHaveBeenCalledWith('faa', {
       history_start: HISTORY.start,

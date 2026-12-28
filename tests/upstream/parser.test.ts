@@ -327,6 +327,38 @@ describe('parseSpreadsheet — discarded header with header_text', () => {
   });
 });
 
+describe('parseSpreadsheet — padding past the declared columns', () => {
+  const parse = async (rows: string[][]): Promise<unknown> =>
+    parseSpreadsheet(await sheetBuf('xlsx', [{ name: 'Sheet1', rows }]), {
+      ...ssOpts({ format: 'xlsx', columns: ['REG', 'OWNER'], skip_rows: 1 }),
+      header_text: ['Mark', 'Owner'],
+    });
+
+  it('accepts blank padding columns', async () =>
+    expect(
+      await parse([
+        ['Mark', 'Owner', '', ' '],
+        ['N1', 'Alice', '', ' '],
+      ])
+    ).toEqual([{ REG: 'N1', OWNER: 'Alice' }]));
+
+  it('rejects data under a blank header', async () =>
+    expect(
+      parse([
+        ['Mark', 'Owner', ''],
+        ['N1', 'Alice', 'Bank'],
+      ])
+    ).rejects.toThrow(/only 2 columns are declared/));
+
+  it('rejects a new headed column', async () =>
+    expect(
+      parse([
+        ['Mark', 'Owner', 'Lien'],
+        ['N1', 'Alice', ''],
+      ])
+    ).rejects.toThrow(/do not match the file's discarded header row \(3 cells\)/));
+});
+
 describe('parseSpreadsheet — ods', () => {
   it('parses a basic .ods with header row', async () => {
     const buf = await sheetBuf('ods', [
@@ -476,13 +508,14 @@ describe('parseSpreadsheet — ods', () => {
     expect(rows).toEqual([{ C: '3', D: '4' }]);
   });
 
-  it('defaults to the first sheet when sheet is not specified', async () => {
+  it('rejects a second sheet when sheet is not specified', async () => {
     const buf = await sheetBuf('ods', [
       { name: 'First', rows: [['A'], ['1']] },
       { name: 'Second', rows: [['B'], ['2']] },
     ]);
-    const rows = await parseSpreadsheet(buf, ssOpts());
-    expect(rows).toEqual([{ A: '1' }]);
+    await expect(parseSpreadsheet(buf, ssOpts())).rejects.toThrow(
+      /2 sheets and the source declares no `sheet`: First, Second/
+    );
   });
 
   it('throws when the named sheet does not exist', async () => {
@@ -751,12 +784,12 @@ describe('parseXls — legacy binary .xls (BIFF8)', () => {
     expect(await parseXls(buf, xlsOpts({ sheet: 1 }))).toEqual([{ B: 'y' }]);
   });
 
-  it('defaults to the first sheet when no selector is given', async () => {
+  it('rejects a second sheet when no selector is given', async () => {
     const buf = xlsBuf([
       { name: 'first', rows: [['A'], ['x']] },
       { name: 'second', rows: [['B'], ['y']] },
     ]);
-    expect(await parseXls(buf, xlsOpts())).toEqual([{ A: 'x' }]);
+    await expect(parseXls(buf, xlsOpts())).rejects.toThrow('declares no `sheet`: first, second');
   });
 
   it('throws when the named sheet does not exist', async () => {

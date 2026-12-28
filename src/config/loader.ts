@@ -158,6 +158,7 @@ const SourceConfigSchema = z
             message: 'discover_template must be a URL with exactly one {} placeholder',
           })
           .optional(),
+        discover_first: z.boolean().optional(),
       })
       .refine((d) => Object.keys(d.entries).length >= 1, {
         message: 'download.entries must have at least one alias',
@@ -175,6 +176,9 @@ const SourceConfigSchema = z
       })
       .refine((d) => d.discover_template === undefined || d.discover_pattern !== undefined, {
         message: 'download.discover_template requires download.discover_pattern',
+      })
+      .refine((d) => d.discover_first === undefined || d.discover_pattern !== undefined, {
+        message: 'download.discover_first requires download.discover_pattern',
       })
       // A manually replayed Cookie header has no browser jar enforcing Domain scope. Keep every
       // request that receives primed cookies on the origin that issued them.

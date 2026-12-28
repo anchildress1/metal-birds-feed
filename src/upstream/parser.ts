@@ -2,7 +2,6 @@ import { TextDecoder } from 'node:util';
 import { parse } from 'csv-parse';
 import { readOds } from 'hucre/ods';
 import { readXlsx } from 'hucre/xlsx';
-import type { Sheet } from 'hucre';
 import { parse as parseDocument, type DefaultTreeAdapterTypes as Html } from 'parse5';
 import * as XLSX from 'xlsx';
 import type { HtmlTable } from '../config/types.js';
@@ -205,7 +204,13 @@ export async function parseSpreadsheet(
   options: ParseSpreadsheetOptions
 ): Promise<Row[]> {
   const wb = options.format === 'ods' ? await readOds(buf) : await readXlsx(buf);
-  const sheet = pickSheet(wb.sheets, options.sheet);
+  const sheet =
+    wb.sheets[
+      sheetIndex(
+        wb.sheets.map((s) => s.name),
+        options.sheet
+      )
+    ];
 
   const rawRows = sheet.rows.map((cells) => cells.map((c) => stringifyCell(c)));
   return shapeRows(rawRows, {
@@ -238,7 +243,7 @@ const sheetToRows = (sheet: XLSX.WorkSheet, options: BaseSpreadsheetOptions): Ro
 export function parseXls(buf: Buffer, options: BaseSpreadsheetOptions): Promise<Row[]> {
   return Promise.try(() => {
     const wb = XLSX.read(buf, { type: 'buffer' });
-    return sheetToRows(wb.Sheets[pickXlsSheet(wb.SheetNames, options.sheet)], options);
+    return sheetToRows(wb.Sheets[wb.SheetNames[sheetIndex(wb.SheetNames, options.sheet)]], options);
   });
 }
 
@@ -349,38 +354,28 @@ const shapeRows = (rawRows: string[][], options: ShapeOptions): Row[] => {
 };
 
 // Fail loud on a missing/out-of-range sheet; a silent empty result would let the writer delete the
-// whole source.
-const pickSheet = (sheets: Sheet[], selector: string | number | undefined): Sheet => {
-  if (sheets.length === 0) throw new Error('Workbook contains no sheets');
-  if (selector === undefined) return sheets[0];
-  if (typeof selector === 'number') {
-    if (selector >= sheets.length)
-      throw new Error(
-        `Sheet index ${selector} out of range (workbook has ${sheets.length} sheet(s))`
-      );
-    return sheets[selector];
-  }
-  const match = sheets.find((s) => s.name === selector);
-  if (!match)
-    throw new Error(
-      `Sheet "${selector}" not found; available: ${sheets.map((s) => s.name).join(', ')}`
-    );
-  return match;
-};
-
-const pickXlsSheet = (names: string[], selector: string | number | undefined): string => {
+// whole source. An undeclared `sheet` means the workbook has one: rows an agency moves to a second
+// sheet would otherwise close as removed.
+const sheetIndex = (names: string[], selector: string | number | undefined): number => {
   if (names.length === 0) throw new Error('Workbook contains no sheets');
-  if (selector === undefined) return names[0];
+  if (selector === undefined) {
+    if (names.length > 1)
+      throw new Error(
+        `Workbook has ${names.length} sheets and the source declares no \`sheet\`: ${names.join(', ')}`
+      );
+    return 0;
+  }
   if (typeof selector === 'number') {
     if (selector >= names.length)
       throw new Error(
         `Sheet index ${selector} out of range (workbook has ${names.length} sheet(s))`
       );
-    return names[selector];
+    return selector;
   }
-  const match = names.find((n) => n === selector);
-  if (!match) throw new Error(`Sheet "${selector}" not found; available: ${names.join(', ')}`);
-  return match;
+  const index = names.indexOf(selector);
+  if (index === -1)
+    throw new Error(`Sheet "${selector}" not found; available: ${names.join(', ')}`);
+  return index;
 };
 
 const stringifyCell = (cell: unknown): string => {
@@ -429,7 +424,10 @@ const assertDiscardedHeader = (
       );
     return;
   }
-  if (header.length !== columns.length)
+  // Blank cells past the last column are sheet padding; data under one fails in headersToRow.
+  const padded =
+    header.length > columns.length && header.slice(columns.length).every((c) => c.trim() === '');
+  if (header.length !== columns.length && !padded)
     throw new Error(
       `Explicit columns (${columns.length}) do not match the file's discarded header row (${header.length} cells) — upstream layout changed`
     );
