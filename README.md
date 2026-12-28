@@ -10,17 +10,17 @@
 
 </div>
 
-Maps national aviation registries into a normalized SQLite artifact in Cloudflare R2, and
-serves fast tail-number and ICAO hex lookups from a private [feed service](#how-it-works) on
-Cloud Run. Inspired by [metal-birds-watch](https://github.com/georgekobaidze/metal-birds-watch).
-Source-available code (Polyform Shield), private operator artifacts; see [PRD.md](PRD.md)
-§Cross-Cutting for the model.
+**Give it an aircraft's tail number or ICAO hex code, and it tells you what that aircraft is:** make, model, type, and the owner or operator where the register publishes one.
+
+- **The problem:** live flight tracking shows where a plane is, but little about what it is. That answer sits in national aircraft registers, and every country publishes its own as a different mix of CSVs, spreadsheets, PDFs, and web pages, in its own language.
+- **What this does:** checks [those registers](#sources) on a daily schedule, converts them all to one format, and answers lookups through a small private API.
+- **Who it's for:** it is the aircraft-details backend for Ashley's own copy of [metal-birds-watch](https://github.com/georgekobaidze/metal-birds-watch), a live flight tracker. You can fork the code and run your own; there is no public API to sign up for.
 
 ## What you're getting into
 
 Before you copy it, three things decide whether you can:
 
-- **The output is not yours to publish.** It goes to a private R2 bucket for Ashley-operated applications — no public read API, download, or query surface. Several registers granted access to Ashley by name, and some clearances are non-commercial. A fork owes its own per-source assessment before pulling anything — [DATA_LICENSES.md](DATA_LICENSES.md) records who said what.
+- **You get the code, not the data.** Ashley's copy is private, and some registers gave permission to Ashley alone or for non-commercial use only. Before you pull a register into your own copy, check that its terms cover you. [DATA_LICENSES.md](DATA_LICENSES.md) records what each one allows.
 - **It costs money.** Cloudflare R2 for the artifacts and Gemini for every PDF and non-English register; Cloud Run only if you serve the feed. See [What It Costs](docs/getting-started.md#what-it-costs-).
 - **You are the operator.** Per-country data-use, storage, and privacy obligations land on whoever runs it. See [Legal Notice](#legal-notice).
 
@@ -43,38 +43,41 @@ Two guides cover the whole path — accounts, credentials, first pull, local fee
 ```mermaid
 flowchart LR
   accTitle: metal-birds-feed data flow
-  accDescr: National registers are refreshed daily in GitHub Actions, mapped into per-source SQLite slices in private Cloudflare R2 with Gemini reading PDF tables and translating non-English fields through R2 caches, then assembled into one feed database baked into a Cloud Run image that serves bearer-gated lookups.
+  accDescr: A daily refresh reads each national register, maps its rows and translates non-English fields. The finished rows, translations included, are saved to Cloudflare R2 as aircraft data. Gemini's answers are also saved separately in R2 as caches, which only the refresh reads. Deploy builds the lookup database from the aircraft data and ships it to Cloud Run, which answers the app.
 
   REG([National registers])
-  DROP([Operator browser drop<br/>make ingest])
 
-  subgraph Refresh["Refresh · GitHub Actions, daily"]
-    MAP[Download + map rows]
-    GEM[Gemini<br/>PDF tables · translation]
+  subgraph Refresh["1 · Daily refresh"]
+    READ["Read the register<br/>(Gemini reads PDFs)"]
+    MAP["Map to one format"]
+    TR["Translate to English<br/>(Gemini, non-English only)"]
+    READ --> MAP --> TR
   end
 
-  subgraph R2["Cloudflare R2 · private"]
-    SLICE[(Per-source SQLite slices)]
-    CACHE[(Extraction + translation caches)]
+  subgraph R2["2 · Cloudflare R2, private"]
+    DATA[("Aircraft data<br/>finished rows, translated")]
+    CACHE[("Gemini caches<br/>PDF tables, translations")]
   end
 
-  subgraph Deploy["Deploy · release, refresh, or make deploy"]
-    ASM[Assemble feed.sqlite]
-    RUN[Cloud Run image<br/>DB baked in]
+  subgraph Serve["3 · Deploy and serve"]
+    ASM["Build feed.sqlite"]
+    RUN["Cloud Run lookup API"]
+    ASM --> RUN
   end
 
-  APP([Ashley-operated app])
+  APP([Ashley's app])
 
-  REG --> MAP
-  DROP -.-> MAP
-  MAP -. PDF + non-English .-> GEM
-  GEM <-.-> CACHE
-  MAP -- content hash changed --> SLICE
-  SLICE --> ASM --> RUN
-  APP -- bearer POST /feed --> RUN
+  REG --> READ
+  TR -->|finished rows| DATA
+  READ <-.->|reuse past answers| CACHE
+  TR <-.->|reuse past answers| CACHE
+  DATA --> ASM
+  RUN -->|aircraft details| APP
 ```
 
-- A daily GitHub Actions matrix runs one runner per `sources/*.yaml`; the slice is rewritten only when the content hash changed.
+- **Aircraft data** is the only thing the feed is built from. Each source has its own files there, with translations already in the rows and the original wording kept beside them in the private copy.
+- **Gemini caches** are separate files that only the refresh reads. They stop the same page or phrase from being paid for twice.
+- GitHub Actions runs the refresh daily, one job per `sources/*.yaml`. Registers that block automated downloads are fetched by hand with `make ingest`.
 - The feed service opens the assembled `feed.sqlite` read-only; nothing is fetched at request time. Mechanics live in [AGENTS.md](AGENTS.md), which is authoritative.
 - Two endpoints, both bearer-gated, rate-limited, and batched to 500 keys:
   - **`POST /feed`** `{"hexes": ["a1b2c3"]}` → descriptive rows keyed by ICAO hex
@@ -148,12 +151,6 @@ Active sources, alphabetical by country; ID is the `sources/<id>.yaml` stem. Cle
 - **You are the operator.** Per-country data-use, storage, caching, redistribution, and privacy obligations, and monitoring upstream term changes, are yours. The research in `DATA_LICENSES.md` is good-faith, not legal advice.
 - **No liability.** Using, forking, or deploying this repository transfers none to the maintainer; see the `No Liability` section of the [LICENSE](LICENSE).
 
-## Author
-
-**Ashley Childress**
-
-[![dev.to](https://img.shields.io/badge/dev.to-0A0A0A?logo=devdotto&logoColor=fff&style=for-the-badge)](https://dev.to/anchildress1) [![LinkedIn](https://img.shields.io/badge/linkedin-%230077B5.svg?style=for-the-badge&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/anchildress1/) [![X](https://img.shields.io/badge/X-000000?style=for-the-badge&logo=x&logoColor=white)](https://x.com/anchildress1) [![BuyMeACoffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black)](https://www.buymeacoffee.com/anchildress1)
-
 ---
 
 ## License
@@ -164,3 +161,11 @@ Active sources, alphabetical by country; ID is the `sources/<id>.yaml` stem. Cle
 - **You can't** sell it, host it as a paid service, build a competing product on it, or otherwise make money from the project itself without written permission.
 - **Public forks** keep the LICENSE file and credit: "Based on original work by Ashley Childress — see https://github.com/anchildress1/metal-birds-feed."
 - **Upstream data terms** are yours to meet, register by register. The license covers the code, not the data.
+
+---
+
+## Author
+
+**Ashley Childress**
+
+[![dev.to](https://img.shields.io/badge/dev.to-0A0A0A?logo=devdotto&logoColor=fff&style=for-the-badge)](https://dev.to/anchildress1) [![LinkedIn](https://img.shields.io/badge/linkedin-%230077B5.svg?style=for-the-badge&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/anchildress1/) [![X](https://img.shields.io/badge/X-000000?style=for-the-badge&logo=x&logoColor=white)](https://x.com/anchildress1) [![BuyMeACoffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black)](https://www.buymeacoffee.com/anchildress1)
