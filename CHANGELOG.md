@@ -1,5 +1,14 @@
 # Changelog
 
+## [3.4.0](https://github.com/anchildress1/metal-birds-feed/compare/v3.3.0...v3.4.0) (2026-12-29)
+
+
+### Features
+
+* onboard CAA Bulgaria ([#312](https://github.com/anchildress1/metal-birds-feed/issues/312)) ([0f2ec15](https://github.com/anchildress1/metal-birds-feed/commit/0f2ec156051d1ac3ce9523f705b36e7d6454bb8f))
+* onboard DAC Luxembourg and fix hyphen-wrapped PDF cells ([#309](https://github.com/anchildress1/metal-birds-feed/issues/309)) ([8610cdf](https://github.com/anchildress1/metal-birds-feed/commit/8610cdf877bb03219f15c6f1de55b96cb43d538f))
+* onboard GCAA Georgia and read HTML register tables from config ([#311](https://github.com/anchildress1/metal-birds-feed/issues/311)) ([8b5d4fa](https://github.com/anchildress1/metal-birds-feed/commit/8b5d4fae8cd984b9daca865a7cf9b135a0281778))
+
 ## [3.3.0](https://github.com/anchildress1/metal-birds-feed/compare/v3.2.0...v3.3.0) (2026-12-26)
 
 
