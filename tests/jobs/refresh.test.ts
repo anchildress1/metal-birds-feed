@@ -175,6 +175,7 @@ const aircraft = (overrides: Partial<Aircraft> = {}): Aircraft => ({
   idera_authorised_party_detail: null,
   fractional_ownership: null,
   filing_reference: null,
+  acquisition_basis: null,
   certification_date: null,
   airworthiness_date: null,
   expiration_date: null,
@@ -271,7 +272,8 @@ describe('run', () => {
       null,
       expect.any(String),
       expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
-      expect.any(Function)
+      expect.any(Function),
+      false
     );
   });
 
@@ -321,6 +323,14 @@ describe('run', () => {
       expect(mockR2Write).not.toHaveBeenCalled();
       expect(mockWriteState).not.toHaveBeenCalled();
     });
+  });
+
+  it('tells history that a list source_id already changes when a mark is reused', async () => {
+    mockLoadSourceConfig.mockReturnValue({ ...CONFIG, source_id: ['NUMBER', 'MARK'] });
+
+    await run('faa');
+
+    expect(mockR2Write.mock.calls[0]?.[6]).toBe(true);
   });
 
   it('fetches the published total and hands it to the engine when a source declares one', async () => {
@@ -470,7 +480,8 @@ describe('run', () => {
       null,
       expect.any(String),
       expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
-      expect.any(Function)
+      expect.any(Function),
+      false
     );
     expect(mockWriteFeedRows).toHaveBeenCalledWith('faa', {
       history_start: HISTORY.start,

@@ -108,7 +108,9 @@ export async function run(sourceId: string): Promise<{ skipped: boolean }> {
     // The slice lands before the artifact so history advances last, and only past every guard.
     async (history) => {
       await writer.writeFeedRows(sourceId, toFeedRows(localized.values(), history, edition));
-    }
+    },
+    // A list exists to separate the airframes a reissued mark would merge.
+    Array.isArray(config.source_id)
   );
 
   // State advances only after both durable outputs exist. Otherwise cadence gating could suppress

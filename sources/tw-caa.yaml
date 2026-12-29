@@ -8,7 +8,7 @@ cadence_days: 30
 
 download:
   # The newest monthly .xls is listed first on the year page and its file id rolls non-sequentially,
-  # so the pattern captures the first match.
+  # so `discover_first` takes the first match.
   #
   # Bump `url` and `discover_url` together each ROC year: each calendar year gets a fresh article page.
   #
@@ -19,6 +19,7 @@ download:
   format: file
   discover_url: https://www.caa.gov.tw/article.aspx?a=4499&lang=1
   discover_pattern: '(\.\./FileAtt\.ashx\?lang=1&id=\d+)'
+  discover_first: true
   headers:
     User-Agent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36'
   entries:
@@ -31,7 +32,8 @@ format: xls
 # The published .xls carries three preamble rows (title, cut-off date, Chinese header)
 # before the first aircraft row. Blank rows are dropped at parse, so the preamble is exactly
 # three rows; skip them and supply ASCII column names positionally (the file's own header is
-# Traditional Chinese). The data sheet "一覽表" is sheet 0, so no `sheet` selector is needed.
+# Traditional Chinese). Sheet 0 is the data ("一覽表"); the other holds statistics.
+sheet: 0
 skip_rows: 3
 columns:
   register:

@@ -75,6 +75,8 @@ export const SCALAR_TRANSFORMS = [
   'foca_owner_address',
   'foca_operator_address',
   'no_owner_address',
+  'bg_caa_registration',
+  'bg_caa_date_or_null',
 ] as const;
 
 export const ARRAY_TRANSFORMS = ['faa_cert_ops', 'no_airworthiness_classes'] as const;
@@ -189,6 +191,9 @@ export interface DownloadConfig {
   // Download URL with `{}` standing for the discovered capture, for an index naming a file's id but
   // not the URL that serves it.
   discover_template?: string;
+  // Take the first of several matches, for an index that keeps past editions below the newest.
+  // Without it, two different matches fail the run.
+  discover_first?: boolean;
 }
 
 export interface AllowedMissingSourceIdRowsConfig {

@@ -67,6 +67,7 @@ const base: Aircraft = {
   idera_authorised_party_detail: null,
   fractional_ownership: null,
   filing_reference: null,
+  acquisition_basis: null,
   certification_date: '1979-06-20',
   airworthiness_date: null,
   expiration_date: null,

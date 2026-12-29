@@ -184,6 +184,48 @@ describe('mergeHistory', () => {
     expect(rows).toEqual([stored('A', '2026-01-01', { serial_number: 'A22L80-07-0001' })]);
   });
 
+  it.each([
+    ['001', '1'],
+    ['100', '10'],
+    ['K0040', 'K40'],
+  ])('closes the row when a reused mark takes serial %s to %s', (before, after) => {
+    const rows = mergeHistory(
+      [stored('A', '2026-01-01', { serial_number: before })],
+      incoming(rec('A', after)),
+      '2026-10-12'
+    );
+
+    expect(rows).toHaveLength(2);
+    expect(find(rows, 'A', (r) => r['removed_on'] !== null)?.['serial_number']).toBe(before);
+  });
+
+  describe('when the source_id itself changes on reuse', () => {
+    it.each([
+      ['05768', '5768'],
+      ['1', 'K0001'],
+    ])('keeps a live row whose serial is retyped from %s to %s', (before, after) => {
+      const rows = mergeHistory(
+        [stored('A', '2026-01-01', { serial_number: before })],
+        incoming(rec('A', after)),
+        '2026-10-12',
+        true
+      );
+
+      expect(rows).toEqual([stored('A', '2026-01-01', { serial_number: after })]);
+    });
+
+    it('reopens a closed row whose serial returns retyped', () => {
+      const rows = mergeHistory(
+        [stored('A', '2026-01-01', { serial_number: '05768', removed_on: '2026-05-01' })],
+        incoming(rec('A', '5768')),
+        '2026-10-12',
+        true
+      );
+
+      expect(rows).toEqual([stored('A', '2026-01-01', { serial_number: '5768' })]);
+    });
+  });
+
   it('reopens its own closed row when the serial returns respaced', () => {
     const rows = mergeHistory(
       [

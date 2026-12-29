@@ -17,7 +17,9 @@ const serialOf = (row: ArtifactRow): string | null =>
 
 // A different non-null serial under the same source_id is a different airframe. Null on either
 // side proves nothing: a register that stops printing a serial must not close its own row.
-const isReuse = (stored: ArtifactRow, incoming: ArtifactRow): boolean => {
+type ReuseTest = (stored: ArtifactRow, incoming: ArtifactRow) => boolean;
+
+const isReuse: ReuseTest = (stored, incoming) => {
   const before = serialOf(stored);
   const after = serialOf(incoming);
   return before !== null && after !== null && before !== after;
@@ -72,13 +74,17 @@ interface Outcome {
 // The closed row a returning record resumes: the latest one carrying its own serial, else the latest
 // row when that one does not contradict it. An older airframe returning under a reused mark must
 // find its own row, not be judged against whichever holder closed last.
-const reopenTarget = (record: ArtifactRow, closedRows: ArtifactRow[]): ArtifactRow | undefined => {
+const reopenTarget = (
+  record: ArtifactRow,
+  closedRows: ArtifactRow[],
+  reused: ReuseTest
+): ArtifactRow | undefined => {
   const latestFirst = [...closedRows].sort(byRecency).reverse();
   const serial = serialOf(record);
   const own = serial === null ? undefined : latestFirst.find((r) => serialOf(r) === serial);
   if (own) return own;
   const latest = latestFirst[0];
-  return latest && !isReuse(latest, record) ? latest : undefined;
+  return latest && !reused(latest, record) ? latest : undefined;
 };
 
 const place = (
@@ -86,14 +92,15 @@ const place = (
   liveRow: ArtifactRow | undefined,
   closedRows: ArtifactRow[],
   today: string,
-  outcome: Outcome
+  outcome: Outcome,
+  reused: ReuseTest
 ): void => {
-  if (liveRow && !isReuse(liveRow, record)) {
+  if (liveRow && !reused(liveRow, record)) {
     outcome.open.push(live(record, text(liveRow, 'first_seen') ?? today));
     return;
   }
   if (liveRow) outcome.closedNow.push(closed(liveRow, today));
-  const target = reopenTarget(record, closedRows);
+  const target = reopenTarget(record, closedRows, reused);
   if (target) {
     outcome.reopened.add(target);
     outcome.open.push(live(record, text(target, 'first_seen') ?? today));
@@ -103,18 +110,22 @@ const place = (
 // A live row absent from the run stays live with `missing_since` stamped and closes on the second
 // consecutive miss, dated to the first; a second miss on the same UTC day is the same fetch retried
 // after a partial run. A return after close reopens the row with its original `first_seen`, unless
-// the serial changed, which opens a new row beside the closed one.
+// the serial changed, which opens a new row beside the closed one. `idChangesOnReuse`: the
+// source_id already changes with the airframe, so a changed serial is only the register retyping it
+// (CAA Bulgaria prints "05768" one edition and "5768" the next).
 export const mergeHistory = (
   stored: ArtifactRow[] | null,
   incoming: Map<string, ArtifactRow>,
-  today: string
+  today: string,
+  idChangesOnReuse = false
 ): ArtifactRow[] => {
+  const reused: ReuseTest = idChangesOnReuse ? () => false : isReuse;
   const prior = stored ?? [];
   const { liveById, closedById } = split(prior);
   const outcome: Outcome = { open: [], closedNow: [], reopened: new Set() };
 
   for (const [id, record] of incoming)
-    place(record, liveById.get(id), closedById.get(id) ?? [], today, outcome);
+    place(record, liveById.get(id), closedById.get(id) ?? [], today, outcome, reused);
 
   for (const [id, row] of liveById) {
     if (incoming.has(id)) continue;

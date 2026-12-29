@@ -70,6 +70,8 @@ Lint enforces only `no-var` and `prefer-const`.
 
 - `download.prime_url`: for an edge that answers a cold request with 200 + a challenge page and clears it on a cookie. Primed cookies stay origin-locked — a replayed `Cookie` header has no jar enforcing `Domain`.
 - `download.discover_template`: for an index naming a file's id but not the URL that serves it; `{}` takes the `discover_pattern` capture.
+- `download.discover_first`: only for an index that keeps past editions listed with the newest first. Without it, two different matches fail the run; tighten the pattern before setting it.
+- `sheet`: required on a workbook with more than one sheet; undeclared, a second sheet fails the run.
 - `download.ca_file`: for a host serving an incomplete TLS chain. Ship only the missing public intermediate under `sources/certs/`. Never ship a root, never disable verification.
 - `download.allowed_origins`: HTTPS origins beyond `url` and `discover_url` that a request or redirect may reach. Never with `download.manual`.
 - A content-encoded body is counted, never sized by Content-Length. Over the cap fails without retry.
@@ -96,7 +98,7 @@ Lint enforces only `no-var` and `prefer-const`.
   - Opt-in exception: `duplicate_conflict: last-wins`, only where a register contradicts itself on a field nothing can arbitrate and the alternative is a whole fleet failing on one row. Never a default, never fleet-wide. Never downgrade its warn to a duplicate skip.
 - `source_id`: a per-row surrogate that changes between publications is not one. Prefer a permanent registration/certificate identifier over a reissued mark; verify uniqueness per publication.
 - A list-valued `source_id` joins its columns with `|`, escaping `|` and `\` inside each value.
-  - Key on columns that held across publications; a reissued mark must arrive with a changed column so it keys as a new row.
+  - Key on columns that held across publications; a reissued mark must arrive with a changed column so it keys as a new row. History relies on it: a list-keyed source skips the changed-serial check that detects reuse everywhere else.
 
 ### PDF
 

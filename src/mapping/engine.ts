@@ -180,6 +180,8 @@ function mapRowSet(
     seenRows,
     records,
     resolveSourceId: buildSourceIdResolver(config),
+    // Declared columns mean every kept row is data; otherwise the first kept row is the header.
+    firstRowNumber: (config.skip_rows ?? 0) + (config.columns?.[config.primary] ? 1 : 2),
   };
   for (let i = 0; i < rows.length; i++) {
     const outcome = mapRow(rows[i], i, missingIdSkipped, ctx);
@@ -457,6 +459,7 @@ interface MapRowContext {
   seenRows: Map<string, Row>;
   records: Map<string, Aircraft>;
   resolveSourceId: (row: Row) => string | null;
+  firstRowNumber: number;
 }
 
 interface CollisionContext {
@@ -532,20 +535,21 @@ function resolveCollision(ctx: CollisionContext): RowOutcome {
 // can't consume it.
 function mapRow(row: Row, i: number, missingIdSkipped: number, ctx: MapRowContext): RowOutcome {
   const { config, joinMaps, missingSourceIdPolicy, seenRows, records, resolveSourceId } = ctx;
+  const rowNumber = i + ctx.firstRowNumber;
   const merged = mergeJoins(row, config, joinMaps);
   const rawId = resolveSourceId(merged);
   if (!rawId) {
     if (isAllowedMissingSourceIdRow(merged, missingSourceIdPolicy, missingIdSkipped)) {
       log('warn', 'map_skip', {
         source: config.id,
-        row: i + 2,
+        row: rowNumber,
         reason: 'allowed missing source_id',
       });
       return { status: 'skipped', reason: 'missing_id' };
     }
     log('error', 'map_invalid', {
       source: config.id,
-      row: i + 2,
+      row: rowNumber,
       reason: 'missing source_id',
     });
     return { status: 'failed' };
@@ -556,7 +560,7 @@ function mapRow(row: Row, i: number, missingIdSkipped: number, ctx: MapRowContex
   if (priorRow && isDeepStrictEqual(priorRow, merged)) {
     log('warn', 'map_skip', {
       source: config.id,
-      row: i + 2,
+      row: rowNumber,
       source_id: rawId,
       reason: 'exact duplicate row',
     });
@@ -568,7 +572,7 @@ function mapRow(row: Row, i: number, missingIdSkipped: number, ctx: MapRowContex
     if (!parsed.success) {
       log('error', 'map_invalid', {
         source: config.id,
-        row: i + 2,
+        row: rowNumber,
         source_id: rawId,
         msg: parsed.error.issues.map((e) => e.message).join('; '),
       });
@@ -582,14 +586,14 @@ function mapRow(row: Row, i: number, missingIdSkipped: number, ctx: MapRowContex
         incumbent,
         rawId,
         row: merged,
-        rowNumber: i + 2,
+        rowNumber,
         config,
       });
     return { status: 'ok', id: rawId, record: parsed.data, row: merged };
   } catch (err) {
     log('error', 'map_error', {
       source: config.id,
-      row: i + 2,
+      row: rowNumber,
       source_id: rawId,
       msg: errorMessage(err),
     });
@@ -1121,6 +1125,7 @@ function buildRecord(config: SourceConfig, row: Row, sourceId: string): unknown 
     idera_authorised_party_detail: scalarField(m, row, 'idera_authorised_party_detail', s),
     fractional_ownership: scalarField(m, row, 'fractional_ownership', s),
     filing_reference: scalarField(m, row, 'filing_reference', s),
+    acquisition_basis: scalarField(m, row, 'acquisition_basis', s),
     certification_date: scalarField(m, row, 'certification_date', s),
     airworthiness_date: scalarField(m, row, 'airworthiness_date', s),
     expiration_date: scalarField(m, row, 'expiration_date', s),

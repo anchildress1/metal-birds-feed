@@ -45,6 +45,8 @@ const NOTICES: Record<string, string> = {
   // conditional on OGDL v1.0 and on the register link accompanying the credit.
   'tw-caa':
     'Source: Civil Aviation Administration, MOTC R.O.C. — caa.gov.tw. Licensed under the Open Government Data License, v1.0. Register: https://www.caa.gov.tw/article.aspx?a=238&lang=1; normalized into this project schema without implying endorsement.',
+  'bg-caa':
+    'Source data from the Directorate General Civil Aviation Administration (CAA), Bulgaria — https://www.caa.bg/bg/category/300/17238; publicly accessible with no specified license and treated as Private-use, normalized into this project schema without implying endorsement.',
   'hr-ccaa':
     'Source data from the Croatian Civil Aviation Agency (CCAA) — https://www.ccaa.hr/en/list-of-registered-aircraft-94674; publicly accessible with no specified license and treated as Private-use, normalized into this project schema without implying endorsement.',
   'hu-kh':

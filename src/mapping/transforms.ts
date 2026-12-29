@@ -35,6 +35,7 @@ import {
   casaEngineDetailOrNull,
   casaAirframe,
 } from './transforms/au-casa.js';
+import { bgCaaDateOrNull, bgCaaRegistration } from './transforms/bg-caa.js';
 import {
   brRegistration,
   brAirframe,
@@ -168,6 +169,8 @@ const SCALAR_HANDLERS: Record<ScalarTransformName, (value: string) => string | n
   foca_owner_address: focaOwnerAddress,
   foca_operator_address: focaOperatorAddress,
   no_owner_address: noOwnerAddress,
+  bg_caa_registration: bgCaaRegistration,
+  bg_caa_date_or_null: bgCaaDateOrNull,
 };
 
 export const applyScalar = (name: ScalarTransformName, value: string): string | null =>
@@ -188,6 +191,7 @@ export const DATE_TRANSFORMS: ReadonlySet<ScalarTransformName> = new Set<ScalarT
   'excel_serial_year_or_null',
   'foca_date_array_or_null',
   'hu_kh_date_or_null',
+  'bg_caa_date_or_null',
 ]);
 
 const ARRAY_HANDLERS: Record<ArrayTransformName, (value: string) => string[]> = {
