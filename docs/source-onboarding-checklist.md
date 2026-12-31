@@ -11,7 +11,7 @@ Triage worklist for national aircraft registers, derived from the [avcodes.co.uk
 | Source     | Country       | Note                                   |
 | ---------- | ------------- | -------------------------------------- |
 | `au-casa`  | Australia     |                                        |
-| `bg-caa`   | Bulgaria      |                                        |
+| `bg-caa`   | Bulgaria      | Paused: upstream blocks CI             |
 | `br-anac`  | Brazil        |                                        |
 | `ch-foca`  | Switzerland   |                                        |
 | `cl-dgac`  | Chile         |                                        |
