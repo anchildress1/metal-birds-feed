@@ -102,7 +102,7 @@ Active sources, alphabetical by country; ID is the `sources/<id>.yaml` stem. Cle
 | --- | --- | --- | --- |
 | `au-casa` | CASA | Australia | ✅ Live |
 | `br-anac` | ANAC Brasil | Brazil | ✅ Live |
-| `bg-caa` | CAA Bulgaria | Bulgaria | ✅ Live |
+| `bg-caa` | CAA Bulgaria | Bulgaria | ⏸️ Paused — upstream blocks CI, manual refresh; last slice still served |
 | `tc-ca` | Transport Canada | Canada | ✅ Live |
 | `cl-dgac` | DGAC | Chile | ✅ Live |
 | `hr-ccaa` | CCAA | Croatia | ✅ Live |

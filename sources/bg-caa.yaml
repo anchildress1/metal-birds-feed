@@ -5,6 +5,10 @@ country: BG
 language: en
 encoding: utf8
 trim_all: true
+
+# caa.bg answers GitHub's runners with a 403 and the same request from elsewhere with the page.
+# Refresh from another network: `make refresh REFRESH_SOURCE=bg-caa`.
+paused: true
 # No cadence_days: irregular editions fit no poll window; see DATA_LICENSES.md "Update cadence".
 stale_after_days: 365
 
