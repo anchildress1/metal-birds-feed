@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.4.1](https://github.com/anchildress1/metal-birds-feed/compare/v3.4.0...v3.4.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* pause CAA Bulgaria because its site blocks CI ([#314](https://github.com/anchildress1/metal-birds-feed/issues/314)) ([50c9ab2](https://github.com/anchildress1/metal-birds-feed/commit/50c9ab2634bcc4b8c7facb64a92cd40659afefb4))
+
 ## [3.4.0](https://github.com/anchildress1/metal-birds-feed/compare/v3.3.0...v3.4.0) (2026-12-29)
 
 
